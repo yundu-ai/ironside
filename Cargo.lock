@@ -741,6 +741,7 @@ name = "ironside-runtime"
 version = "0.1.0"
 dependencies = [
  "ironside-component",
+ "ironside-reactivity",
  "ironside-types",
  "ironside-widget",
 ]

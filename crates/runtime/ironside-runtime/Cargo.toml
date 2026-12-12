@@ -9,6 +9,7 @@ rust-version.workspace = true
 
 [dependencies]
 ironside-types.workspace = true
+ironside-reactivity.workspace = true
 ironside-component.workspace = true
 ironside-widget.workspace = true
 
