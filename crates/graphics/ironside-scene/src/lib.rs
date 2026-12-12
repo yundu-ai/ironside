@@ -2,7 +2,7 @@
 //!
 //! Renderer-independent RenderScene，描述与后端无关的视觉场景。
 
-use ironside_geometry::{Point, Rect, Size};
+use ironside_geometry::{Point, Rect};
 
 /// 渲染场景（与后端无关的绘制描述）
 #[derive(Debug, Clone, Default)]

@@ -6,7 +6,7 @@
 //! 这是一个已知的问题，需要等待依赖更新或使用不同的架构。
 
 use ironside_render::Renderer;
-use ironside_scene::{DrawCall, RenderScene};
+use ironside_scene::RenderScene;
 
 /// GPU Renderer
 pub struct GpuRenderer {

@@ -2,7 +2,7 @@
 //!
 //! 组件是 UI 的基本构建块，负责描述 UI 语义、属性、状态订阅和子组件组合。
 
-use ironside_types::ComponentId;
+
 use ironside_widget::WidgetNode;
 
 /// 组件 trait

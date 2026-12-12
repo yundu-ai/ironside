@@ -8,7 +8,7 @@ repository.workspace = true
 rust-version.workspace = true
 
 [dependencies]
-ironside-types.workspace = true
+ironside-types = { path = "../../foundation/ironside-types" }
 ironside-geometry.workspace = true
 ironside-scene.workspace = true
 ironside-render.workspace = true

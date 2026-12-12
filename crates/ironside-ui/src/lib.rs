@@ -43,7 +43,7 @@ impl Application {
     /// 运行应用
     pub fn run<H: PlatformHost>(self, host: &mut H) -> Result<(), Error> {
         host.show_window()?;
-        host.run_event_loop(|event| {
+        host.run_event_loop(|_event| {
             // TODO: 处理事件
             true
         })

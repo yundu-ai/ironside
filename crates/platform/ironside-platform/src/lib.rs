@@ -3,7 +3,6 @@
 //! 平台 Host、Window、Surface 等协议。
 
 use ironside_types::Error;
-use std::time::Duration;
 
 /// Platform Host trait
 ///

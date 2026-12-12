@@ -8,7 +8,7 @@ repository.workspace = true
 rust-version.workspace = true
 
 [dependencies]
-ironside-types = { path = "../foundation/ironside-types", version = "0.1.0" }
+ironside-types = { path = "../foundation/ironside-types" }
 ironside-geometry = { path = "../foundation/ironside-geometry", version = "0.1.0" }
 ironside-reactivity = { path = "../foundation/ironside-reactivity", version = "0.1.0" }
 ironside-component = { path = "../component/ironside-component", version = "0.1.0" }

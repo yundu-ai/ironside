@@ -8,7 +8,7 @@ repository.workspace = true
 rust-version.workspace = true
 
 [dependencies]
-ironside-types.workspace = true
+ironside-types = { path = "../../foundation/ironside-types" }
 ironside-geometry.workspace = true
 
 # 使用 taffy 作为布局引擎实现

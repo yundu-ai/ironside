@@ -2,7 +2,7 @@
 //!
 //! 负责组件更新、生命周期协调、事件分发和调度。
 
-use ironside_types::{ComponentId, WidgetId};
+use ironside_types::WidgetId;
 use ironside_widget::WidgetTree;
 
 /// Runtime 主结构

@@ -3,7 +3,7 @@
 //! 简单的内存渲染后端，用于验证核心数据流。
 
 use ironside_render::Renderer;
-use ironside_scene::{Color, DrawCall, RenderScene, TransformOp};
+use ironside_scene::{DrawCall, RenderScene};
 
 /// 内存渲染器
 ///
@@ -68,7 +68,7 @@ impl Renderer for MemoryRenderer {
                         [color.r, color.g, color.b, color.a],
                     );
                 }
-                DrawCall::Text { position, text, color, .. } => {
+                DrawCall::Text { position, text: _, color, .. } => {
                     // 简单的文本渲染占位
                     let cx = position.x as usize;
                     let cy = position.y as usize;

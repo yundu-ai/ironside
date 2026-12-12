@@ -2,7 +2,7 @@
 //!
 //! 插件发现、解析、生命周期与注册表。
 
-use ironside_plugin_api::{PluginId, PluginVersion, PluginMetadata, ExtensionPointId};
+use ironside_plugin_api::{PluginId, PluginMetadata};
 use ironside_plugin_manifest::PluginManifest;
 
 /// 插件状态
