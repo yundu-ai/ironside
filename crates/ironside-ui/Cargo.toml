@@ -8,18 +8,21 @@ repository.workspace = true
 rust-version.workspace = true
 
 [dependencies]
-ironside-types = { path = "../foundation/ironside-types" }
-ironside-geometry = { path = "../foundation/ironside-geometry", version = "0.1.0" }
-ironside-reactivity = { path = "../foundation/ironside-reactivity", version = "0.1.0" }
-ironside-component = { path = "../component/ironside-component", version = "0.1.0" }
-ironside-widget = { path = "../component/ironside-widget", version = "0.1.0" }
-ironside-runtime = { path = "../runtime/ironside-runtime", version = "0.1.0" }
-ironside-layout = { path = "../layout/ironside-layout", version = "0.1.0" }
-ironside-style = { path = "../styling/ironside-style", version = "0.1.0" }
-ironside-scene = { path = "../graphics/ironside-scene", version = "0.1.0" }
-ironside-render = { path = "../render/ironside-render", version = "0.1.0" }
-ironside-render-memory = { path = "../render/ironside-render-memory", version = "0.1.0" }
-ironside-platform = { path = "../platform/ironside-platform", version = "0.1.0" }
-ironside-text = { path = "../text/ironside-text", version = "0.1.0" }
-ironside-a11y = { path = "../accessibility/ironside-a11y", version = "0.1.0" }
-ironside-plugin-api = { path = "../plugin/ironside-plugin-api", version = "0.1.0" }
+ironside-types.workspace = true
+ironside-geometry.workspace = true
+ironside-reactivity.workspace = true
+ironside-component.workspace = true
+ironside-widget.workspace = true
+ironside-runtime.workspace = true
+ironside-layout.workspace = true
+ironside-style.workspace = true
+ironside-scene.workspace = true
+ironside-render.workspace = true
+ironside-render-memory.workspace = true
+ironside-platform.workspace = true
+ironside-text.workspace = true
+ironside-a11y.workspace = true
+ironside-plugin-api.workspace = true
+
+[lints]
+workspace = true

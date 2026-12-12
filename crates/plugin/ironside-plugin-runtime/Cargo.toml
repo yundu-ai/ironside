@@ -10,3 +10,6 @@ rust-version.workspace = true
 [dependencies]
 ironside-plugin-api.workspace = true
 ironside-plugin-manifest.workspace = true
+
+[lints]
+workspace = true

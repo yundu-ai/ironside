@@ -25,9 +25,8 @@ rustc-ice-*.txt
 
 .DS_Store
 
-# Workspace structure
-/Cargo.lock
-/rust-toolchain.toml
+# Local secrets
+.env
 
 # IDE
 .idea/

@@ -8,5 +8,8 @@ repository.workspace = true
 rust-version.workspace = true
 
 [dependencies]
-ironside-types = { path = "../../foundation/ironside-types" }
-winit = "0.29"
+ironside-types.workspace = true
+winit.workspace = true
+
+[lints]
+workspace = true
