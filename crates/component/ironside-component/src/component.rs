@@ -1,10 +1,26 @@
+use std::any::TypeId;
+
 use crate::context::BuildContext;
 use crate::node::WidgetNode;
+
+mod sealed {
+    use std::any::TypeId;
+
+    pub trait ComponentType: 'static {
+        fn component_type_id(&self) -> TypeId;
+    }
+
+    impl<T: 'static> ComponentType for T {
+        fn component_type_id(&self) -> TypeId {
+            TypeId::of::<T>()
+        }
+    }
+}
 
 /// Declarative UI unit instantiated by `Runtime` into a `Widget`.
 ///
 /// Components do not require `Send + Sync` because UI state (e.g. `Signal`) lives on the UI thread.
-pub trait Component: 'static {
+pub trait Component: sealed::ComponentType {
     /// Builds the declarative `WidgetNode` description for this component.
     fn build(&self, ctx: &mut BuildContext) -> WidgetNode;
 
@@ -13,6 +29,13 @@ pub trait Component: 'static {
 
     /// Called once when the widget leaves the `WidgetTree`.
     fn on_unmount(&mut self) {}
+}
+
+impl dyn Component {
+    /// Returns the concrete `TypeId` of the underlying component implementation.
+    pub fn type_id(&self) -> TypeId {
+        self.component_type_id()
+    }
 }
 
 /// VoidComponent - a component that builds an empty node.

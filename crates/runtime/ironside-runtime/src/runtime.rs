@@ -1,37 +1,21 @@
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
-use ironside_component::{BuildContext, Component, WidgetNode};
+use ironside_component::Component;
 use ironside_types::{IdGenerator, WidgetId};
-use ironside_widget::{Widget, WidgetKind, WidgetTree};
+use ironside_widget::{Widget, WidgetTree};
 
-use crate::adapter::{ReactiveAdapter, TrackedDependencies};
-
-struct BuiltComponent {
-    id: WidgetId,
-    component: Box<dyn Component>,
-    deps: TrackedDependencies,
-}
-
-struct BuildBuffer {
-    nodes: HashMap<WidgetId, Widget>,
-    components: Vec<BuiltComponent>,
-}
-
-impl BuildBuffer {
-    fn new() -> Self {
-        Self {
-            nodes: HashMap::new(),
-            components: Vec::new(),
-        }
-    }
-}
+use crate::adapter::ReactiveAdapter;
+use crate::change::{ChangeNotifier, ChangeSubscription, WidgetChanges};
+use crate::reconcile::{BuiltComponent, MountedEntry, Reconciler};
 
 /// Runtime 主结构
 pub struct Runtime {
     id_generator: IdGenerator,
     adapter: ReactiveAdapter,
+    change_notifier: ChangeNotifier,
+    pending_changes: WidgetChanges,
     widget_tree: Option<WidgetTree>,
-    mounted: HashMap<WidgetId, Box<dyn Component>>,
+    mounted: HashMap<WidgetId, MountedEntry>,
 }
 
 impl Runtime {
@@ -40,6 +24,8 @@ impl Runtime {
         Self {
             id_generator: IdGenerator::new(),
             adapter: ReactiveAdapter::new(),
+            change_notifier: ChangeNotifier::new(),
+            pending_changes: WidgetChanges::default(),
             widget_tree: None,
             mounted: HashMap::new(),
         }
@@ -47,25 +33,28 @@ impl Runtime {
 
     /// 挂载根 Component，返回根 WidgetId
     pub fn mount<C: Component>(&mut self, root: C) -> WidgetId {
-        self.unmount_tree();
-        let mut buffer = BuildBuffer::new();
-        let root_id = self.build_component(Box::new(root), None, &mut buffer);
+        self.unmount();
+        let (root_id, plan) =
+            Reconciler::new(&self.id_generator, &self.adapter, None, &self.mounted)
+                .plan_mount(Box::new(root));
 
-        self.widget_tree = Some(WidgetTree::new(root_id, buffer.nodes));
-        let mount_order = self.register_mounted(buffer.components);
+        self.widget_tree = Some(WidgetTree::new(root_id, plan.nodes));
+        let mount_order = self.register_mounted(plan.new_components);
         self.fire_on_mount(mount_order);
         root_id
     }
 
-    fn unmount_tree(&mut self) {
+    /// 显式卸载根 Component 及其全部后代 Widget，并清理所有 Signal 订阅
+    pub fn unmount(&mut self) {
         let mut unmounted = Vec::new();
         if let Some(tree) = self.widget_tree.take() {
             self.collect_unmounted_postorder(&tree, tree.root_id(), &mut unmounted);
             self.mounted.clear();
         }
+        self.pending_changes = WidgetChanges::default();
         self.adapter.clear();
-        for mut component in unmounted {
-            component.on_unmount();
+        for mut entry in unmounted {
+            entry.component.on_unmount();
         }
     }
 
@@ -73,124 +62,69 @@ impl Runtime {
         &mut self,
         tree: &WidgetTree,
         id: WidgetId,
-        out: &mut Vec<Box<dyn Component>>,
+        out: &mut Vec<MountedEntry>,
     ) {
         if let Some(widget) = tree.get(id) {
             for &child_id in widget.children() {
                 self.collect_unmounted_postorder(tree, child_id, out);
             }
         }
-        if let Some(component) = self.mounted.remove(&id) {
-            out.push(component);
+        if let Some(entry) = self.mounted.remove(&id) {
+            out.push(entry);
         }
     }
 
-    fn detach_subtree(&mut self, id: WidgetId, out: &mut Vec<Box<dyn Component>>) {
+    fn detach_subtree(
+        &mut self,
+        id: WidgetId,
+        removed_ids: &mut HashSet<WidgetId>,
+        out: &mut Vec<MountedEntry>,
+    ) {
         let children: Vec<WidgetId> = self
             .get_widget(id)
             .map(|widget| widget.children().to_vec())
             .unwrap_or_default();
 
         for child_id in children {
-            self.detach_subtree(child_id, out);
+            self.detach_subtree(child_id, removed_ids, out);
         }
 
         self.adapter.remove_widget(id);
         if let Some(tree) = self.widget_tree.as_mut() {
-            tree.remove(id);
+            if tree.remove(id).is_some() {
+                removed_ids.insert(id);
+            }
         }
-        if let Some(component) = self.mounted.remove(&id) {
-            out.push(component);
+        if let Some(entry) = self.mounted.remove(&id) {
+            out.push(entry);
         }
+    }
+
+    fn upsert_mounted(&mut self, entry: BuiltComponent) -> WidgetId {
+        let id = entry.id;
+        self.adapter.set_dependencies(id, entry.deps);
+        self.mounted.insert(
+            id,
+            MountedEntry {
+                component: entry.component,
+                key: entry.key,
+            },
+        );
+        id
     }
 
     fn register_mounted(&mut self, built: Vec<BuiltComponent>) -> Vec<WidgetId> {
         let mut mount_order = Vec::with_capacity(built.len());
         for entry in built {
-            self.adapter.set_dependencies(entry.id, entry.deps);
-            self.mounted.insert(entry.id, entry.component);
-            mount_order.push(entry.id);
+            mount_order.push(self.upsert_mounted(entry));
         }
         mount_order
     }
 
     fn fire_on_mount(&mut self, mount_order: Vec<WidgetId>) {
         for id in mount_order {
-            if let Some(component) = self.mounted.get_mut(&id) {
-                component.on_mount();
-            }
-        }
-    }
-
-    fn build_component(
-        &self,
-        component: Box<dyn Component>,
-        parent: Option<WidgetId>,
-        buffer: &mut BuildBuffer,
-    ) -> WidgetId {
-        let id = self.id_generator.next_widget_id();
-        let mut ctx = BuildContext::new(id);
-        let (node, deps) = self.adapter.track_build(id, || component.build(&mut ctx));
-        self.instantiate_node(id, parent, node, buffer);
-        buffer.components.push(BuiltComponent {
-            id,
-            component,
-            deps,
-        });
-        id
-    }
-
-    fn instantiate_node(
-        &self,
-        id: WidgetId,
-        parent: Option<WidgetId>,
-        node: WidgetNode,
-        buffer: &mut BuildBuffer,
-    ) {
-        match node {
-            WidgetNode::Empty => {
-                buffer
-                    .nodes
-                    .insert(id, Widget::new(id, parent, WidgetKind::Empty, Vec::new()));
-            }
-            WidgetNode::Text { text } => {
-                buffer.nodes.insert(
-                    id,
-                    Widget::new(id, parent, WidgetKind::Text(text), Vec::new()),
-                );
-            }
-            WidgetNode::Placeholder { key } => {
-                buffer.nodes.insert(
-                    id,
-                    Widget::new(id, parent, WidgetKind::Placeholder { key }, Vec::new()),
-                );
-            }
-            WidgetNode::Container { children } => {
-                let mut child_ids = Vec::with_capacity(children.len());
-                for child in children {
-                    let child_id = match child {
-                        WidgetNode::Component { component, key: _ } => {
-                            self.build_component(component, Some(id), buffer)
-                        }
-                        inline => {
-                            let child_id = self.id_generator.next_widget_id();
-                            self.instantiate_node(child_id, Some(id), inline, buffer);
-                            child_id
-                        }
-                    };
-                    child_ids.push(child_id);
-                }
-                buffer.nodes.insert(
-                    id,
-                    Widget::new(id, parent, WidgetKind::Container, child_ids),
-                );
-            }
-            WidgetNode::Component { component, key: _ } => {
-                let child_id = self.build_component(component, Some(id), buffer);
-                buffer.nodes.insert(
-                    id,
-                    Widget::new(id, parent, WidgetKind::Component, vec![child_id]),
-                );
+            if let Some(entry) = self.mounted.get_mut(&id) {
+                entry.component.on_mount();
             }
         }
     }
@@ -205,6 +139,14 @@ impl Runtime {
         self.widget_tree.as_ref().and_then(|tree| tree.get(id))
     }
 
+    /// 订阅每次 `update()` 刷新后的 Widget 变化通知（无变化时不触发）
+    pub fn subscribe_changes(
+        &self,
+        listener: impl Fn(&WidgetChanges) + 'static,
+    ) -> ChangeSubscription {
+        self.change_notifier.subscribe(listener)
+    }
+
     /// 刷新并重建所有受 Signal 变化影响的 Widget
     pub fn update(&mut self) {
         let Some(tree) = self.widget_tree.as_ref() else {
@@ -213,52 +155,62 @@ impl Runtime {
         };
 
         let mut dirty_ids = self.adapter.dirty_snapshot();
-        if dirty_ids.is_empty() {
-            return;
+        if !dirty_ids.is_empty() {
+            // 按树深度自顶向下排序，保证祖先先于后代重建，避免同一轮刷新中重复构建已被对齐更新或移除的子树。
+            dirty_ids.sort_by_key(|&id| (tree.depth(id), id.as_u64()));
+
+            let mut rebuilt_in_pass = HashSet::new();
+            for id in dirty_ids {
+                if rebuilt_in_pass.contains(&id) {
+                    continue;
+                }
+                self.rebuild_widget(id, &mut rebuilt_in_pass);
+            }
         }
 
-        // 按树深度自顶向下排序，保证祖先先于后代重建，避免同一轮刷新中重复构建将被替换的子树。
-        dirty_ids.sort_by_key(|&id| (tree.depth(id), id.as_u64()));
-
-        for id in dirty_ids {
-            self.rebuild_widget(id);
-        }
+        let changes = std::mem::take(&mut self.pending_changes);
+        self.change_notifier.notify(&changes);
     }
 
-    fn rebuild_widget(&mut self, id: WidgetId) {
+    fn rebuild_widget(&mut self, id: WidgetId, rebuilt_in_pass: &mut HashSet<WidgetId>) {
         self.adapter.unmark_dirty(id);
-        let Some(component) = self.mounted.get(&id) else {
+        let Some((new_deps, plan)) = Reconciler::new(
+            &self.id_generator,
+            &self.adapter,
+            self.widget_tree.as_ref(),
+            &self.mounted,
+        )
+        .plan_rebuild(id) else {
             return;
         };
-        let parent = self.get_widget(id).and_then(Widget::parent);
-
-        // 先在临时缓冲区完成构建与子树实例化，保证 build 期间 panic 不会破坏旧树或丢失其余脏节点。
-        let mut ctx = BuildContext::new(id);
-        let (node, new_deps) = self.adapter.track_build(id, || component.build(&mut ctx));
-        let mut buffer = BuildBuffer::new();
-        self.instantiate_node(id, parent, node, &mut buffer);
-
-        let old_children: Vec<WidgetId> = self
-            .get_widget(id)
-            .map(|widget| widget.children().to_vec())
-            .unwrap_or_default();
 
         // 先将树状态、依赖订阅与 mounted 表原子提交到一致状态，再触发用户生命周期钩子。
         self.adapter.set_dependencies(id, new_deps);
+
+        let mut removed_ids = HashSet::new();
         let mut unmounted_components = Vec::new();
-        for child_id in old_children {
-            self.detach_subtree(child_id, &mut unmounted_components);
+        for old_root in plan.unclaimed_old_subtrees {
+            self.detach_subtree(old_root, &mut removed_ids, &mut unmounted_components);
         }
 
         if let Some(tree) = self.widget_tree.as_mut() {
-            for widget in buffer.nodes.into_values() {
+            for widget in plan.nodes.into_values() {
                 tree.insert(widget);
             }
         }
-        let mount_order = self.register_mounted(buffer.components);
 
-        for mut component in unmounted_components {
-            component.on_unmount();
+        for updated in plan.updated_components {
+            let updated_id = self.upsert_mounted(updated);
+            self.adapter.unmark_dirty(updated_id);
+        }
+
+        let mount_order = self.register_mounted(plan.new_components);
+        rebuilt_in_pass.extend(&plan.rebuilt_ids);
+        self.pending_changes
+            .merge(plan.added_ids, removed_ids, plan.rebuilt_ids);
+
+        for mut entry in unmounted_components {
+            entry.component.on_unmount();
         }
         self.fire_on_mount(mount_order);
     }
