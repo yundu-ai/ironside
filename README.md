@@ -28,19 +28,24 @@ Ironside 是一个 **Rust-first、无 Web 技术依赖、跨平台混合渲染 U
 
 ```
 crates/
-├── foundation/       # 基础类型、几何、响应式
-├── component/        # 组件定义、Widget Tree
-├── runtime/          # UI Runtime、事件、调度
+├── foundation/       # 基础类型、几何、独立响应式系统
+├── component/        # 组件定义与 Widget Tree 模型
+├── runtime/          # UI Runtime、事件与调度
 ├── layout/           # 布局算法
-├── styling/          # 样式、主题
-├── render/           # Renderer 协议与实现
+├── styling/          # 样式与主题
+├── text/             # 文本排版与编辑
+├── render/           # RenderScene 与 Renderer 协议及后端实现
 ├── platform/         # 平台 Host、Window、Surface
-└── plugin/           # 插件系统
+├── accessibility/    # 无障碍语义树
+├── plugin/           # 插件协议、清单与运行时
+└── facade/           # 应用开发者统一入口（ironside-ui 与示例）
 ```
 
 ## 快速开始
 
-TODO: 添加示例代码
+```bash
+cargo run -p ironside-ui --example hello-world
+```
 
 ## 开发
 

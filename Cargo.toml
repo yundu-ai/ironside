@@ -1,26 +1,6 @@
 [workspace]
 resolver = "3"
-members = [
-    "crates/foundation/ironside-types",
-    "crates/foundation/ironside-geometry",
-    "crates/foundation/ironside-reactivity",
-    "crates/component/ironside-component",
-    "crates/component/ironside-widget",
-    "crates/runtime/ironside-runtime",
-    "crates/layout/ironside-layout",
-    "crates/styling/ironside-style",
-    "crates/graphics/ironside-scene",
-    "crates/render/ironside-render",
-    "crates/render/ironside-render-gpu",
-    "crates/render/ironside-render-memory",
-    "crates/text/ironside-text",
-    "crates/platform/ironside-platform",
-    "crates/accessibility/ironside-a11y",
-    "crates/plugin/ironside-plugin-api",
-    "crates/plugin/ironside-plugin-manifest",
-    "crates/plugin/ironside-plugin-runtime",
-    "crates/ironside-ui",
-]
+members = ["crates/*/*"]
 exclude = ["crates-publish/*", "crates/styling/ironside-theme"]
 
 [workspace.package]
@@ -53,8 +33,8 @@ ironside-layout = { path = "crates/layout/ironside-layout", version = "0.1.0" }
 ironside-style = { path = "crates/styling/ironside-style", version = "0.1.0" }
 ironside-text = { path = "crates/text/ironside-text", version = "0.1.0" }
 
-# Graphics & Render
-ironside-scene = { path = "crates/graphics/ironside-scene", version = "0.1.0" }
+# Render
+ironside-scene = { path = "crates/render/ironside-scene", version = "0.1.0" }
 ironside-render = { path = "crates/render/ironside-render", version = "0.1.0" }
 ironside-render-memory = { path = "crates/render/ironside-render-memory", version = "0.1.0" }
 
