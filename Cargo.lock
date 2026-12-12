@@ -654,7 +654,6 @@ name = "ironside-component"
 version = "0.1.0"
 dependencies = [
  "ironside-types",
- "ironside-widget",
 ]
 
 [[package]]
@@ -741,6 +740,7 @@ dependencies = [
 name = "ironside-runtime"
 version = "0.1.0"
 dependencies = [
+ "ironside-component",
  "ironside-types",
  "ironside-widget",
 ]

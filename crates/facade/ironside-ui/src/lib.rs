@@ -7,8 +7,8 @@ pub use ironside_geometry::{Point, Rect, Size, Transform, Insets};
 pub use ironside_reactivity::{
     signal, split_signal, with_observer, ReadSignal, Signal, Subscription, WriteSignal,
 };
-pub use ironside_component::{Component, NoMessage, NoProperties, VoidComponent};
-pub use ironside_widget::{WidgetNode, WidgetTree};
+pub use ironside_component::{BuildContext, Component, VoidComponent, WidgetNode};
+pub use ironside_widget::{Widget, WidgetKind, WidgetTree};
 pub use ironside_runtime::{Event, Runtime, PointerEvent, KeyboardEvent, FocusEvent, WindowEvent};
 pub use ironside_layout::{FlexLayout, StackLayout, Constraints, BoxConstraints};
 pub use ironside_style::{Color, FontWeight, Style, StateStyle, Border, BorderStyle, Transform as StyleTransform};
@@ -35,10 +35,7 @@ impl Application {
 
     /// 设置组件
     pub fn with_component<C: Component>(mut self, component: C) -> Self {
-        let props = C::default_properties();
-        let node = component.view(&props);
-        let tree = WidgetTree::new(node);
-        self.runtime.set_widget_tree(tree);
+        self.runtime.mount(component);
         self
     }
 
@@ -64,7 +61,6 @@ mod tests {
 
     #[test]
     fn test_application_creation() {
-        let app = Application::new();
-        // 应用创建成功
+        let _app = Application::new();
     }
 }
