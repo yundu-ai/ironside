@@ -1,0 +1,10 @@
+[package]
+name = "ironside-reactivity"
+description = "独立响应式基础设施"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+
+[dependencies]

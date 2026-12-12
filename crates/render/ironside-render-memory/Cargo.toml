@@ -1,0 +1,14 @@
+[package]
+name = "ironside-render-memory"
+description = "内存渲染器（用于 POC）"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+ironside-types.workspace = true
+ironside-geometry.workspace = true
+ironside-scene.workspace = true
+ironside-render.workspace = true

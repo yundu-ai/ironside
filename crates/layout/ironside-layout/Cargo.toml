@@ -1,0 +1,15 @@
+[package]
+name = "ironside-layout"
+description = "布局协议、约束与缓存"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+ironside-types.workspace = true
+ironside-geometry.workspace = true
+
+# 使用 taffy 作为布局引擎实现
+taffy = "0.5"

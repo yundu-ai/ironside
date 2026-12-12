@@ -1,0 +1,12 @@
+[package]
+name = "ironside-a11y"
+description = "无障碍语义模型与平台桥接"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+ironside-types.workspace = true
+ironside-geometry.workspace = true

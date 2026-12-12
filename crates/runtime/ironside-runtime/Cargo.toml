@@ -1,0 +1,12 @@
+[package]
+name = "ironside-runtime"
+description = "UI Runtime 协调"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+ironside-types.workspace = true
+ironside-widget.workspace = true

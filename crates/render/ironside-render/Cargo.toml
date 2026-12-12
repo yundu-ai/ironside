@@ -1,0 +1,13 @@
+[package]
+name = "ironside-render"
+description = "Renderer 协议与能力描述"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+ironside-types.workspace = true
+ironside-geometry.workspace = true
+ironside-scene.workspace = true

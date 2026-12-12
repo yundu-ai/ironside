@@ -1,0 +1,10 @@
+[package]
+name = "ironside-style"
+description = "Rust 样式类型与状态样式"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+
+[dependencies]

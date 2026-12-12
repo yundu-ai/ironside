@@ -1,0 +1,10 @@
+[package]
+name = "ironside-types"
+description = "基础类型、ID、错误与通用值"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+
+[dependencies]

@@ -1,0 +1,12 @@
+[package]
+name = "ironside-platform"
+description = "平台 Host、Window、Surface 协议"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+ironside-types.workspace = true
+winit = "0.29"

@@ -1,0 +1,11 @@
+[package]
+name = "ironside-theme"
+description = "主题定义与管理"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+ironside-style = { workspace = true }

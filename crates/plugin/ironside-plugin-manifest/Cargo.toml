@@ -1,0 +1,13 @@
+[package]
+name = "ironside-plugin-manifest"
+description = "插件清单、版本与依赖模型"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+toml = "0.8"
