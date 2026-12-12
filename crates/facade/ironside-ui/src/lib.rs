@@ -4,7 +4,9 @@
 
 pub use ironside_types::{ComponentId, Error, IdGenerator, WidgetId};
 pub use ironside_geometry::{Point, Rect, Size, Transform, Insets};
-pub use ironside_reactivity::{signal, Signal, ReadSignal, WriteSignal, split_signal};
+pub use ironside_reactivity::{
+    signal, split_signal, with_observer, ReadSignal, Signal, Subscription, WriteSignal,
+};
 pub use ironside_component::{Component, NoMessage, NoProperties, VoidComponent};
 pub use ironside_widget::{WidgetNode, WidgetTree};
 pub use ironside_runtime::{Event, Runtime, PointerEvent, KeyboardEvent, FocusEvent, WindowEvent};
