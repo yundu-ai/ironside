@@ -1,6 +1,6 @@
 # POC-1：Widget Tree + Reactive Runtime
 
-**Status:** ready-for-agent
+**Status:** done
 **Labels:** poc, priority:p0
 **来源:** ADR-008（POC 验证计划）POC-1；遵守 ADR-002（异步响应式基础设施）
 

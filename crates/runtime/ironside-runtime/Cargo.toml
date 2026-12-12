@@ -15,3 +15,7 @@ ironside-widget.workspace = true
 
 [lints]
 workspace = true
+
+[[bench]]
+name = "runtime_baseline"
+harness = false

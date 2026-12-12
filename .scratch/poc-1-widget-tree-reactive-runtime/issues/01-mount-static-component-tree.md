@@ -6,14 +6,18 @@
 
 **Blocked by:** None (can start immediately)
 
-**Status:** ready-for-agent
+**Status:** done
 
-- [ ] Component trait 为"构建方法 + 默认空实现的挂载/卸载钩子"，不再要求 `Send + Sync`，可作为 trait 对象存放
-- [ ] 构建方法接收 Runtime 提供的构建上下文，至少能获取当前 WidgetId
-- [ ] WidgetNode 新增"子 Component"变体（可带 key）；不新增 Column/Row/Fragment/Conditional
-- [ ] WidgetId 由 Runtime 分配，Component 不需要自己造 Id
-- [ ] Runtime 能挂载根 Component，递归实例化所有子 Component，产出 Widget Tree
-- [ ] 能读取 Widget Tree 快照，并按 WidgetId 查询节点
-- [ ] 每个 Widget 首次挂载时调用一次挂载钩子
-- [ ] crate 依赖无环，`ironside-ui` 门面与新 API 一致，workspace 编译通过且无警告
-- [ ] Runtime seam 上的集成测试覆盖：单个 Component、多层嵌套 Component、WidgetId 唯一性、挂载钩子调用
+- [x] Component trait 为"构建方法 + 默认空实现的挂载/卸载钩子"，不再要求 `Send + Sync`，可作为 trait 对象存放
+- [x] 构建方法接收 Runtime 提供的构建上下文，至少能获取当前 WidgetId
+- [x] WidgetNode 新增"子 Component"变体（可带 key）；不新增 Column/Row/Fragment/Conditional
+- [x] WidgetId 由 Runtime 分配，Component 不需要自己造 Id
+- [x] Runtime 能挂载根 Component，递归实例化所有子 Component，产出 Widget Tree
+- [x] 能读取 Widget Tree 快照，并按 WidgetId 查询节点
+- [x] 每个 Widget 首次挂载时调用一次挂载钩子
+- [x] crate 依赖无环，`ironside-ui` 门面与新 API 一致，workspace 编译通过且无警告
+- [x] Runtime seam 上的集成测试覆盖：单个 Component、多层嵌套 Component、WidgetId 唯一性、挂载钩子调用
+
+## Comments
+
+- 已在提交 `f71a553` 完成；本次改动 crate 均为 0 警告，4 个未改动历史骨架 crate 的 5 条既有警告已记录于 `.scratch/poc-1-widget-tree-reactive-runtime/report.md` 第四节。
