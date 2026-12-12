@@ -1,11 +1,12 @@
 use std::collections::{HashMap, HashSet};
 
-use ironside_component::Component;
-use ironside_types::{IdGenerator, WidgetId};
+use ironside_component::{Component, Event};
+use ironside_types::{Error, IdGenerator, WidgetId};
 use ironside_widget::{Widget, WidgetTree};
 
 use crate::adapter::ReactiveAdapter;
 use crate::change::{ChangeNotifier, ChangeSubscription, WidgetChanges};
+use crate::dispatch;
 use crate::reconcile::{BuiltComponent, MountedEntry, Reconciler};
 
 /// Runtime 主结构
@@ -108,6 +109,7 @@ impl Runtime {
             MountedEntry {
                 component: entry.component,
                 key: entry.key,
+                event_handlers: entry.event_handlers,
             },
         );
         id
@@ -147,6 +149,11 @@ impl Runtime {
         self.change_notifier.subscribe(listener)
     }
 
+    /// 向目标 WidgetId 分发事件，并沿祖先链冒泡（`WindowEvent` 不参与冒泡）
+    pub fn dispatch_event(&self, event: Event) -> Result<(), Error> {
+        dispatch::dispatch_event(self.widget_tree.as_ref(), &self.mounted, event)
+    }
+
     /// 刷新并重建所有受 Signal 变化影响的 Widget
     pub fn update(&mut self) {
         let Some(tree) = self.widget_tree.as_ref() else {
@@ -174,7 +181,7 @@ impl Runtime {
 
     fn rebuild_widget(&mut self, id: WidgetId, rebuilt_in_pass: &mut HashSet<WidgetId>) {
         self.adapter.unmark_dirty(id);
-        let Some((new_deps, plan)) = Reconciler::new(
+        let Some(rebuild) = Reconciler::new(
             &self.id_generator,
             &self.adapter,
             self.widget_tree.as_ref(),
@@ -184,8 +191,12 @@ impl Runtime {
             return;
         };
 
-        // 先将树状态、依赖订阅与 mounted 表原子提交到一致状态，再触发用户生命周期钩子。
-        self.adapter.set_dependencies(id, new_deps);
+        // 先将树状态、依赖订阅、事件处理器与 mounted 表原子提交到一致状态，再触发用户生命周期钩子。
+        self.adapter.set_dependencies(id, rebuild.deps);
+        if let Some(entry) = self.mounted.get_mut(&id) {
+            entry.event_handlers = rebuild.event_handlers;
+        }
+        let plan = rebuild.plan;
 
         let mut removed_ids = HashSet::new();
         let mut unmounted_components = Vec::new();

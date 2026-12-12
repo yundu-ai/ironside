@@ -4,13 +4,17 @@
 
 **Blocked by:** 03
 
-**Status:** ready-for-agent
+**Status:** done
 
-- [ ] 构建时可为当前 Widget 注册 Event 处理器；重建后以新注册的为准，旧处理器失效
-- [ ] 按 WidgetId 投递 Pointer/Keyboard/Focus Event，先调用目标 Widget 的处理器，再依次调用祖先的
-- [ ] 处理器可停止冒泡，之后的祖先不再收到该 Event
-- [ ] 向不存在的 WidgetId 投递返回 ironside-types 的 Error，不 panic
-- [ ] 处理器可写 Signal；刷新后 Widget Tree 反映新状态（例如计数器点击后文本变化）
-- [ ] 子 Component 通过父 Component 传入的回调或 WriteSignal 通知父 Component
-- [ ] WindowEvent 不参与冒泡分发
-- [ ] 以上场景都通过 Runtime seam 的集成测试覆盖
+- [x] 构建时可为当前 Widget 注册 Event 处理器；重建后以新注册的为准，旧处理器失效
+- [x] 按 WidgetId 投递 Pointer/Keyboard/Focus Event，先调用目标 Widget 的处理器，再依次调用祖先的
+- [x] 处理器可停止冒泡，之后的祖先不再收到该 Event
+- [x] 向不存在的 WidgetId 投递返回 ironside-types 的 Error，不 panic
+- [x] 处理器可写 Signal；刷新后 Widget Tree 反映新状态（例如计数器点击后文本变化）
+- [x] 子 Component 通过父 Component 传入的回调或 WriteSignal 通知父 Component
+- [x] WindowEvent 不参与冒泡分发
+- [x] 以上场景都通过 Runtime seam 的集成测试覆盖
+
+## Comments
+
+- 已完成实现并通过 13 项 Runtime 集成测试（`event_bubbling_closed_loop.rs`），双轴 code-review 问题已全部修复（零分配冒泡分发、`into_event_handlers(self)` 边界保护）。

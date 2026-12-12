@@ -1,7 +1,7 @@
 use std::any::TypeId;
 use std::collections::{HashMap, HashSet, VecDeque};
 
-use ironside_component::{BuildContext, Component, WidgetNode};
+use ironside_component::{BuildContext, Component, EventHandler, WidgetNode};
 use ironside_types::{IdGenerator, WidgetId};
 use ironside_widget::{Widget, WidgetKind, WidgetTree};
 
@@ -10,6 +10,7 @@ use crate::adapter::{ReactiveAdapter, TrackedDependencies};
 pub(crate) struct MountedEntry {
     pub(crate) component: Box<dyn Component>,
     pub(crate) key: Option<String>,
+    pub(crate) event_handlers: Vec<EventHandler>,
 }
 
 pub(crate) struct BuiltComponent {
@@ -17,6 +18,13 @@ pub(crate) struct BuiltComponent {
     pub(crate) component: Box<dyn Component>,
     pub(crate) key: Option<String>,
     pub(crate) deps: TrackedDependencies,
+    pub(crate) event_handlers: Vec<EventHandler>,
+}
+
+pub(crate) struct RebuildPlan {
+    pub(crate) deps: TrackedDependencies,
+    pub(crate) event_handlers: Vec<EventHandler>,
+    pub(crate) plan: ReconcilePlan,
 }
 
 pub(crate) struct ReconcilePlan {
@@ -73,24 +81,32 @@ impl<'a> Reconciler<'a> {
         (root_id, plan)
     }
 
-    pub(crate) fn plan_rebuild(
+    fn run_build(
         &self,
         id: WidgetId,
-    ) -> Option<(TrackedDependencies, ReconcilePlan)> {
+        component: &dyn Component,
+    ) -> (WidgetNode, TrackedDependencies, Vec<EventHandler>) {
+        let mut ctx = BuildContext::new(id);
+        let (node, deps) = self.adapter.track_build(id, || component.build(&mut ctx));
+        (node, deps, ctx.into_event_handlers())
+    }
+
+    pub(crate) fn plan_rebuild(&self, id: WidgetId) -> Option<RebuildPlan> {
         let entry = self.mounted.get(&id)?;
         let parent = self
             .widget_tree
             .and_then(|tree| tree.get(id))
             .and_then(Widget::parent);
 
-        let mut ctx = BuildContext::new(id);
-        let (node, new_deps) = self
-            .adapter
-            .track_build(id, || entry.component.build(&mut ctx));
+        let (node, deps, event_handlers) = self.run_build(id, entry.component.as_ref());
 
         let mut plan = ReconcilePlan::new();
         self.reconcile_node(id, parent, node, true, &mut plan);
-        Some((new_deps, plan))
+        Some(RebuildPlan {
+            deps,
+            event_handlers,
+            plan,
+        })
     }
 
     fn build_new_component(
@@ -101,14 +117,14 @@ impl<'a> Reconciler<'a> {
         plan: &mut ReconcilePlan,
     ) -> WidgetId {
         let id = self.id_generator.next_widget_id();
-        let mut ctx = BuildContext::new(id);
-        let (node, deps) = self.adapter.track_build(id, || component.build(&mut ctx));
+        let (node, deps, event_handlers) = self.run_build(id, component.as_ref());
         self.instantiate_new_node(id, parent, node, plan);
         plan.new_components.push(BuiltComponent {
             id,
             component,
             key,
             deps,
+            event_handlers,
         });
         id
     }
@@ -264,16 +280,15 @@ impl<'a> Reconciler<'a> {
 
                     if let Some(old_id) = matched_id {
                         claimed.insert(old_id);
-                        let mut ctx = BuildContext::new(old_id);
-                        let (built_node, child_deps) = self
-                            .adapter
-                            .track_build(old_id, || component.build(&mut ctx));
+                        let (built_node, child_deps, event_handlers) =
+                            self.run_build(old_id, component.as_ref());
                         self.reconcile_node(old_id, Some(parent_id), built_node, true, plan);
                         plan.updated_components.push(BuiltComponent {
                             id: old_id,
                             component,
                             key,
                             deps: child_deps,
+                            event_handlers,
                         });
                         old_id
                     } else {

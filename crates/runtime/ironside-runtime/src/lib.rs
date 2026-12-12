@@ -4,12 +4,13 @@
 
 mod adapter;
 mod change;
-mod event;
+mod dispatch;
 mod reconcile;
 mod runtime;
 
 pub use change::{ChangeSubscription, WidgetChanges};
-pub use event::{
-    Event, FocusEvent, Key, KeyboardEvent, Modifiers, PointerButton, PointerEvent, WindowEvent,
+pub use ironside_component::{
+    Event, EventPropagation, FocusEvent, Key, KeyboardEvent, Modifiers, PointerButton,
+    PointerEvent, WindowEvent,
 };
 pub use runtime::Runtime;

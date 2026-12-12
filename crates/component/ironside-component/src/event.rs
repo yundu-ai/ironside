@@ -1,5 +1,17 @@
 use ironside_types::WidgetId;
 
+/// 控制事件是否继续向祖先 Widget 冒泡。
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum EventPropagation {
+    /// 继续向祖先冒泡。
+    Continue,
+    /// 停止向后续祖先冒泡。
+    Stop,
+}
+
+/// Widget 上注册的事件处理器类型。
+pub type EventHandler = Box<dyn Fn(&Event) -> EventPropagation>;
+
 /// 事件枚举
 #[derive(Debug, Clone)]
 pub enum Event {
@@ -7,6 +19,18 @@ pub enum Event {
     Keyboard(KeyboardEvent),
     Focus(FocusEvent),
     Window(WindowEvent),
+}
+
+impl Event {
+    /// 返回面向 Widget 投递事件的目标 `WidgetId`；`WindowEvent` 返回 `None`。
+    pub fn target_widget_id(&self) -> Option<WidgetId> {
+        match self {
+            Event::Pointer(e) => Some(e.widget_id),
+            Event::Keyboard(e) => Some(e.widget_id),
+            Event::Focus(e) => Some(e.widget_id),
+            Event::Window(_) => None,
+        }
+    }
 }
 
 /// 指针事件

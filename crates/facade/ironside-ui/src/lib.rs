@@ -10,8 +10,8 @@ pub use ironside_reactivity::{
 pub use ironside_component::{BuildContext, Component, VoidComponent, WidgetNode};
 pub use ironside_widget::{Widget, WidgetKind, WidgetTree};
 pub use ironside_runtime::{
-    ChangeSubscription, Event, FocusEvent, KeyboardEvent, PointerEvent, Runtime, WidgetChanges,
-    WindowEvent,
+    ChangeSubscription, Event, EventPropagation, FocusEvent, Key, KeyboardEvent, PointerButton,
+    PointerEvent, Runtime, WidgetChanges, WindowEvent,
 };
 pub use ironside_layout::{FlexLayout, StackLayout, Constraints, BoxConstraints};
 pub use ironside_style::{Color, FontWeight, Style, StateStyle, Border, BorderStyle, Transform as StyleTransform};
