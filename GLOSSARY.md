@@ -32,11 +32,27 @@ _Avoid_: 限制、边界
 **Layout Engine** 对某节点的输出：在统一坐标系中确定的 position + size。
 _Avoid_: 布局结果、LayoutResult
 
+**Style**：
+附着在 **Widget** 上的类型化布局与视觉属性集合（尺寸、间距、排版方向、颜色、字号等），供 **Layout Engine** 与各 **Renderer** 消费。
+_Avoid_: CSS、Props（Props 属于 **Component** 字段）
+
+**TextMeasurer**：
+由具体 **Renderer** 或平台层向 **Layout Engine** 提供的文本尺寸测量协议，用于在不耦合字体引擎或终端字符宽度的前提下计算文本 **Widget** 的宽高。
+_Avoid_: Font Engine、Text Renderer
+
+**Hit Test**：
+根据输入坐标在 **Computed Geometry** 上反查命中最顶层 **Widget** 的过程，用于把原始指针位置映射为 **Event** 的目标节点。
+_Avoid_: Picking、Raycast
+
 ### 渲染层
 
 **RenderScene**：
 与任何具体 **Renderer** 解耦的视觉场景描述：几何、裁剪、变换、颜色、图像、文本绘制指令。不包含 GPU 对象或平台 View 句柄。
 _Avoid_: Render Tree、Draw List
+
+**SceneBuilder**：
+将 **Widget Tree** 与 **Computed Geometry** 翻译为统一 **RenderScene** 的转换组件，供 **GPU Renderer** 与 **Terminal Renderer** 共享消费。
+_Avoid_: Paint Pipeline、Draw Builder
 
 **Renderer**：
 消费 **RenderScene**（或原生视图节点）并输出像素、终端 Cell 或平台控件的后端实现。三种官方类型：**GPU Renderer**、**Native Renderer**、**Terminal Renderer**。
@@ -54,6 +70,10 @@ _Avoid_: 系统控件渲染器、平台渲染器
 将 **Widget** 语义和 **Computed Geometry** 映射为终端 Cell/Buffer 的 **Renderer**。独立后端，不依赖 **GPU Renderer**。
 _Avoid_: TUI 渲染器
 
+**CellBuffer**：
+**Terminal Renderer** 输出的二维字符单元格内存画布，记录每个行列位置的字符、前景色与背景色，独立于真实终端设备。
+_Avoid_: Screen Buffer、TTY Buffer
+
 **Native View Island**：
 同一窗口内，原生平台控件与 **GPU Renderer** 自绘内容共存的边界区域。**Native View Island** 有明确的生命周期、坐标同步、Z-order 和能力限制契约。
 _Avoid_: 原生视图、Native View（指单个视图对象，Island 特指混合区域）
@@ -67,6 +87,10 @@ _Avoid_: 平台、Host（无前缀时歧义）
 **Surface**：
 由 **Platform Host** 提供、**GPU Renderer** 写入像素的绘制目标（如 Metal Drawable、D3D Swap Chain 等）。
 _Avoid_: 窗口画布
+
+**AppController**：
+面向移动端与鸿蒙等外部原生应用壳暴露的统一生命周期与事件转发控制器，将宿主回调收口为对内部 **Runtime** 与 **Renderer** 的受控调用。
+_Avoid_: App Bridge、Engine Handle
 
 ### 响应式层
 
