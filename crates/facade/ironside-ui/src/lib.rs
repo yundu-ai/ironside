@@ -5,7 +5,9 @@
 pub use ironside_a11y::{AccessibilityTree, AccessibleNode, Role, State};
 pub use ironside_component::{BuildContext, Component, VoidComponent, WidgetNode};
 pub use ironside_geometry::{Insets, Point, Rect, Size, Transform};
-pub use ironside_layout::{BoxConstraints, Constraints};
+pub use ironside_layout::{
+    ComputedGeometry, Constraints, LayoutTree, MonospaceTextMeasurer, TextMeasurer,
+};
 pub use ironside_platform::{
     Event as PlatformEvent, InputEvent, KeyboardEvent as PlatformKeyboardEvent, LifecycleEvent,
     Modifiers, PlatformHost, PointerEvent as PlatformPointerEvent,

@@ -9,8 +9,10 @@ rust-version.workspace = true
 publish = false
 
 [dependencies]
+ironside-types.workspace = true
 ironside-geometry.workspace = true
 ironside-style.workspace = true
+taffy = "0.5"
 
 [lints]
 workspace = true
