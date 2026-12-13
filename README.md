@@ -49,16 +49,29 @@ cargo run -p ironside-ui --example hello-world
 
 ## 开发
 
+CI 使用的完整质量门禁命令（本地可直接原样运行）：
+
 ```bash
-# 检查整个 workspace
-cargo check --workspace
+# 格式检查
+cargo fmt --all -- --check
 
-# 运行所有测试
-cargo test --workspace
+# 全量 Clippy 检查（警告视为错误）
+cargo clippy --workspace --all-targets --locked -- -D warnings
 
-# 格式化代码
-cargo fmt --all
+# 运行全部测试
+cargo test --workspace --locked
+
+# 校验可发布 crate 的打包结果
+cargo publish --workspace --dry-run --locked
 ```
+
+## 发布
+
+发布通过 GitHub Actions（`.github/workflows/release.yml`）执行，当前首批对外发布 POC-1 的 5 个核心 crate（`ironside-types`、`ironside-reactivity`、`ironside-component`、`ironside-widget`、`ironside-runtime`），其余骨架 crate 均已标记 `publish = false`。
+
+1. 在 GitHub 仓库的 `Settings -> Environments` 创建受保护环境 `release`（建议开启人工审批），并配置 `CARGO_REGISTRY_TOKEN` Secret（或后续切换为 crates.io Trusted Publishing OIDC）。
+2. 更新根 `Cargo.toml` 中 `[workspace.package].version` 与 `[workspace.dependencies]` 中内部 crate 的版本号，运行 `cargo test --workspace` 更新 `Cargo.lock` 并提交。
+3. 推送与版本号一致的 Tag（例如 `git tag -a v0.2.0 -m "v0.2.0" && git push origin v0.2.0`），流水线将自动复跑全量门禁、按拓扑序发布到 crates.io 并创建 GitHub Release。
 
 ## 许可证
 
