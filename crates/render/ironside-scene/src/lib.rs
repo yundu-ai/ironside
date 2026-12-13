@@ -32,10 +32,7 @@ impl RenderScene {
 #[derive(Debug, Clone)]
 pub enum DrawCall {
     /// 渲染矩形
-    Rectangle {
-        rect: Rect<f32>,
-        color: Color,
-    },
+    Rectangle { rect: Rect<f32>, color: Color },
     /// 渲染文本
     Text {
         position: Point<f32>,
@@ -44,10 +41,7 @@ pub enum DrawCall {
         font_size: f32,
     },
     /// 渲染图片
-    Image {
-        rect: Rect<f32>,
-        image_id: ImageId,
-    },
+    Image { rect: Rect<f32>, image_id: ImageId },
     /// 渲染路径
     Path {
         path: Vec<PathOp>,
@@ -108,20 +102,11 @@ pub struct Clip {
 #[derive(Debug, Clone)]
 pub enum TransformOp {
     /// 平移
-    Translate {
-        x: f32,
-        y: f32,
-    },
+    Translate { x: f32, y: f32 },
     /// 缩放
-    Scale {
-        scale_x: f32,
-        scale_y: f32,
-    },
+    Scale { scale_x: f32, scale_y: f32 },
     /// 旋转
-    Rotate {
-        angle: f32,
-        center: Point<f32>,
-    },
+    Rotate { angle: f32, center: Point<f32> },
 }
 
 /// 路径操作

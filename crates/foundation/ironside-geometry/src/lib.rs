@@ -36,7 +36,10 @@ impl<T> Size<T> {
 
 impl Size<f32> {
     pub fn zero() -> Self {
-        Self { width: 0.0, height: 0.0 }
+        Self {
+            width: 0.0,
+            height: 0.0,
+        }
     }
 }
 
@@ -51,13 +54,23 @@ pub struct Rect<T = f32> {
 
 impl<T> Rect<T> {
     pub fn new(x: T, y: T, width: T, height: T) -> Self {
-        Self { x, y, width, height }
+        Self {
+            x,
+            y,
+            width,
+            height,
+        }
     }
 }
 
 impl Rect<f32> {
     pub fn zero() -> Self {
-        Self { x: 0.0, y: 0.0, width: 0.0, height: 0.0 }
+        Self {
+            x: 0.0,
+            y: 0.0,
+            width: 0.0,
+            height: 0.0,
+        }
     }
 
     pub fn point_size(x: f32, y: f32, width: f32, height: f32) -> Self {
@@ -84,7 +97,12 @@ pub struct Insets<T = f32> {
 
 impl<T> Insets<T> {
     pub fn new(top: T, right: T, bottom: T, left: T) -> Self {
-        Self { top, right, bottom, left }
+        Self {
+            top,
+            right,
+            bottom,
+            left,
+        }
     }
 }
 

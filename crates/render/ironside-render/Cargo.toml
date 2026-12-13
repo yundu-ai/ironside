@@ -8,8 +8,6 @@ repository.workspace = true
 rust-version.workspace = true
 
 [dependencies]
-ironside-types.workspace = true
-ironside-geometry.workspace = true
 ironside-scene.workspace = true
 
 [lints]

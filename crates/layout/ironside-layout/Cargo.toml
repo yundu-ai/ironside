@@ -8,11 +8,7 @@ repository.workspace = true
 rust-version.workspace = true
 
 [dependencies]
-ironside-types.workspace = true
 ironside-geometry.workspace = true
-
-# 使用 taffy 作为布局引擎实现
-taffy = "0.5"
 
 [lints]
 workspace = true

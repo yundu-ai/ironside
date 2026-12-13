@@ -25,9 +25,12 @@ impl GpuRenderer {
         // TODO: 实现 GPU 渲染器，需要解决 wgpu 生命周期问题
         let _size = window.inner_size();
 
-        Self {
-            texture_format,
-        }
+        Self { texture_format }
+    }
+
+    /// 获取纹理格式
+    pub fn texture_format(&self) -> wgpu::TextureFormat {
+        self.texture_format
     }
 
     /// 更新窗口大小

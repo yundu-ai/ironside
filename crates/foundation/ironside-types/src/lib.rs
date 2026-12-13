@@ -6,8 +6,8 @@
 //! - `Error`：Ironside 统一错误类型
 //! - `IdGenerator`：ID 生成器
 
-use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::Arc;
+use std::sync::atomic::{AtomicU64, Ordering};
 
 /// Widget 实例的唯一标识
 ///

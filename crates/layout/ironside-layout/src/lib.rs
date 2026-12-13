@@ -60,11 +60,17 @@ pub struct BoxConstraints {
 
 impl BoxConstraints {
     pub fn new(size: Size<f32>) -> Self {
-        Self { size, baseline: None }
+        Self {
+            size,
+            baseline: None,
+        }
     }
 
     pub fn with_baseline(size: Size<f32>, baseline: f32) -> Self {
-        Self { size, baseline: Some(baseline) }
+        Self {
+            size,
+            baseline: Some(baseline),
+        }
     }
 }
 

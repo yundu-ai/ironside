@@ -102,12 +102,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "1505bd5d3d116872e7271a6d4e16d81d0c8570876c8de68093a09ac269d8aac0"
 
 [[package]]
-name = "autocfg"
-version = "1.5.1"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "f2032f911046de80f0a198e0901378627c33f59ea0ac00e363d481118bd70a53"
-
-[[package]]
 name = "bit-set"
 version = "0.6.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -573,12 +567,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "grid"
-version = "0.14.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "be136d9dacc2a13cc70bb6c8f902b414fb2641f8db1314637c6b7933411a8f82"
-
-[[package]]
 name = "hashbrown"
 version = "0.15.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -659,17 +647,12 @@ dependencies = [
 [[package]]
 name = "ironside-geometry"
 version = "0.1.0"
-dependencies = [
- "ironside-types",
-]
 
 [[package]]
 name = "ironside-layout"
 version = "0.1.0"
 dependencies = [
  "ironside-geometry",
- "ironside-types",
- "taffy",
 ]
 
 [[package]]
@@ -709,19 +692,15 @@ version = "0.1.0"
 name = "ironside-render"
 version = "0.1.0"
 dependencies = [
- "ironside-geometry",
  "ironside-scene",
- "ironside-types",
 ]
 
 [[package]]
 name = "ironside-render-gpu"
 version = "0.1.0"
 dependencies = [
- "ironside-geometry",
  "ironside-render",
  "ironside-scene",
- "ironside-types",
  "wgpu",
  "winit",
 ]
@@ -730,10 +709,8 @@ dependencies = [
 name = "ironside-render-memory"
 version = "0.1.0"
 dependencies = [
- "ironside-geometry",
  "ironside-render",
  "ironside-scene",
- "ironside-types",
 ]
 
 [[package]]
@@ -751,7 +728,6 @@ name = "ironside-scene"
 version = "0.1.0"
 dependencies = [
  "ironside-geometry",
- "ironside-types",
 ]
 
 [[package]]
@@ -1034,15 +1010,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "8c196769dd60fd4f363e11d948139556a344e79d451aeb2fa2fd040738ef7691"
 dependencies = [
  "jni-sys 0.3.1",
-]
-
-[[package]]
-name = "num-traits"
-version = "0.2.19"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "071dfc062690e90b734c0b2273ce72ad0ffa95f0c74596bc250dcfd960262841"
-dependencies = [
- "autocfg",
 ]
 
 [[package]]
@@ -1526,19 +1493,6 @@ dependencies = [
  "proc-macro2",
  "quote",
  "unicode-ident",
-]
-
-[[package]]
-name = "taffy"
-version = "0.5.2"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "9cb893bff0f80ae17d3a57e030622a967b8dbc90e38284d9b4b1442e23873c94"
-dependencies = [
- "arrayvec",
- "grid",
- "num-traits",
- "serde",
- "slotmap",
 ]
 
 [[package]]

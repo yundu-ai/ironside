@@ -22,7 +22,11 @@ pub struct PluginVersion {
 
 impl PluginVersion {
     pub fn new(major: u32, minor: u32, patch: u32) -> Self {
-        Self { major, minor, patch }
+        Self {
+            major,
+            minor,
+            patch,
+        }
     }
 
     pub fn parse(s: &str) -> Option<Self> {
@@ -72,6 +76,7 @@ pub struct PluginContext {
 }
 
 /// 宿主服务
+#[derive(Default)]
 pub struct HostServices {
     // TODO: 宿主 API
 }
@@ -83,6 +88,7 @@ impl HostServices {
 }
 
 /// 权限句柄
+#[derive(Default)]
 pub struct CapabilityHandle {
     // TODO: 权限控制
 }
@@ -111,6 +117,7 @@ pub trait PluginLifecycle {
 }
 
 /// 注册表句柄
+#[derive(Default)]
 pub struct RegistryHandle {
     // TODO: 注册表操作
 }

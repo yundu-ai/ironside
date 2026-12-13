@@ -18,7 +18,11 @@ impl MemoryRenderer {
     /// 创建新的内存渲染器
     pub fn new(width: usize, height: usize) -> Self {
         let buffer = vec![0u8; width * height * 4];
-        Self { width, height, buffer }
+        Self {
+            width,
+            height,
+            buffer,
+        }
     }
 
     /// 获取渲染缓冲区
@@ -52,9 +56,7 @@ impl MemoryRenderer {
 impl Renderer for MemoryRenderer {
     fn render(&mut self, scene: &RenderScene) {
         // 清空缓冲区
-        for byte in &mut self.buffer {
-            *byte = 0;
-        }
+        self.buffer.fill(0);
 
         // 渲染所有绘制调用
         for call in &scene.draw_calls {
@@ -68,7 +70,12 @@ impl Renderer for MemoryRenderer {
                         [color.r, color.g, color.b, color.a],
                     );
                 }
-                DrawCall::Text { position, text: _, color, .. } => {
+                DrawCall::Text {
+                    position,
+                    text: _,
+                    color,
+                    ..
+                } => {
                     // 简单的文本渲染占位
                     let cx = position.x as usize;
                     let cy = position.y as usize;
@@ -92,16 +99,14 @@ impl Renderer for MemoryRenderer {
                 }
                 DrawCall::Path { path, color, .. } => {
                     // 简单路径渲染占位
-                    if let Some(first) = path.first() {
-                        if let ironside_scene::PathOp::MoveTo(pos) = first {
-                            self.fill_rect(
-                                pos.x,
-                                pos.y,
-                                10.0,
-                                10.0,
-                                [color.r, color.g, color.b, color.a],
-                            );
-                        }
+                    if let Some(ironside_scene::PathOp::MoveTo(pos)) = path.first() {
+                        self.fill_rect(
+                            pos.x,
+                            pos.y,
+                            10.0,
+                            10.0,
+                            [color.r, color.g, color.b, color.a],
+                        );
                     }
                 }
             }

@@ -75,7 +75,8 @@ impl TextEditor {
     /// 删除文本
     pub fn delete(&mut self) {
         if self.selection_start != self.selection_end {
-            self.text.replace_range(self.selection_start..self.selection_end, "");
+            self.text
+                .replace_range(self.selection_start..self.selection_end, "");
             self.cursor_position = self.selection_start;
             self.selection_end = self.selection_start;
         } else if self.cursor_position > 0 {

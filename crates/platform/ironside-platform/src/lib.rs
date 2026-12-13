@@ -152,7 +152,11 @@ pub mod winit_host {
 
     impl WinitHost {
         pub fn new(event_loop: &EventLoop<()>, title: &str, width: u32, height: u32) -> Self {
-            let window = event_loop.create_window(Window::default_attributes().with_title(title).with_inner_size(width, height));
+            let window = event_loop.create_window(
+                Window::default_attributes()
+                    .with_title(title)
+                    .with_inner_size(width, height),
+            );
             Self {
                 window,
                 modifiers: Modifiers::default(),
@@ -163,7 +167,8 @@ pub mod winit_host {
     impl PlatformHost for WinitHost {
         fn create_window(&mut self, title: &str, width: u32, height: u32) -> Result<(), Error> {
             self.window.set_title(title);
-            self.window.set_inner_size(winit::dpi::PhysicalSize::new(width, height));
+            self.window
+                .set_inner_size(winit::dpi::PhysicalSize::new(width, height));
             Ok(())
         }
 
@@ -196,13 +201,21 @@ pub mod winit_host {
                 match event {
                     winit::event::Event::WindowEvent { event, .. } => {
                         let evt = match event {
-                            WindowEvent::Resized(size) => Event::Window(WindowEvent::Resized(size.width, size.height)),
-                            WindowEvent::Moved(pos) => Event::Window(WindowEvent::Moved(pos.x, pos.y)),
-                            WindowEvent::CloseRequested => Event::Window(WindowEvent::CloseRequested),
+                            WindowEvent::Resized(size) => {
+                                Event::Window(WindowEvent::Resized(size.width, size.height))
+                            }
+                            WindowEvent::Moved(pos) => {
+                                Event::Window(WindowEvent::Moved(pos.x, pos.y))
+                            }
+                            WindowEvent::CloseRequested => {
+                                Event::Window(WindowEvent::CloseRequested)
+                            }
                             WindowEvent::Destroyed => Event::Window(WindowEvent::Destroyed),
                             WindowEvent::Focused => Event::Window(WindowEvent::Focus),
                             WindowEvent::Unfocused => Event::Window(WindowEvent::Blur),
-                            WindowEvent::ScaleFactorChanged { scale_factor, .. } => Event::Window(WindowEvent::ScaleFactorChanged(scale_factor)),
+                            WindowEvent::ScaleFactorChanged { scale_factor, .. } => {
+                                Event::Window(WindowEvent::ScaleFactorChanged(scale_factor))
+                            }
                             WindowEvent::MouseInput { button, state, .. } => {
                                 let button = match button {
                                     winit::event::MouseButton::Left => PointerButton::Left,
@@ -215,7 +228,10 @@ pub mod winit_host {
                                     ElementState::Released => PointerState::Released,
                                 };
                                 Event::Input(InputEvent::Pointer(PointerEvent {
-                                    x: 0.0, y: 0.0, button, state,
+                                    x: 0.0,
+                                    y: 0.0,
+                                    button,
+                                    state,
                                 }))
                             }
                             WindowEvent::KeyboardInput { input, .. } => {
@@ -263,10 +279,12 @@ pub mod winit_host {
                                         ElementState::Released => KeyState::Released,
                                     };
                                     Event::Input(InputEvent::Keyboard(KeyboardEvent {
-                                        key, state, modifiers: self.modifiers.clone(),
+                                        key,
+                                        state,
+                                        modifiers: self.modifiers.clone(),
                                     }))
                                 } else {
-                                    return
+                                    return;
                                 }
                             }
                             WindowEvent::ModifiersChanged(state) => {
@@ -276,7 +294,7 @@ pub mod winit_host {
                                     alt: state.alt(),
                                     meta: state.super_key(),
                                 };
-                                return
+                                return;
                             }
                             _ => return,
                         };
