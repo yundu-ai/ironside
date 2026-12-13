@@ -5,7 +5,7 @@ use ironside_types::WidgetId;
 use crate::widget::Widget;
 
 /// Snapshot of all instantiated `Widget`s managed by `Runtime`.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct WidgetTree {
     root_id: WidgetId,
     nodes: HashMap<WidgetId, Widget>,

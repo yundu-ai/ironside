@@ -641,6 +641,7 @@ dependencies = [
 name = "ironside-component"
 version = "0.2.0"
 dependencies = [
+ "ironside-style",
  "ironside-types",
 ]
 
@@ -653,6 +654,7 @@ name = "ironside-layout"
 version = "0.2.0"
 dependencies = [
  "ironside-geometry",
+ "ironside-style",
 ]
 
 [[package]]
@@ -719,6 +721,7 @@ version = "0.2.0"
 dependencies = [
  "ironside-component",
  "ironside-reactivity",
+ "ironside-style",
  "ironside-types",
  "ironside-widget",
 ]
@@ -728,11 +731,15 @@ name = "ironside-scene"
 version = "0.2.0"
 dependencies = [
  "ironside-geometry",
+ "ironside-style",
 ]
 
 [[package]]
 name = "ironside-style"
 version = "0.2.0"
+dependencies = [
+ "ironside-geometry",
+]
 
 [[package]]
 name = "ironside-text"
@@ -770,6 +777,7 @@ dependencies = [
 name = "ironside-widget"
 version = "0.2.0"
 dependencies = [
+ "ironside-style",
  "ironside-types",
 ]
 

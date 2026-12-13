@@ -10,6 +10,7 @@ publish = false
 
 [dependencies]
 ironside-geometry.workspace = true
+ironside-style.workspace = true
 
 [lints]
 workspace = true

@@ -3,6 +3,7 @@
 //! 基于 taffy 的布局算法和几何结果模型。
 
 use ironside_geometry::Size;
+pub use ironside_style::{FlexAlign, FlexDirection, FlexLayout, StackAlign, StackLayout};
 
 /// 布局约束
 #[derive(Debug, Clone, Copy)]
@@ -74,57 +75,6 @@ impl BoxConstraints {
     }
 }
 
-/// Flex 布局
-#[derive(Debug, Clone)]
-pub struct FlexLayout {
-    pub direction: FlexDirection,
-    pub main_align: FlexAlign,
-    pub cross_align: FlexAlign,
-    pub gap: f32,
-}
-
-#[derive(Debug, Clone, Copy)]
-pub enum FlexDirection {
-    Row,
-    Column,
-}
-
-#[derive(Debug, Clone, Copy)]
-pub enum FlexAlign {
-    Start,
-    Center,
-    End,
-    SpaceBetween,
-    SpaceAround,
-}
-
-/// Stack 布局（垂直堆叠）
-#[derive(Debug, Clone)]
-pub struct StackLayout {
-    pub align: StackAlign,
-}
-
-#[derive(Debug, Clone, Copy)]
-pub enum StackAlign {
-    Top,
-    Center,
-    Bottom,
-}
-
-impl Default for StackLayout {
-    fn default() -> Self {
-        Self {
-            align: StackAlign::Top,
-        }
-    }
-}
-
-impl StackLayout {
-    pub fn new() -> Self {
-        Self::default()
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -133,5 +83,31 @@ mod tests {
     fn test_constraints_default() {
         let c = Constraints::default();
         assert_eq!(c.min_width, 0.0);
+    }
+
+    #[test]
+    fn test_layout_style_types_match_ironside_style() {
+        use std::any::TypeId;
+
+        assert_eq!(
+            TypeId::of::<FlexLayout>(),
+            TypeId::of::<ironside_style::FlexLayout>()
+        );
+        assert_eq!(
+            TypeId::of::<FlexDirection>(),
+            TypeId::of::<ironside_style::FlexDirection>()
+        );
+        assert_eq!(
+            TypeId::of::<FlexAlign>(),
+            TypeId::of::<ironside_style::FlexAlign>()
+        );
+        assert_eq!(
+            TypeId::of::<StackLayout>(),
+            TypeId::of::<ironside_style::StackLayout>()
+        );
+        assert_eq!(
+            TypeId::of::<StackAlign>(),
+            TypeId::of::<ironside_style::StackAlign>()
+        );
     }
 }

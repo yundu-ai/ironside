@@ -3,6 +3,7 @@
 //! Renderer-independent RenderScene，描述与后端无关的视觉场景。
 
 use ironside_geometry::{Point, Rect};
+pub use ironside_style::Color;
 
 /// 渲染场景（与后端无关的绘制描述）
 #[derive(Debug, Clone, Default)]
@@ -48,37 +49,6 @@ pub enum DrawCall {
         color: Color,
         stroke_width: f32,
     },
-}
-
-/// 颜色（简单的 RGBA）
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub struct Color {
-    pub r: u8,
-    pub g: u8,
-    pub b: u8,
-    pub a: u8,
-}
-
-impl Color {
-    pub fn rgb(r: u8, g: u8, b: u8) -> Self {
-        Self { r, g, b, a: 255 }
-    }
-
-    pub fn rgba(r: u8, g: u8, b: u8, a: u8) -> Self {
-        Self { r, g, b, a }
-    }
-
-    pub fn black() -> Self {
-        Self::rgb(0, 0, 0)
-    }
-
-    pub fn white() -> Self {
-        Self::rgb(255, 255, 255)
-    }
-
-    pub fn transparent() -> Self {
-        Self::rgba(0, 0, 0, 0)
-    }
 }
 
 /// 图片 ID
@@ -147,5 +117,9 @@ mod tests {
         assert_eq!(c.g, 128);
         assert_eq!(c.b, 128);
         assert_eq!(c.a, 255);
+        assert_eq!(
+            std::any::TypeId::of::<Color>(),
+            std::any::TypeId::of::<ironside_style::Color>()
+        );
     }
 }

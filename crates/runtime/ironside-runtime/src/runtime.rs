@@ -109,6 +109,7 @@ impl Runtime {
             MountedEntry {
                 component: entry.component,
                 key: entry.key,
+                outer_style: entry.outer_style,
                 event_handlers: entry.event_handlers,
             },
         );

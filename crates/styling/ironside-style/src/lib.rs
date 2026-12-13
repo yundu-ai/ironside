@@ -2,165 +2,130 @@
 //!
 //! Rust 类型化的样式定义，不依赖 CSS。
 
-/// 样式属性
-#[derive(Debug, Clone, PartialEq, Default)]
-pub struct Style {
-    pub background_color: Option<Color>,
-    pub color: Option<Color>,
-    pub font_size: Option<f32>,
-    pub font_weight: Option<FontWeight>,
-    pub padding: Option<Insets>,
-    pub margin: Option<Insets>,
-    pub border: Option<Border>,
-    pub corner_radius: Option<f32>,
-    pub opacity: Option<f32>,
-    pub transform: Option<Transform>,
-}
+mod color;
+mod layout;
+mod style;
 
-impl Style {
-    /// 创建空样式
-    pub fn empty() -> Self {
-        Self::default()
-    }
-
-    /// 合并样式（source 覆盖 self）
-    pub fn merge(&self, source: &Self) -> Self {
-        Self {
-            background_color: source.background_color.or(self.background_color),
-            color: source.color.or(self.color),
-            font_size: source.font_size.or(self.font_size),
-            font_weight: source.font_weight.or(self.font_weight),
-            padding: source.padding.or(self.padding),
-            margin: source.margin.or(self.margin),
-            border: source.border.or(self.border),
-            corner_radius: source.corner_radius.or(self.corner_radius),
-            opacity: source.opacity.or(self.opacity),
-            transform: source.transform.clone().or(self.transform.clone()),
-        }
-    }
-}
-
-/// 颜色
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub struct Color {
-    pub r: u8,
-    pub g: u8,
-    pub b: u8,
-    pub a: u8,
-}
-
-impl Color {
-    pub fn rgb(r: u8, g: u8, b: u8) -> Self {
-        Self { r, g, b, a: 255 }
-    }
-
-    pub fn rgba(r: u8, g: u8, b: u8, a: u8) -> Self {
-        Self { r, g, b, a }
-    }
-}
-
-/// 字体粗细
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub enum FontWeight {
-    Thin,
-    ExtraLight,
-    Light,
-    Normal,
-    Medium,
-    SemiBold,
-    Bold,
-    ExtraBold,
-    Black,
-}
-
-/// 内边距
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub struct Insets {
-    pub top: f32,
-    pub right: f32,
-    pub bottom: f32,
-    pub left: f32,
-}
-
-impl Insets {
-    pub fn all(v: f32) -> Self {
-        Self {
-            top: v,
-            right: v,
-            bottom: v,
-            left: v,
-        }
-    }
-
-    pub fn horizontal(v: f32) -> Self {
-        Self {
-            top: 0.0,
-            right: v,
-            bottom: 0.0,
-            left: v,
-        }
-    }
-
-    pub fn vertical(v: f32) -> Self {
-        Self {
-            top: v,
-            right: 0.0,
-            bottom: v,
-            left: 0.0,
-        }
-    }
-}
-
-/// 边框
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub struct Border {
-    pub width: f32,
-    pub color: Color,
-    pub style: BorderStyle,
-}
-
-/// 边框样式
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub enum BorderStyle {
-    Solid,
-    Dashed,
-    Dotted,
-}
-
-/// 变换
-#[derive(Debug, Clone, PartialEq)]
-pub enum Transform {
-    Translate { x: f32, y: f32 },
-    Scale { x: f32, y: f32 },
-    Rotate { angle: f32 },
-}
-
-/// 状态样式
-#[derive(Debug, Clone, Default)]
-pub struct StateStyle {
-    pub hovered: Style,
-    pub pressed: Style,
-    pub disabled: Style,
-    pub focused: Style,
-}
+pub use color::Color;
+pub use ironside_geometry::{Insets, Transform};
+pub use layout::{
+    FlexAlign, FlexDirection, FlexLayout, LayoutMode, Overflow, StackAlign, StackLayout,
+};
+pub use style::{Border, BorderStyle, FontWeight, StateStyle, Style};
 
 #[cfg(test)]
 mod tests {
+    use std::any::TypeId;
+
     use super::*;
 
     #[test]
-    fn test_style_merge() {
-        let s1 = Style {
+    fn test_style_merge_covers_layout_and_visual_fields() {
+        let base = Style {
+            layout: Some(LayoutMode::Flex(FlexLayout::column())),
+            width: Some(100.0),
+            height: Some(40.0),
+            min_width: Some(50.0),
+            min_height: Some(20.0),
+            max_width: Some(200.0),
+            max_height: Some(80.0),
+            flex_grow: Some(0.0),
+            flex_shrink: Some(1.0),
+            padding: Some(Insets::all(4.0)),
+            margin: Some(Insets::horizontal(8.0)),
+            overflow: Some(Overflow::Visible),
             background_color: Some(Color::rgb(255, 0, 0)),
-            ..Style::empty()
+            color: Some(Color::white()),
+            font_size: Some(14.0),
+            font_weight: Some(FontWeight::Normal),
+            border: Some(Border {
+                width: 1.0,
+                color: Color::black(),
+                style: BorderStyle::Solid,
+            }),
+            corner_radius: Some(4.0),
+            opacity: Some(1.0),
+            transform: Some(Transform::translate(1.0, 2.0)),
         };
-        let s2 = Style {
+
+        let override_style = Style {
+            layout: Some(LayoutMode::Stack(StackLayout {
+                align: StackAlign::Center,
+            })),
+            width: None,
+            height: Some(60.0),
+            min_width: None,
+            min_height: Some(30.0),
+            max_width: Some(300.0),
+            max_height: None,
+            flex_grow: Some(2.0),
+            flex_shrink: None,
+            padding: None,
+            margin: Some(Insets::vertical(12.0)),
+            overflow: Some(Overflow::Clip),
             background_color: None,
-            color: Some(Color::rgb(0, 0, 0)),
-            ..Style::empty()
+            color: Some(Color::black()),
+            font_size: None,
+            font_weight: Some(FontWeight::Bold),
+            border: None,
+            corner_radius: Some(8.0),
+            opacity: Some(0.5),
+            transform: Some(Transform::rotate(0.5)),
         };
-        let merged = s1.merge(&s2);
-        assert!(merged.background_color.is_some());
-        assert!(merged.color.is_some());
+
+        let merged = base.merge(&override_style);
+        assert_eq!(
+            merged.layout,
+            Some(LayoutMode::Stack(StackLayout {
+                align: StackAlign::Center,
+            }))
+        );
+        assert_eq!(merged.width, Some(100.0));
+        assert_eq!(merged.height, Some(60.0));
+        assert_eq!(merged.min_width, Some(50.0));
+        assert_eq!(merged.min_height, Some(30.0));
+        assert_eq!(merged.max_width, Some(300.0));
+        assert_eq!(merged.max_height, Some(80.0));
+        assert_eq!(merged.flex_grow, Some(2.0));
+        assert_eq!(merged.flex_shrink, Some(1.0));
+        assert_eq!(merged.padding, Some(Insets::all(4.0)));
+        assert_eq!(merged.margin, Some(Insets::vertical(12.0)));
+        assert_eq!(merged.overflow, Some(Overflow::Clip));
+        assert_eq!(merged.background_color, Some(Color::rgb(255, 0, 0)));
+        assert_eq!(merged.color, Some(Color::black()));
+        assert_eq!(merged.font_size, Some(14.0));
+        assert_eq!(merged.font_weight, Some(FontWeight::Bold));
+        assert_eq!(merged.border, base.border);
+        assert_eq!(merged.corner_radius, Some(8.0));
+        assert_eq!(merged.opacity, Some(0.5));
+        assert_eq!(merged.transform, Some(Transform::rotate(0.5)));
+    }
+
+    #[test]
+    fn test_color_presets_and_layout_defaults() {
+        assert_eq!(Color::black(), Color::rgba(0, 0, 0, 255));
+        assert_eq!(Color::white(), Color::rgba(255, 255, 255, 255));
+        assert_eq!(Color::transparent(), Color::rgba(0, 0, 0, 0));
+
+        assert_eq!(FlexLayout::row().direction, FlexDirection::Row);
+        assert_eq!(FlexLayout::column().direction, FlexDirection::Column);
+        assert_eq!(
+            LayoutMode::default(),
+            LayoutMode::Flex(FlexLayout::column())
+        );
+        assert_eq!(StackLayout::new().align, StackAlign::TopStart);
+        assert_eq!(Overflow::default(), Overflow::Visible);
+    }
+
+    #[test]
+    fn test_geometry_types_are_reexported_identically() {
+        assert_eq!(
+            TypeId::of::<Insets<f32>>(),
+            TypeId::of::<ironside_geometry::Insets<f32>>()
+        );
+        assert_eq!(
+            TypeId::of::<Transform>(),
+            TypeId::of::<ironside_geometry::Transform>()
+        );
     }
 }

@@ -3,7 +3,7 @@
 //! 提供基础几何类型：Point, Size, Rect, Insets, Transform
 
 /// 二维点
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct Point<T = f32> {
     pub x: T,
     pub y: T,
@@ -22,7 +22,7 @@ impl Point<f32> {
 }
 
 /// 尺寸
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct Size<T = f32> {
     pub width: T,
     pub height: T,
@@ -44,7 +44,7 @@ impl Size<f32> {
 }
 
 /// 矩形
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct Rect<T = f32> {
     pub x: T,
     pub y: T,
@@ -86,8 +86,8 @@ impl Rect<f32> {
     }
 }
 
-/// 内边距
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+/// 四边间距（可用于 padding 与 margin）
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct Insets<T = f32> {
     pub top: T,
     pub right: T,
@@ -122,6 +122,24 @@ impl Insets<f32> {
             right: v,
             bottom: v,
             left: v,
+        }
+    }
+
+    pub fn horizontal(v: f32) -> Self {
+        Self {
+            top: 0.0,
+            right: v,
+            bottom: 0.0,
+            left: v,
+        }
+    }
+
+    pub fn vertical(v: f32) -> Self {
+        Self {
+            top: v,
+            right: 0.0,
+            bottom: v,
+            left: 0.0,
         }
     }
 }
@@ -174,6 +192,19 @@ impl Transform {
         }
     }
 
+    /// 旋转变换（弧度）
+    pub fn rotate(angle: f32) -> Self {
+        let (sin, cos) = angle.sin_cos();
+        Self {
+            a: cos,
+            b: sin,
+            c: -sin,
+            d: cos,
+            e: 0.0,
+            f: 0.0,
+        }
+    }
+
     /// 变换点
     pub fn transform_point(&self, point: Point<f32>) -> Point<f32> {
         Point {
@@ -207,5 +238,23 @@ mod tests {
         let result = t.transform_point(p);
         assert_eq!(result.x, 10.0);
         assert_eq!(result.y, 20.0);
+    }
+
+    #[test]
+    fn test_geometry_defaults_and_insets_helpers() {
+        assert_eq!(Point::<f32>::default(), Point::zero());
+        assert_eq!(Size::<f32>::default(), Size::zero());
+        assert_eq!(Rect::<f32>::default(), Rect::zero());
+        assert_eq!(Insets::<f32>::default(), Insets::zero());
+        assert_eq!(Insets::horizontal(8.0), Insets::new(0.0, 8.0, 0.0, 8.0));
+        assert_eq!(Insets::vertical(12.0), Insets::new(12.0, 0.0, 12.0, 0.0));
+    }
+
+    #[test]
+    fn test_transform_rotate_quarter_turn() {
+        let t = Transform::rotate(std::f32::consts::FRAC_PI_2);
+        let rotated = t.transform_point(Point::new(1.0, 0.0));
+        assert!(rotated.x.abs() < 1e-6);
+        assert!((rotated.y - 1.0).abs() < 1e-6);
     }
 }
