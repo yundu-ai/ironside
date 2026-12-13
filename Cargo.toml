@@ -4,7 +4,7 @@ members = ["crates/*/*"]
 exclude = ["crates-publish/*", "crates/styling/ironside-theme"]
 
 [workspace.package]
-version = "0.1.0"
+version = "0.2.0"
 edition = "2024"
 license = "Apache-2.0"
 repository = "https://github.com/yundu-ai/ironside"
@@ -15,36 +15,36 @@ unsafe_code = "warn"
 
 [workspace.dependencies]
 # Foundation
-ironside-types = { path = "crates/foundation/ironside-types", version = "0.1.0" }
-ironside-geometry = { path = "crates/foundation/ironside-geometry", version = "0.1.0" }
-ironside-reactivity = { path = "crates/foundation/ironside-reactivity", version = "0.1.0" }
+ironside-types = { path = "crates/foundation/ironside-types", version = "0.2.0" }
+ironside-geometry = { path = "crates/foundation/ironside-geometry", version = "0.2.0" }
+ironside-reactivity = { path = "crates/foundation/ironside-reactivity", version = "0.2.0" }
 
 # Component
-ironside-component = { path = "crates/component/ironside-component", version = "0.1.0" }
-ironside-widget = { path = "crates/component/ironside-widget", version = "0.1.0" }
+ironside-component = { path = "crates/component/ironside-component", version = "0.2.0" }
+ironside-widget = { path = "crates/component/ironside-widget", version = "0.2.0" }
 
 # Runtime
-ironside-runtime = { path = "crates/runtime/ironside-runtime", version = "0.1.0" }
+ironside-runtime = { path = "crates/runtime/ironside-runtime", version = "0.2.0" }
 
 # Layout
-ironside-layout = { path = "crates/layout/ironside-layout", version = "0.1.0" }
+ironside-layout = { path = "crates/layout/ironside-layout", version = "0.2.0" }
 
 # Styling & Text
-ironside-style = { path = "crates/styling/ironside-style", version = "0.1.0" }
-ironside-text = { path = "crates/text/ironside-text", version = "0.1.0" }
+ironside-style = { path = "crates/styling/ironside-style", version = "0.2.0" }
+ironside-text = { path = "crates/text/ironside-text", version = "0.2.0" }
 
 # Render
-ironside-scene = { path = "crates/render/ironside-scene", version = "0.1.0" }
-ironside-render = { path = "crates/render/ironside-render", version = "0.1.0" }
-ironside-render-memory = { path = "crates/render/ironside-render-memory", version = "0.1.0" }
+ironside-scene = { path = "crates/render/ironside-scene", version = "0.2.0" }
+ironside-render = { path = "crates/render/ironside-render", version = "0.2.0" }
+ironside-render-memory = { path = "crates/render/ironside-render-memory", version = "0.2.0" }
 
 # Platform & Accessibility
-ironside-platform = { path = "crates/platform/ironside-platform", version = "0.1.0" }
-ironside-a11y = { path = "crates/accessibility/ironside-a11y", version = "0.1.0" }
+ironside-platform = { path = "crates/platform/ironside-platform", version = "0.2.0" }
+ironside-a11y = { path = "crates/accessibility/ironside-a11y", version = "0.2.0" }
 
 # Plugin
-ironside-plugin-api = { path = "crates/plugin/ironside-plugin-api", version = "0.1.0" }
-ironside-plugin-manifest = { path = "crates/plugin/ironside-plugin-manifest", version = "0.1.0" }
+ironside-plugin-api = { path = "crates/plugin/ironside-plugin-api", version = "0.2.0" }
+ironside-plugin-manifest = { path = "crates/plugin/ironside-plugin-manifest", version = "0.2.0" }
 
 # Shared external dependencies
 winit = "0.29"

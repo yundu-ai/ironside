@@ -631,7 +631,7 @@ dependencies = [
 
 [[package]]
 name = "ironside-a11y"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "ironside-geometry",
  "ironside-types",
@@ -639,25 +639,25 @@ dependencies = [
 
 [[package]]
 name = "ironside-component"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "ironside-types",
 ]
 
 [[package]]
 name = "ironside-geometry"
-version = "0.1.0"
+version = "0.2.0"
 
 [[package]]
 name = "ironside-layout"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "ironside-geometry",
 ]
 
 [[package]]
 name = "ironside-platform"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "ironside-types",
  "winit",
@@ -665,11 +665,11 @@ dependencies = [
 
 [[package]]
 name = "ironside-plugin-api"
-version = "0.1.0"
+version = "0.2.0"
 
 [[package]]
 name = "ironside-plugin-manifest"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "serde",
  "serde_json",
@@ -678,7 +678,7 @@ dependencies = [
 
 [[package]]
 name = "ironside-plugin-runtime"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "ironside-plugin-api",
  "ironside-plugin-manifest",
@@ -686,18 +686,18 @@ dependencies = [
 
 [[package]]
 name = "ironside-reactivity"
-version = "0.1.0"
+version = "0.2.0"
 
 [[package]]
 name = "ironside-render"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "ironside-scene",
 ]
 
 [[package]]
 name = "ironside-render-gpu"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "ironside-render",
  "ironside-scene",
@@ -707,7 +707,7 @@ dependencies = [
 
 [[package]]
 name = "ironside-render-memory"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "ironside-render",
  "ironside-scene",
@@ -715,7 +715,7 @@ dependencies = [
 
 [[package]]
 name = "ironside-runtime"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "ironside-component",
  "ironside-reactivity",
@@ -725,29 +725,29 @@ dependencies = [
 
 [[package]]
 name = "ironside-scene"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "ironside-geometry",
 ]
 
 [[package]]
 name = "ironside-style"
-version = "0.1.0"
+version = "0.2.0"
 
 [[package]]
 name = "ironside-text"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "ironside-style",
 ]
 
 [[package]]
 name = "ironside-types"
-version = "0.1.0"
+version = "0.2.0"
 
 [[package]]
 name = "ironside-ui"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "ironside-a11y",
  "ironside-component",
@@ -768,7 +768,7 @@ dependencies = [
 
 [[package]]
 name = "ironside-widget"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "ironside-types",
 ]
