@@ -12,10 +12,15 @@ description = "Ironside 独立 Terminal Cell Renderer"
 ironside-geometry.workspace = true
 ironside-style.workspace = true
 ironside-layout.workspace = true
+ironside-scene.workspace = true
+ironside-render.workspace = true
 unicode-width = "0.2"
 
 [dev-dependencies]
 ironside-types.workspace = true
+ironside-component.workspace = true
+ironside-reactivity.workspace = true
+ironside-runtime.workspace = true
 
 [lints]
 workspace = true

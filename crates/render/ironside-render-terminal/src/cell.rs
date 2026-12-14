@@ -305,8 +305,8 @@ impl CellBuffer {
                         break;
                     };
                     if next_col >= effective_clip.right() {
-                        if cursor >= effective_clip.x {
-                            self.sanitize_if_wide_part(cursor, row);
+                        if cursor >= effective_clip.x && cursor < effective_clip.right() {
+                            self.clear_cell_preserving_bg(cursor, row);
                         }
                         break;
                     }
@@ -329,8 +329,8 @@ impl CellBuffer {
                             continuation: true,
                         };
                     } else if next_col == effective_clip.x {
-                        // Wide char straddles the left clip boundary; do not emit a half-glyph.
-                        self.sanitize_if_wide_part(next_col, row);
+                        // Wide char straddles the left clip boundary; leave blank space instead of half-glyph.
+                        self.clear_cell_preserving_bg(next_col, row);
                     }
                     cursor = cursor.saturating_add(2);
                 }
@@ -381,6 +381,17 @@ impl CellBuffer {
         }
     }
 
+    /// Clears `(col, row)` to a blank space (preserving its background color) and
+    /// sanitizes its wide-character partner if `(col, row)` held either half of a wide glyph.
+    fn clear_cell_preserving_bg(&mut self, col: usize, row: usize) {
+        self.clear_wide_partner(col, row);
+        let idx = self.index(col, row);
+        let cell = &mut self.cells[idx];
+        cell.ch = ' ';
+        cell.fg = None;
+        cell.continuation = false;
+    }
+
     /// If `(col, row)` currently holds either half of a wide character, resets both
     /// `(col, row)` and its paired half to spaces (preserving background colors).
     fn sanitize_if_wide_part(&mut self, col: usize, row: usize) {
@@ -388,11 +399,7 @@ impl CellBuffer {
         let is_continuation = self.cells[idx].continuation;
         let is_leading = col + 1 < self.width && self.cells[idx + 1].continuation;
         if is_continuation || is_leading {
-            self.clear_wide_partner(col, row);
-            let cell = &mut self.cells[idx];
-            cell.ch = ' ';
-            cell.fg = None;
-            cell.continuation = false;
+            self.clear_cell_preserving_bg(col, row);
         }
     }
 }
@@ -545,15 +552,24 @@ mod tests {
 
         // Clip right edge = col 5 (cols 2..5, width 3): "买" fits at 2..4, "牛" truncated at col 4.
         let mut clipped = CellBuffer::new(8, 1);
-        clipped.write_str(0, 0, "01234567", None, None, None);
+        let panel_bg = Color::rgb(15, 25, 35);
+        let stale_fg = Color::rgb(200, 10, 10);
+        clipped.fill_rect(CellRect::new(0, 0, 8, 1), panel_bg, None);
+        clipped.write_str(0, 0, "01234567", Some(stale_fg), None, None);
         let clip = CellRect::new(2, 0, 3, 1);
         let written = clipped.write_str(2, 0, "买牛奶", None, None, Some(clip));
         assert_eq!(written, 2);
         assert_eq!(clipped.get(2, 0).unwrap().ch, '买');
         assert!(clipped.get(3, 0).unwrap().continuation);
-        // Col 4 was not overwritten with a broken half wide-char; col 5 outside clip untouched.
+        // Col 4 must be cleared to space (no stale '4' or stale fg) while keeping panel_bg;
+        // col 5 outside clip must remain completely untouched.
+        assert_eq!(clipped.get(4, 0).unwrap().ch, ' ');
+        assert_eq!(clipped.get(4, 0).unwrap().fg, None);
+        assert_eq!(clipped.get(4, 0).unwrap().bg, Some(panel_bg));
         assert!(!clipped.get(4, 0).unwrap().continuation);
         assert_eq!(clipped.get(5, 0).unwrap().ch, '5');
+        assert_eq!(clipped.get(5, 0).unwrap().fg, Some(stale_fg));
+        assert_eq!(clipped.to_plain_text(), "01买 567");
     }
 
     #[test]
@@ -662,16 +678,19 @@ mod tests {
         assert_eq!(adv, 2);
         assert_eq!(buf.to_plain_text(), "ab    ");
 
-        // Wide char straddling left clip boundary (col 0..2 vs clip 1..5) is not half-drawn.
+        // Wide char straddling left clip boundary (col 0..2 vs clip 1..5) leaves blank space
+        // inside clip instead of stale '1' or half-glyph, without touching col 0 or col 5.
         buf.clear();
+        buf.write_str(0, 0, "012345", None, None, None);
         let clip = CellRect::new(1, 0, 4, 1);
         let written = buf.write_str(0, 0, "买牛奶", None, None, Some(clip));
         assert_eq!(written, 4);
-        assert_eq!(buf.get(0, 0).unwrap().ch, ' ');
+        assert_eq!(buf.get(0, 0).unwrap().ch, '0');
         assert_eq!(buf.get(1, 0).unwrap().ch, ' ');
         assert_eq!(buf.get(2, 0).unwrap().ch, '牛');
         assert!(buf.get(3, 0).unwrap().continuation);
         assert_eq!(buf.get(4, 0).unwrap().ch, ' ');
-        assert_eq!(buf.to_plain_text(), "  牛  ");
+        assert_eq!(buf.get(5, 0).unwrap().ch, '5');
+        assert_eq!(buf.to_plain_text(), "0 牛 5");
     }
 }

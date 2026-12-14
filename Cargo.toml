@@ -37,6 +37,7 @@ ironside-text = { path = "crates/text/ironside-text", version = "0.2.0" }
 ironside-scene = { path = "crates/render/ironside-scene", version = "0.2.0" }
 ironside-render = { path = "crates/render/ironside-render", version = "0.2.0" }
 ironside-render-memory = { path = "crates/render/ironside-render-memory", version = "0.2.0" }
+ironside-render-terminal = { path = "crates/render/ironside-render-terminal", version = "0.2.0" }
 
 # Platform & Accessibility
 ironside-platform = { path = "crates/platform/ironside-platform", version = "0.2.0" }

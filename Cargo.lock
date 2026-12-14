@@ -740,8 +740,13 @@ dependencies = [
 name = "ironside-render-terminal"
 version = "0.2.0"
 dependencies = [
+ "ironside-component",
  "ironside-geometry",
  "ironside-layout",
+ "ironside-reactivity",
+ "ironside-render",
+ "ironside-runtime",
+ "ironside-scene",
  "ironside-style",
  "ironside-types",
  "unicode-width 0.2.3",
@@ -797,6 +802,7 @@ dependencies = [
  "ironside-reactivity",
  "ironside-render",
  "ironside-render-memory",
+ "ironside-render-terminal",
  "ironside-runtime",
  "ironside-scene",
  "ironside-style",
