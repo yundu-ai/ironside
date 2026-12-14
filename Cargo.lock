@@ -777,11 +777,11 @@ dependencies = [
 
 [[package]]
 name = "ironside-core"
-version = "0.2.0"
+version = "0.3.0"
 
 [[package]]
 name = "ironside-engine"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "ironside-core",
  "ironside-reactivity",
@@ -790,7 +790,7 @@ dependencies = [
 
 [[package]]
 name = "ironside-platform"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "ironside-core",
  "objc2 0.6.5",
@@ -801,7 +801,7 @@ dependencies = [
 
 [[package]]
 name = "ironside-plugins"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "serde",
  "serde_json",
@@ -810,11 +810,11 @@ dependencies = [
 
 [[package]]
 name = "ironside-reactivity"
-version = "0.2.0"
+version = "0.3.0"
 
 [[package]]
 name = "ironside-render-gpu"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "bytemuck",
  "cosmic-text",
@@ -826,7 +826,7 @@ dependencies = [
 
 [[package]]
 name = "ironside-render-terminal"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "crossterm",
  "ironside-core",
@@ -837,7 +837,7 @@ dependencies = [
 
 [[package]]
 name = "ironside-ui"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "ironside-core",
  "ironside-engine",
@@ -851,7 +851,7 @@ dependencies = [
 
 [[package]]
 name = "ironside-xtask"
-version = "0.2.0"
+version = "0.3.0"
 
 [[package]]
 name = "itoa"

@@ -4,7 +4,7 @@ members = ["crates/*"]
 exclude = ["crates-publish/*"]
 
 [workspace.package]
-version = "0.2.0"
+version = "0.3.0"
 edition = "2024"
 license = "Apache-2.0"
 repository = "https://github.com/yundu-ai/ironside"
@@ -15,19 +15,19 @@ unsafe_code = "warn"
 
 [workspace.dependencies]
 # Layer 1: Independent reactivity kernel
-ironside-reactivity = { path = "crates/reactivity", version = "0.2.0" }
+ironside-reactivity = { path = "crates/reactivity", version = "0.3.0" }
 
 # Layer 2: Shared core types, style, widget/component, scene & render protocols
-ironside-core = { path = "crates/core", version = "0.2.0" }
+ironside-core = { path = "crates/core", version = "0.3.0" }
 
 # Layer 3: Runtime, layout engine, hit test, scene builder & memory renderer
-ironside-engine = { path = "crates/engine", version = "0.2.0" }
+ironside-engine = { path = "crates/engine", version = "0.3.0" }
 
 # Layer 4: Platform host, rendering backends & plugin system (zero lateral dependencies)
-ironside-platform = { path = "crates/platform", version = "0.2.0" }
-ironside-render-gpu = { path = "crates/render-gpu", version = "0.2.0" }
-ironside-render-terminal = { path = "crates/render-terminal", version = "0.2.0" }
-ironside-plugins = { path = "crates/plugins", version = "0.2.0" }
+ironside-platform = { path = "crates/platform", version = "0.3.0" }
+ironside-render-gpu = { path = "crates/render-gpu", version = "0.3.0" }
+ironside-render-terminal = { path = "crates/render-terminal", version = "0.3.0" }
+ironside-plugins = { path = "crates/plugins", version = "0.3.0" }
 
 # Shared external dependencies
 winit = "0.30"
