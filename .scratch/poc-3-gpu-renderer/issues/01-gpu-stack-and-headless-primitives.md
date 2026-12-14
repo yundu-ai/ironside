@@ -4,10 +4,14 @@
 
 **Blocked by:** POC-2 `04: 共享 SceneBuilder（WidgetTree + ComputedGeometry → RenderScene）`
 
-**Status:** ready-for-agent
+**Status:** done
 
-- [ ] 桌面图形栈升级至支持共享窗口句柄持有静态 **Surface** 的现代 `wgpu`（`24+`）与 `winit 0.30`
-- [ ] **GPU Renderer** 实现矩形绘制管线（支持纯色背景填充、描边边框与抗锯齿圆角），暂未实现的图片与矢量路径指令被安全跳过不崩溃
-- [ ] **GPU Renderer** 正确消费 **RenderScene** 的裁剪栈，按当前有效裁剪区交集设置 GPU scissor 矩形
-- [ ] 提供与窗口 **Surface** 解耦的无头离屏纹理渲染入口，支持将指定逻辑尺寸的 **RenderScene** 渲染并回读为 RGBA 像素数据
-- [ ] 无头离屏集成测试覆盖：纯色矩形填充色断言、圆角与边框区域像素断言、溢出裁剪区内外像素隔离断言
+- [x] 桌面图形栈升级至支持共享窗口句柄持有静态 **Surface** 的现代 `wgpu`（`24+`）与 `winit 0.30`
+- [x] **GPU Renderer** 实现矩形绘制管线（支持纯色背景填充、描边边框与抗锯齿圆角），暂未实现的图片与矢量路径指令被安全跳过不崩溃
+- [x] **GPU Renderer** 正确消费 **RenderScene** 的裁剪栈，按当前有效裁剪区交集设置 GPU scissor 矩形
+- [x] 提供与窗口 **Surface** 解耦的无头离屏纹理渲染入口，支持将指定逻辑尺寸的 **RenderScene** 渲染并回读为 RGBA 像素数据
+- [x] 无头离屏集成测试覆盖：纯色矩形填充色断言、圆角与边框区域像素断言、溢出裁剪区内外像素隔离断言
+
+## Comments
+
+- 已升级至 `wgpu 24.0.5` + `winit 0.30.13`（均满足 Rust 1.85 MSRV），实跑通过 Metal 无头离屏 SDF 圆角矩形/边框/裁剪像素测试。

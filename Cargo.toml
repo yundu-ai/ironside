@@ -48,4 +48,4 @@ ironside-plugin-api = { path = "crates/plugin/ironside-plugin-api", version = "0
 ironside-plugin-manifest = { path = "crates/plugin/ironside-plugin-manifest", version = "0.2.0" }
 
 # Shared external dependencies
-winit = "0.29"
+winit = "0.30"
