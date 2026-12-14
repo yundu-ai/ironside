@@ -2,6 +2,8 @@
 //!
 //! 这是 Ironside UI 框架的门面 crate，聚合了所有核心功能。
 
+pub mod todo_app;
+
 pub use ironside_a11y::{AccessibilityTree, AccessibleNode, Role, State};
 pub use ironside_component::{BuildContext, Component, VoidComponent, WidgetNode};
 pub use ironside_geometry::{Insets, Point, Rect, Size, Transform};
@@ -24,8 +26,8 @@ pub use ironside_render_terminal::{
     TerminalRenderer, TerminalTextMeasurer, map_crossterm_event,
 };
 pub use ironside_runtime::{
-    ChangeSubscription, Event, EventPropagation, FocusEvent, Key, KeyboardEvent, PointerButton,
-    PointerEvent, Runtime, WidgetChanges, WindowEvent,
+    ChangeSubscription, Event, EventPropagation, FocusEvent, Key, KeyboardEvent,
+    Modifiers as KeyModifiers, PointerButton, PointerEvent, Runtime, WidgetChanges, WindowEvent,
 };
 pub use ironside_scene::{Clip, DrawCall, ImageId, PathOp, RenderScene, TransformOp};
 pub use ironside_style::{

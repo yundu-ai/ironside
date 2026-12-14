@@ -1,6 +1,6 @@
 # POC-6：Terminal Cell Renderer + 最小焦点管理 + 终端可交互 Todo List
 
-**Status:** ready-for-agent
+**Status:** done
 
 ---
 
