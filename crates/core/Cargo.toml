@@ -1,0 +1,13 @@
+[package]
+name = "ironside-core"
+description = "Ironside 核心协议与纯数据模型（types / geometry / style / component / widget / scene / render / text / a11y）"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+
+[lints]
+workspace = true

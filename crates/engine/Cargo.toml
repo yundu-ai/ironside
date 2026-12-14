@@ -1,0 +1,24 @@
+[package]
+name = "ironside-engine"
+description = "Ironside 核心引擎（响应式 Runtime、Taffy 布局、Hit Test、SceneBuilder 与内存渲染器）"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+ironside-core.workspace = true
+ironside-reactivity.workspace = true
+taffy = "0.16"
+
+[lints]
+workspace = true
+
+[[bench]]
+name = "runtime_baseline"
+harness = false
+
+[[bench]]
+name = "layout_baseline"
+harness = false

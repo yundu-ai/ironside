@@ -1,7 +1,7 @@
 [workspace]
 resolver = "3"
-members = ["crates/*/*"]
-exclude = ["crates-publish/*", "crates/styling/ironside-theme"]
+members = ["crates/*"]
+exclude = ["crates-publish/*"]
 
 [workspace.package]
 version = "0.2.0"
@@ -14,39 +14,20 @@ rust-version = "1.85"
 unsafe_code = "warn"
 
 [workspace.dependencies]
-# Foundation
-ironside-types = { path = "crates/foundation/ironside-types", version = "0.2.0" }
-ironside-geometry = { path = "crates/foundation/ironside-geometry", version = "0.2.0" }
-ironside-reactivity = { path = "crates/foundation/ironside-reactivity", version = "0.2.0" }
+# Layer 1: Independent reactivity kernel
+ironside-reactivity = { path = "crates/reactivity", version = "0.2.0" }
 
-# Component
-ironside-component = { path = "crates/component/ironside-component", version = "0.2.0" }
-ironside-widget = { path = "crates/component/ironside-widget", version = "0.2.0" }
+# Layer 2: Shared core types, style, widget/component, scene & render protocols
+ironside-core = { path = "crates/core", version = "0.2.0" }
 
-# Runtime
-ironside-runtime = { path = "crates/runtime/ironside-runtime", version = "0.2.0" }
+# Layer 3: Runtime, layout engine, hit test, scene builder & memory renderer
+ironside-engine = { path = "crates/engine", version = "0.2.0" }
 
-# Layout
-ironside-layout = { path = "crates/layout/ironside-layout", version = "0.2.0" }
-
-# Styling & Text
-ironside-style = { path = "crates/styling/ironside-style", version = "0.2.0" }
-ironside-text = { path = "crates/text/ironside-text", version = "0.2.0" }
-
-# Render
-ironside-scene = { path = "crates/render/ironside-scene", version = "0.2.0" }
-ironside-render = { path = "crates/render/ironside-render", version = "0.2.0" }
-ironside-render-gpu = { path = "crates/render/ironside-render-gpu", version = "0.2.0" }
-ironside-render-memory = { path = "crates/render/ironside-render-memory", version = "0.2.0" }
-ironside-render-terminal = { path = "crates/render/ironside-render-terminal", version = "0.2.0" }
-
-# Platform & Accessibility
-ironside-platform = { path = "crates/platform/ironside-platform", version = "0.2.0" }
-ironside-a11y = { path = "crates/accessibility/ironside-a11y", version = "0.2.0" }
-
-# Plugin
-ironside-plugin-api = { path = "crates/plugin/ironside-plugin-api", version = "0.2.0" }
-ironside-plugin-manifest = { path = "crates/plugin/ironside-plugin-manifest", version = "0.2.0" }
+# Layer 4: Platform host, rendering backends & plugin system (zero lateral dependencies)
+ironside-platform = { path = "crates/platform", version = "0.2.0" }
+ironside-render-gpu = { path = "crates/render-gpu", version = "0.2.0" }
+ironside-render-terminal = { path = "crates/render-terminal", version = "0.2.0" }
+ironside-plugins = { path = "crates/plugins", version = "0.2.0" }
 
 # Shared external dependencies
 winit = "0.30"

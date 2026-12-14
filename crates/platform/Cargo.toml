@@ -1,0 +1,20 @@
+[package]
+name = "ironside-platform"
+description = "平台 Host、Window、Surface 与 Native View Island 协议"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+ironside-core.workspace = true
+winit.workspace = true
+
+[target.'cfg(target_os = "macos")'.dependencies]
+objc2 = "0.6"
+objc2-foundation = { version = "0.3", features = ["NSGeometry", "NSString", "NSObject"] }
+objc2-app-kit = { version = "0.3", features = ["NSControl", "NSResponder", "NSText", "NSTextField", "NSView", "NSWindow"] }
+
+[lints]
+workspace = true

@@ -1,0 +1,22 @@
+[package]
+name = "ironside-ui"
+description = "Ironside 应用开发者统一门面与多端示例"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+publish = false
+
+[dependencies]
+ironside-reactivity.workspace = true
+ironside-core.workspace = true
+ironside-engine.workspace = true
+ironside-platform.workspace = true
+ironside-render-gpu.workspace = true
+ironside-render-terminal.workspace = true
+ironside-plugins.workspace = true
+winit.workspace = true
+
+[lints]
+workspace = true

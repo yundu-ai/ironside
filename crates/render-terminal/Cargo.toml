@@ -1,0 +1,20 @@
+[package]
+name = "ironside-render-terminal"
+description = "Ironside 独立 Terminal Cell Renderer"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+ironside-core.workspace = true
+ironside-engine.workspace = true
+unicode-width = "0.2"
+crossterm = "0.29"
+
+[dev-dependencies]
+ironside-reactivity.workspace = true
+
+[lints]
+workspace = true
