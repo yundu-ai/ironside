@@ -2,9 +2,12 @@
 //!
 //! 这是 Ironside UI 框架的门面 crate，聚合了所有核心功能。
 
+pub mod app_controller;
 pub mod desktop_host;
+pub mod mobile_bridge;
 pub mod todo_app;
 
+pub use app_controller::{AppController, AppLifecycleState, TouchPhase};
 pub use desktop_host::{DesktopApp, WinitHost};
 pub use ironside_render_gpu::{
     CosmicTextMeasurer, GpuRenderer, HeadlessFrame, SurfaceLifecycle, SurfaceState,

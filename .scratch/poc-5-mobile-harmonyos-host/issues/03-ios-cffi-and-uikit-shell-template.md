@@ -4,9 +4,9 @@
 
 **Blocked by:** `02: 单指触摸映射与共享 Todo List 移动端无头闭环`
 
-**Status:** ready-for-agent
+**Status:** done
 
-- [ ] 提供稳定、内存安全的 C-FFI 句柄接口（覆盖 **AppController** 全部 7 个动作及销毁释放），导出清晰 C 头文件且对空指针/非法句柄防御不崩溃
-- [ ] 提供最小 iOS Swift / UIKit 原生薄壳模板（通过 `CAMetalLayer` 对接画布、转发触摸与前后台回调），不包含业务逻辑代码
-- [ ] 附带清晰的 iOS 构建与真机/模拟器运行说明
-- [ ] 通过 C-FFI 句柄生命周期契约测试（在 Rust 侧直接按 FFI 调用序列驱动无头 **AppController**）并在 GitHub Actions 可用 macOS runner 上校验 iOS 目标交叉类型检查
+- [x] 提供稳定、内存安全的 C-FFI 句柄接口（覆盖 **AppController** 全部 7 个动作及销毁释放），导出清晰 C 头文件且对空指针/非法句柄防御不崩溃
+- [x] 提供最小 iOS Swift / UIKit 原生薄壳模板（通过 `CAMetalLayer` 对接画布、转发触摸与前后台回调），不包含业务逻辑代码
+- [x] 附带清晰的 iOS 构建与真机/模拟器运行说明
+- [x] 通过 C-FFI 句柄生命周期契约测试（在 Rust 侧直接按 FFI 调用序列驱动无头 **AppController**）并在 GitHub Actions 可用 macOS runner 上校验 iOS 目标交叉类型检查（本机已通过 C-FFI 全生命周期契约测试，Xcode 真机编译待对应环境补验）

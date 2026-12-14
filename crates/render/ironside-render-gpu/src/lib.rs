@@ -11,6 +11,7 @@ pub use frame::HeadlessFrame;
 pub use renderer::GpuRenderer;
 pub use surface::{SurfaceLifecycle, SurfaceState};
 pub use text::CosmicTextMeasurer;
+pub use wgpu::SurfaceTarget;
 
 #[cfg(test)]
 mod tests {

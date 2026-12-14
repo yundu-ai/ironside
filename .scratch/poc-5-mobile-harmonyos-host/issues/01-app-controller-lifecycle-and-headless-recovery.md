@@ -4,10 +4,10 @@
 
 **Blocked by:** POC-3 `02: 桌面字体测量器与 GPU 文字离屏绘制`、POC-3 `03: Surface 生命周期恢复与高分屏倍率缩放`
 
-**Status:** ready-for-agent
+**Status:** done
 
-- [ ] 实现 **AppController** 封装 **Runtime**、**Layout Tree**、**SceneBuilder** 与 **GPU Renderer**，状态机清晰区分未初始化、已启动无画布、活跃渲染与后台暂停态
-- [ ] 暴露 7 个受控动作：`start`、`attach_surface`、`resize`、`on_touch`、`on_key`、`render_frame`、`detach_surface` / `resume_surface`
-- [ ] 切后台调用 `detach_surface` 时安全释放渲染目标与交换链资源，同时完整保留 **Widget Tree** 与全部 **Signal** 状态；切前台重建画布后立即全量重绘恢复画面
-- [ ] 对非法或乱序宿主调用（未绑画布请求渲染、重复释放、重复绑定新画布）具备确定安全处理或明确错误返回，绝不 panic
-- [ ] 无头离屏集成测试覆盖：首帧渲染像素断言、旋转与倍率变更重布局、切后台释放后切前台恢复且状态完整保留、乱序回调防御
+- [x] 实现 **AppController** 封装 **Runtime**、**Layout Tree**、**SceneBuilder** 与 **GPU Renderer**，状态机清晰区分未初始化、已启动无画布、活跃渲染与后台暂停态
+- [x] 暴露 7 个受控动作：`start`、`attach_surface`、`resize`、`on_touch`、`on_key`、`render_frame`、`detach_surface` / `resume_surface`
+- [x] 切后台调用 `detach_surface` 时安全释放渲染目标与交换链资源，同时完整保留 **Widget Tree** 与全部 **Signal** 状态；切前台重建画布后立即全量重绘恢复画面
+- [x] 对非法或乱序宿主调用（未绑画布请求渲染、重复释放、重复绑定新画布）具备确定安全处理或明确错误返回，绝不 panic
+- [x] 无头离屏集成测试覆盖：首帧渲染像素断言、旋转与倍率变更重布局、切后台释放后切前台恢复且状态完整保留、乱序回调防御

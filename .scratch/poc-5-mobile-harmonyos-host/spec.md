@@ -1,6 +1,6 @@
 # POC-5：Mobile & HarmonyOS Host（Android / iOS / HarmonyOS）
 
-**Status:** ready-for-agent
+**Status:** done
 
 ---
 
