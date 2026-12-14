@@ -140,29 +140,87 @@ impl Default for TodoState {
     }
 }
 
-/// 平台无关的共享 Todo List 根组件。
-pub struct TodoApp {
-    state: TodoState,
+/// 跨端尺寸度量（终端默认 `1.0` 单元格，桌面/移动 GPU 使用逻辑像素尺度）。
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct TodoMetrics {
+    pub padding: f32,
+    pub gap: f32,
+    pub row_height: f32,
+    pub input_height: f32,
+    pub add_button_width: f32,
+    pub delete_button_width: f32,
+    pub font_size: f32,
+    pub title_font_size: f32,
+    pub corner_radius: f32,
 }
 
-impl TodoApp {
-    /// 创建空白 Todo List 应用组件。
-    pub fn new() -> Self {
+impl TodoMetrics {
+    /// 终端单元格度量（`1.0 = 1 Cell`）。
+    pub const fn terminal() -> Self {
         Self {
-            state: TodoState::new(),
+            padding: 1.0,
+            gap: 1.0,
+            row_height: 1.0,
+            input_height: 3.0,
+            add_button_width: 10.0,
+            delete_button_width: 4.0,
+            font_size: 14.0,
+            title_font_size: 14.0,
+            corner_radius: 0.0,
         }
     }
 
-    /// 创建含预设示例待办的应用组件。
+    /// 桌面/移动端逻辑像素度量。
+    pub const fn desktop() -> Self {
+        Self {
+            padding: 12.0,
+            gap: 10.0,
+            row_height: 32.0,
+            input_height: 44.0,
+            add_button_width: 96.0,
+            delete_button_width: 56.0,
+            font_size: 15.0,
+            title_font_size: 20.0,
+            corner_radius: 6.0,
+        }
+    }
+}
+
+/// 平台无关的共享 Todo List 根组件。
+pub struct TodoApp {
+    state: TodoState,
+    metrics: TodoMetrics,
+}
+
+impl TodoApp {
+    /// 创建空白 Todo List 应用组件（默认终端度量）。
+    pub fn new() -> Self {
+        Self {
+            state: TodoState::new(),
+            metrics: TodoMetrics::terminal(),
+        }
+    }
+
+    /// 创建含预设示例待办的应用组件（默认终端度量）。
     pub fn with_sample_items() -> Self {
         Self {
             state: TodoState::with_sample_items(),
+            metrics: TodoMetrics::terminal(),
         }
     }
 
     /// 使用外部传入的共享 [`TodoState`] 构造应用组件。
     pub fn with_state(state: TodoState) -> Self {
-        Self { state }
+        Self {
+            state,
+            metrics: TodoMetrics::terminal(),
+        }
+    }
+
+    /// 指定桌面/移动端或自定义逻辑尺度度量（不改变组件业务逻辑）。
+    pub fn with_metrics(mut self, metrics: TodoMetrics) -> Self {
+        self.metrics = metrics;
+        self
     }
 }
 
@@ -201,13 +259,17 @@ impl Component for TodoApp {
             })
             .collect();
 
+        let m = self.metrics;
+
         let header = WidgetNode::container(vec![
             WidgetNode::text("Ironside Todo List").with_style(Style {
                 color: Some(FG_TITLE),
+                font_size: Some(m.title_font_size),
                 ..Style::empty()
             }),
             WidgetNode::text(format!("待办: {remaining}")).with_style(Style {
                 color: Some(FG_COUNT),
+                font_size: Some(m.font_size),
                 ..Style::empty()
             }),
         ])
@@ -215,16 +277,17 @@ impl Component for TodoApp {
             layout: Some(LayoutMode::Flex(FlexLayout {
                 direction: FlexDirection::Row,
                 main_align: FlexAlign::SpaceBetween,
-                cross_align: FlexAlign::Start,
-                gap: 1.0,
+                cross_align: FlexAlign::Center,
+                gap: m.gap,
             })),
-            height: Some(1.0),
+            height: Some(m.row_height),
             ..Style::empty()
         });
 
         let input_bar = WidgetNode::container(vec![
             WidgetNode::component(TodoInput {
                 state: self.state.clone(),
+                metrics: m,
             })
             .with_style(Style {
                 flex_grow: Some(1.0),
@@ -232,6 +295,7 @@ impl Component for TodoApp {
             }),
             WidgetNode::component(AddButton {
                 state: self.state.clone(),
+                metrics: m,
             }),
         ])
         .with_style(Style {
@@ -239,9 +303,9 @@ impl Component for TodoApp {
                 direction: FlexDirection::Row,
                 main_align: FlexAlign::Start,
                 cross_align: FlexAlign::Stretch,
-                gap: 1.0,
+                gap: m.gap,
             })),
-            height: Some(3.0),
+            height: Some(m.input_height),
             ..Style::empty()
         });
 
@@ -251,18 +315,21 @@ impl Component for TodoApp {
                 target: TodoFilter::All,
                 active: active_filter == TodoFilter::All,
                 state: self.state.clone(),
+                metrics: m,
             }),
             WidgetNode::component(FilterButton {
                 label: "[未完成 Active]",
                 target: TodoFilter::Active,
                 active: active_filter == TodoFilter::Active,
                 state: self.state.clone(),
+                metrics: m,
             }),
             WidgetNode::component(FilterButton {
                 label: "[已完成 Done]",
                 target: TodoFilter::Done,
                 active: active_filter == TodoFilter::Done,
                 state: self.state.clone(),
+                metrics: m,
             }),
         ])
         .with_style(Style {
@@ -270,15 +337,16 @@ impl Component for TodoApp {
                 direction: FlexDirection::Row,
                 main_align: FlexAlign::Start,
                 cross_align: FlexAlign::Start,
-                gap: 1.0,
+                gap: m.gap,
             })),
-            height: Some(1.0),
+            height: Some(m.row_height),
             ..Style::empty()
         });
 
         let list_children: Vec<WidgetNode> = if visible_items.is_empty() {
             vec![WidgetNode::text("(暂无匹配待办)").with_style(Style {
                 color: Some(FG_MUTED),
+                font_size: Some(m.font_size),
                 ..Style::empty()
             })]
         } else {
@@ -291,6 +359,7 @@ impl Component for TodoApp {
                         TodoRow {
                             item,
                             state: self.state.clone(),
+                            metrics: m,
                         },
                     )
                 })
@@ -302,13 +371,14 @@ impl Component for TodoApp {
                 direction: FlexDirection::Column,
                 main_align: FlexAlign::Start,
                 cross_align: FlexAlign::Stretch,
-                gap: 0.0,
+                gap: if m.corner_radius > 0.0 { 4.0 } else { 0.0 },
             })),
             flex_grow: Some(1.0),
-            min_height: Some(3.0),
-            padding: Some(Insets::all(1.0)),
+            min_height: Some(m.input_height),
+            padding: Some(Insets::all(m.padding)),
             overflow: Some(Overflow::Clip),
             background_color: Some(BG_PANEL),
+            corner_radius: Some(m.corner_radius),
             border: Some(Border {
                 width: 1.0,
                 color: BORDER_NORMAL,
@@ -321,7 +391,8 @@ impl Component for TodoApp {
             WidgetNode::text("操作: 输入+Enter添加 | 点击勾选/[删]删除 | Tab切焦点 | Esc退出")
                 .with_style(Style {
                     color: Some(FG_MUTED),
-                    height: Some(1.0),
+                    font_size: Some(m.font_size),
+                    height: Some(m.row_height),
                     ..Style::empty()
                 });
 
@@ -331,9 +402,9 @@ impl Component for TodoApp {
                     direction: FlexDirection::Column,
                     main_align: FlexAlign::Start,
                     cross_align: FlexAlign::Stretch,
-                    gap: 1.0,
+                    gap: m.gap,
                 })),
-                padding: Some(Insets::all(1.0)),
+                padding: Some(Insets::all(m.padding)),
                 overflow: Some(Overflow::Clip),
                 background_color: Some(BG_APP),
                 ..Style::empty()
@@ -344,6 +415,7 @@ impl Component for TodoApp {
 
 struct TodoInput {
     state: TodoState,
+    metrics: TodoMetrics,
 }
 
 impl Component for TodoInput {
@@ -384,12 +456,14 @@ impl Component for TodoInput {
 
         WidgetNode::container(vec![WidgetNode::text(display).with_style(Style {
             color: Some(fg),
+            font_size: Some(self.metrics.font_size),
             ..Style::empty()
         })])
         .with_style(Style {
-            padding: Some(Insets::all(1.0)),
+            padding: Some(Insets::all(self.metrics.padding)),
             overflow: Some(Overflow::Clip),
             background_color: Some(BG_PANEL),
+            corner_radius: Some(self.metrics.corner_radius),
             border: Some(Border {
                 width: 1.0,
                 color: if focused {
@@ -406,6 +480,7 @@ impl Component for TodoInput {
 
 struct AddButton {
     state: TodoState,
+    metrics: TodoMetrics,
 }
 
 impl Component for AddButton {
@@ -427,12 +502,14 @@ impl Component for AddButton {
 
         WidgetNode::container(vec![WidgetNode::text("[+ 添加]").with_style(Style {
             color: Some(Color::white()),
+            font_size: Some(self.metrics.font_size),
             ..Style::empty()
         })])
         .with_style(Style {
-            width: Some(10.0),
-            padding: Some(Insets::all(1.0)),
+            width: Some(self.metrics.add_button_width),
+            padding: Some(Insets::all(self.metrics.padding)),
             background_color: Some(BG_ADD_BUTTON),
+            corner_radius: Some(self.metrics.corner_radius),
             ..Style::empty()
         })
     }
@@ -443,6 +520,7 @@ struct FilterButton {
     target: TodoFilter,
     active: bool,
     state: TodoState,
+    metrics: TodoMetrics,
 }
 
 impl Component for FilterButton {
@@ -463,7 +541,21 @@ impl Component for FilterButton {
             _ => EventPropagation::Continue,
         });
 
+        let pad = if self.metrics.corner_radius > 0.0 {
+            Some(Insets {
+                top: 4.0,
+                bottom: 4.0,
+                left: 8.0,
+                right: 8.0,
+            })
+        } else {
+            None
+        };
+
         WidgetNode::text(self.label).with_style(Style {
+            padding: pad,
+            font_size: Some(self.metrics.font_size),
+            corner_radius: Some(self.metrics.corner_radius),
             background_color: Some(if self.active {
                 BG_ACTIVE_FILTER
             } else {
@@ -482,6 +574,7 @@ impl Component for FilterButton {
 struct TodoRow {
     item: TodoItem,
     state: TodoState,
+    metrics: TodoMetrics,
 }
 
 impl Component for TodoRow {
@@ -490,6 +583,7 @@ impl Component for TodoRow {
             WidgetNode::component(TodoToggleButton {
                 item: self.item.clone(),
                 state: self.state.clone(),
+                metrics: self.metrics,
             })
             .with_style(Style {
                 flex_grow: Some(1.0),
@@ -498,16 +592,17 @@ impl Component for TodoRow {
             WidgetNode::component(TodoDeleteButton {
                 item_id: self.item.id,
                 state: self.state.clone(),
+                metrics: self.metrics,
             }),
         ])
         .with_style(Style {
             layout: Some(LayoutMode::Flex(FlexLayout {
                 direction: FlexDirection::Row,
                 main_align: FlexAlign::SpaceBetween,
-                cross_align: FlexAlign::Start,
-                gap: 1.0,
+                cross_align: FlexAlign::Center,
+                gap: self.metrics.gap,
             })),
-            height: Some(1.0),
+            height: Some(self.metrics.row_height),
             ..Style::empty()
         })
     }
@@ -516,6 +611,7 @@ impl Component for TodoRow {
 struct TodoToggleButton {
     item: TodoItem,
     state: TodoState,
+    metrics: TodoMetrics,
 }
 
 impl Component for TodoToggleButton {
@@ -545,6 +641,7 @@ impl Component for TodoToggleButton {
 
         WidgetNode::text(format!("{prefix} {}", self.item.title)).with_style(Style {
             color: Some(color),
+            font_size: Some(self.metrics.font_size),
             ..Style::empty()
         })
     }
@@ -553,6 +650,7 @@ impl Component for TodoToggleButton {
 struct TodoDeleteButton {
     item_id: u64,
     state: TodoState,
+    metrics: TodoMetrics,
 }
 
 impl Component for TodoDeleteButton {
@@ -574,8 +672,9 @@ impl Component for TodoDeleteButton {
         });
 
         WidgetNode::text("[删]").with_style(Style {
-            width: Some(4.0),
+            width: Some(self.metrics.delete_button_width),
             color: Some(FG_DELETE),
+            font_size: Some(self.metrics.font_size),
             ..Style::empty()
         })
     }

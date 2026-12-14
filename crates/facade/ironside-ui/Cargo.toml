@@ -19,12 +19,14 @@ ironside-layout.workspace = true
 ironside-style.workspace = true
 ironside-scene.workspace = true
 ironside-render.workspace = true
+ironside-render-gpu.workspace = true
 ironside-render-memory.workspace = true
 ironside-render-terminal.workspace = true
 ironside-platform.workspace = true
 ironside-text.workspace = true
 ironside-a11y.workspace = true
 ironside-plugin-api.workspace = true
+winit.workspace = true
 
 [lints]
 workspace = true

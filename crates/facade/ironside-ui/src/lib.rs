@@ -2,7 +2,13 @@
 //!
 //! 这是 Ironside UI 框架的门面 crate，聚合了所有核心功能。
 
+pub mod desktop_host;
 pub mod todo_app;
+
+pub use desktop_host::{DesktopApp, WinitHost};
+pub use ironside_render_gpu::{
+    CosmicTextMeasurer, GpuRenderer, HeadlessFrame, SurfaceLifecycle, SurfaceState,
+};
 
 pub use ironside_a11y::{AccessibilityTree, AccessibleNode, Role, State};
 pub use ironside_component::{BuildContext, Component, VoidComponent, WidgetNode};
@@ -12,7 +18,7 @@ pub use ironside_layout::{
 };
 pub use ironside_platform::{
     Event as PlatformEvent, InputEvent, KeyboardEvent as PlatformKeyboardEvent, LifecycleEvent,
-    Modifiers, PlatformHost, PointerEvent as PlatformPointerEvent,
+    Modifiers, PlatformHost, PointerEvent as PlatformPointerEvent, WindowConfig,
     WindowEvent as PlatformWindowEvent,
 };
 pub use ironside_plugin_api::{ExtensionPointId, PluginId, PluginMetadata, PluginVersion};
