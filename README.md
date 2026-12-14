@@ -1,21 +1,23 @@
-# Ironside - Rust-first 跨平台 UI 框架
+# Ironside — Rust-First Cross-Platform UI Framework
 
-Ironside 是一个 **Rust-first、无 Web 技术依赖、跨平台混合渲染 UI Framework**。
+**English** | [简体中文](README.zh-CN.md)
 
-## 核心特性
+Ironside is a **Rust-first, zero-Web-runtime, cross-platform hybrid rendering UI framework** targeting desktop, mobile, and terminal environments—without any dependency on HTML, CSS, DOM, or WebView.
 
-- **Rust First**：核心组件、状态、布局、事件以 Rust 实现
-- **No Web Runtime**：不依赖 HTML、CSS、DOM 或 WebView
-- **Renderer Independent**：组件模型与具体 Renderer 解耦
-- **GPU First**：默认采用 GPU 自绘，可选原生控件
-- **Terminal Is First-class**：独立的 Terminal Renderer 后端
-- **Modular**：模块化设计，基础 Crate 可独立使用
-- **Plugin System**：正式的运行期插件系统
+## Core Features
 
-## 目标平台
+- **Rust First**: Components, reactive state, layout, and event dispatch are built natively in Rust.
+- **No Web Runtime**: Zero HTML, CSS, DOM, or embedded WebView overhead.
+- **Renderer Independent**: The component/widget model and `RenderScene` are decoupled from concrete rendering backends.
+- **GPU First with Native Islands**: Defaults to custom GPU rendering (`wgpu` + `cosmic-text`) with opt-in Native View Islands for platform controls.
+- **Terminal as a First-Class Citizen**: Dedicated `TerminalRenderer` backend (`crossterm` + `CellBuffer`), not a fallback hack.
+- **Clean Layered Modularity**: Flat 9-crate Cargo workspace with strict 5-layer unidirectional dependencies.
+- **Plugin System**: Formal runtime plugin API, manifest model, and host lifecycle.
 
-| 平台 | 状态 | Renderer |
-|------|------|----------|
+## Target Platforms
+
+| Platform | Status | Renderer |
+|----------|--------|----------|
 | Windows | Experimental | GPU / Native |
 | macOS | Experimental | GPU / Native |
 | Linux | Experimental | GPU / Native |
@@ -24,82 +26,84 @@ Ironside 是一个 **Rust-first、无 Web 技术依赖、跨平台混合渲染 U
 | HarmonyOS | Experimental | GPU / ArkUI |
 | Terminal | Experimental | Terminal Cell |
 
-## 项目结构
+## Project Structure
 
-按功能域组织的 9 包扁平 Cargo Workspace（五层单向依赖，详见 [.agents/rules/ironside-architecture.md](.agents/rules/ironside-architecture.md)）：
+A flat 9-crate Cargo workspace organized by functional domain with strict 5-layer unidirectional dependencies (see [.agents/rules/ironside-architecture.md](.agents/rules/ironside-architecture.md)):
 
-```
+```text
 crates/
-├── reactivity/       # ironside-reactivity：独立零依赖响应式内核（Signal / Observer）
-├── core/             # ironside-core：纯数据与协议内核（types / geometry / style / component / widget / scene / render / text / a11y）
-├── engine/           # ironside-engine：核心引擎（runtime 调度重建、Taffy layout、Hit Test、SceneBuilder、memory_renderer）
-├── platform/         # ironside-platform：平台宿主（winit、Window、Surface、Native View Island）
-├── render-gpu/       # ironside-render-gpu：wgpu + cosmic-text GPU 自绘渲染后端
-├── render-terminal/  # ironside-render-terminal：crossterm 独立终端 Cell 渲染后端
-├── plugins/          # ironside-plugins：插件协议、清单模型与运行时宿主
-├── ui/               # ironside-ui：应用开发者统一门面（DesktopHost / AppController / 示例）
-└── xtask/            # ironside-xtask：内部维护与一键发版 CLI（cargo release）
+├── reactivity/       # ironside-reactivity: zero-dependency reactive kernel (Signal / Observer)
+├── core/             # ironside-core: pure data & protocol kernel (types / geometry / style / component / widget / scene / render / text / a11y)
+├── engine/           # ironside-engine: runtime reconciliation, Taffy layout, Hit Test, SceneBuilder, memory_renderer
+├── platform/         # ironside-platform: platform host (winit, Window, Surface, Native View Island)
+├── render-gpu/       # ironside-render-gpu: wgpu + cosmic-text GPU rendering backend
+├── render-terminal/  # ironside-render-terminal: standalone crossterm Terminal Cell rendering backend
+├── plugins/          # ironside-plugins: plugin API, manifest model, and host runtime
+├── ui/               # ironside-ui: application-facing facade (DesktopHost, AppController, examples)
+└── xtask/            # ironside-xtask: internal release & quality-gate CLI (cargo release)
 
-platform-shells/      # Android / iOS / HarmonyOS 原生薄壳模板（对接 AppController）
+platform-shells/      # Thin native host shells for Android, iOS, and HarmonyOS (AppController bridge)
 ```
 
-## 快速开始
+## Quick Start
 
 ```bash
-# 最小基础示例
+# Minimal hello-world example
 cargo run -p ironside-ui --example hello-world
 
-# 终端 Todo List（Terminal Renderer）
+# Interactive Terminal Todo List (TerminalRenderer)
 cargo run -p ironside-ui --example todo-list
 
-# 桌面 GPU Todo List（wgpu + cosmic-text）
+# Desktop GPU Todo List (wgpu + cosmic-text)
 cargo run -p ironside-ui --example todo-list-gpu
 
-# macOS 混合渲染示例（GPU + AppKit Native View Island）
+# macOS hybrid rendering demo (GPU + AppKit Native View Island)
 cargo run -p ironside-ui --example native-island-macos
 ```
 
-## 开发
+## Development
 
-CI 使用的完整质量门禁命令（本地可直接原样运行）：
+Full CI quality gates (runnable locally as-is):
 
 ```bash
-# 格式检查
+# Format check
 cargo fmt --all -- --check
 
-# 全量 Clippy 检查（警告视为错误）
+# Workspace Clippy check (warnings denied)
 cargo clippy --workspace --all-targets --locked -- -D warnings
 
-# 运行全部测试
+# Run the entire test suite
 cargo test --workspace --locked
 
-# 校验全部示例编译
+# Build all facade examples
 cargo build -p ironside-ui --examples --locked
 
-# 校验可发布 crate 的打包结果
+# Verify crates.io packaging
 cargo publish --workspace --dry-run --locked
 ```
 
-## 发布
+## Release
 
-发布通过本地一键 CLI（`cargo release`，由 `crates/xtask` 提供）与 GitHub Actions（`.github/workflows/release.yml`）协同执行。当前自动发布 **6 个核心 crate**（`ironside-reactivity`、`ironside-core`、`ironside-engine`、`ironside-platform`、`ironside-render-gpu`、`ironside-render-terminal`），内部工具与门面/占位 crate 均通过 `publish = false` 自动跳过。
+Releases are orchestrated via the built-in CLI (`cargo release`, powered by `crates/xtask`) together with GitHub Actions (`.github/workflows/release.yml`). Six core crates are published automatically in topological order (`ironside-reactivity`, `ironside-core`, `ironside-engine`, `ironside-platform`, `ironside-render-gpu`, `ironside-render-terminal`), while internal/facade crates opt out via `publish = false`.
 
 ```bash
-# 1. 本地演练（自动改版本、同步 Cargo.lock、跑完全量门禁与打包干跑，结束后自动还原）
+# 1. Local dry run (bumps versions, syncs Cargo.lock, runs all gates & publish dry-run, then restores)
 cargo release 0.3.0 --dry-run
 
-# 2. 一键正式发布（改版本 → 全量门禁 → commit → 打 v0.3.0 Tag → 推送触发 GitHub Actions）
+# 2. Full automated release (bump -> gates -> commit -> tag v0.3.0 -> push to trigger GitHub Actions)
 cargo release 0.3.0 --push
 ```
 
-完整的首次 Token / Environment 配置、可发布 crate 清单与常见问题见 [docs/RELEASE.md](docs/RELEASE.md)。
+See [docs/RELEASE.md](docs/RELEASE.md) for one-time token/environment setup, publish scope, and troubleshooting.
 
-## 文档导航
+## Documentation
 
-- [GLOSSARY.md](GLOSSARY.md)：核心领域术语表（权威定义）
-- [docs/RELEASE.md](docs/RELEASE.md)：发版流程与一键 CLI 使用指南
-- [docs/adr/](docs/adr/)：架构决策记录（ADR-001 ~ ADR-0011）
+- [README.zh-CN.md](README.zh-CN.md): Simplified Chinese README
+- [.agents/rules/ironside-architecture.md](.agents/rules/ironside-architecture.md): Workspace architecture, dependency layers, and coding standards
+- [GLOSSARY.md](GLOSSARY.md): Canonical domain glossary (Chinese) / [docs/glossary.md](docs/glossary.md) (English quick reference)
+- [docs/RELEASE.md](docs/RELEASE.md): Release workflow and `cargo release` CLI guide
+- [docs/adr/](docs/adr/): Architecture Decision Records (ADR-001 – ADR-0012)
 
-## 许可证
+## License
 
 Apache License 2.0

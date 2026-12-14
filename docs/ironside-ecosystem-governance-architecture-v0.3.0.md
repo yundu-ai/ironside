@@ -1,6 +1,7 @@
 # Ironside Ecosystem Governance & Architecture Plan
 
-> **文档状态：** Draft（架构方向修订版）\
+> **文档状态：** Draft（历史架构蓝图参考）\
+> **现行结构说明（2026-12）：** 仓库实际 Cargo Workspace 已按 [ADR-0012](adr/0012-flat-workspace-consolidation.md) 收敛为 **9 个按功能域划分的扁平 Crate**（五层单向依赖）；最新现行目录与依赖规则以 [.agents/rules/ironside-architecture.md](../.agents/rules/ironside-architecture.md) 与 [README.md](../README.md) 为准。本文保留作为长期生态愿景与治理参考。\
 > **版本：** 0.3.0\
 > **项目代号：** Ironside\
 > **许可证：** Apache License 2.0\

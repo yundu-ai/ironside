@@ -35,7 +35,7 @@ git push origin main && git push origin v0.3.0
 
 1. 登录 <https://crates.io/settings/tokens>，点击 **New Token**。
 2. 勾选权限：
-   - **`publish-new`**（首次发布像 `ironside-geometry`、`ironside-style` 这样尚未注册过的新包名时需要）
+   - **`publish-new`**（首次发布像 `ironside-core`、`ironside-engine` 这样尚未注册过的新包名时需要）
    - **`publish-update`**（给已有包发布新版本时需要）
 3. 妥善保存生成的 Token（只显示一次）。
 
@@ -79,5 +79,5 @@ git push origin main && git push origin v0.3.0
 ### 4. 发错版本如何补救？
 - crates.io **不能覆盖或删除已发版本**；发现严重问题时执行撤回并发布下一个补丁版本（如 `0.3.1`）：
   ```bash
-  cargo yank --vers 0.3.0 ironside-runtime
+  cargo yank --vers 0.3.0 ironside-engine
   ```
