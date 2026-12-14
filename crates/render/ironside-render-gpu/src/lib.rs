@@ -4,9 +4,11 @@
 
 mod frame;
 mod renderer;
+mod text;
 
 pub use frame::HeadlessFrame;
 pub use renderer::GpuRenderer;
+pub use text::CosmicTextMeasurer;
 
 #[cfg(test)]
 mod tests {
@@ -22,6 +24,7 @@ mod tests {
         assert!(renderer.supports("corner_radius"));
         assert!(renderer.supports("border"));
         assert!(renderer.supports("clip"));
+        assert!(renderer.supports("text"));
         assert!(renderer.supports("headless"));
         assert!(!renderer.supports("image"));
         assert!(!renderer.supports("path"));

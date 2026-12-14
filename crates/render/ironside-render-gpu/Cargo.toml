@@ -14,14 +14,15 @@ ironside-geometry.workspace = true
 ironside-style.workspace = true
 ironside-scene.workspace = true
 ironside-render.workspace = true
+ironside-layout.workspace = true
 
 wgpu = "24"
 bytemuck = { version = "1", features = ["derive"] }
 pollster = "0.4"
+cosmic-text = "0.13"
 
 [dev-dependencies]
 ironside-component.workspace = true
-ironside-layout.workspace = true
 ironside-runtime.workspace = true
 
 [lints]

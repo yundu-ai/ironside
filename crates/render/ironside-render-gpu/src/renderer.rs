@@ -6,6 +6,7 @@ use ironside_style::Color;
 use ironside_types::Error;
 
 use crate::frame::HeadlessFrame;
+use crate::text::{GlyphInstance, TextPipelineState};
 
 #[repr(C)]
 #[derive(Debug, Clone, Copy, Pod, Zeroable)]
@@ -97,9 +98,17 @@ impl ScissorRect {
     }
 }
 
-struct RectDrawBatch {
-    scissor: ScissorRect,
-    instances: Vec<RectInstance>,
+enum DrawBatch {
+    Rects {
+        scissor: ScissorRect,
+        start: u32,
+        count: u32,
+    },
+    Glyphs {
+        scissor: ScissorRect,
+        start: u32,
+        count: u32,
+    },
 }
 
 /// 基于 `wgpu 24` 的 GPU 渲染器，支持无头离屏像素输出与窗口 Surface 渲染。
@@ -108,6 +117,7 @@ pub struct GpuRenderer {
     queue: wgpu::Queue,
     target_format: wgpu::TextureFormat,
     rect_pipeline: wgpu::RenderPipeline,
+    text_state: TextPipelineState,
     last_scene: Option<RenderScene>,
 }
 
@@ -118,14 +128,22 @@ impl GpuRenderer {
         let adapter = request_adapter(&instance, None)?;
         let (device, queue) = request_device(&adapter)?;
         let target_format = wgpu::TextureFormat::Rgba8Unorm;
-        let rect_pipeline = create_rect_pipeline(&device, target_format);
+        let shader = create_shader_module(&device);
+        let rect_pipeline = create_rect_pipeline(&device, &shader, target_format);
+        let text_state = TextPipelineState::new(&device, &shader, target_format);
         Ok(Self {
             device,
             queue,
             target_format,
             rect_pipeline,
+            text_state,
             last_scene: None,
         })
+    }
+
+    /// 向内置文字光栅化器注册额外的内存字体数据（TTF / OTF）作为补充或兜底字体。
+    pub fn register_font_bytes(&mut self, bytes: Vec<u8>) {
+        self.text_state.load_font_bytes(bytes);
     }
 
     /// 获取当前渲染管线使用的纹理格式。
@@ -232,7 +250,7 @@ impl GpuRenderer {
     }
 
     fn encode_scene(
-        &self,
+        &mut self,
         encoder: &mut wgpu::CommandEncoder,
         view: &wgpu::TextureView,
         scene: &RenderScene,
@@ -240,26 +258,153 @@ impl GpuRenderer {
         target_h: u32,
         scale: f32,
     ) {
-        let batches = collect_rect_batches(scene, target_w, target_h, scale);
+        let mut rect_instances: Vec<RectInstance> = Vec::new();
+        let mut glyph_instances: Vec<GlyphInstance> = Vec::new();
+        let mut batches: Vec<DrawBatch> = Vec::new();
+        let mut clip_stack: Vec<Option<ScissorRect>> =
+            vec![Some(ScissorRect::full(target_w, target_h))];
+        let viewport = [target_w as f32, target_h as f32];
 
-        let all_instances: Vec<RectInstance> = batches
-            .iter()
-            .flat_map(|batch| batch.instances.iter().copied())
-            .collect();
+        for call in &scene.draw_calls {
+            let active_clip = clip_stack.last().copied().flatten();
+            match call {
+                DrawCall::PushClip(clip) => {
+                    let next = active_clip.and_then(|cur| {
+                        ScissorRect::from_logical(clip.rect, scale, target_w, target_h)
+                            .and_then(|r| cur.intersect(r))
+                    });
+                    clip_stack.push(next);
+                }
+                DrawCall::PopClip => {
+                    if clip_stack.len() > 1 {
+                        clip_stack.pop();
+                    }
+                }
+                DrawCall::Rectangle {
+                    rect,
+                    color,
+                    corner_radius,
+                    border,
+                } => {
+                    let Some(scissor) = active_clip else {
+                        continue;
+                    };
+                    if !rect.x.is_finite()
+                        || !rect.y.is_finite()
+                        || !rect.width.is_finite()
+                        || !rect.height.is_finite()
+                        || rect.width <= 0.0
+                        || rect.height <= 0.0
+                    {
+                        continue;
+                    }
+                    let (border_color, border_width) = match border {
+                        Some(b) if b.width.is_finite() && b.width > 0.0 && b.color.a > 0 => {
+                            (color_to_f32(b.color), b.width * scale)
+                        }
+                        _ => ([0.0, 0.0, 0.0, 0.0], 0.0),
+                    };
+                    let radius = if corner_radius.is_finite() && *corner_radius > 0.0 {
+                        *corner_radius * scale
+                    } else {
+                        0.0
+                    };
+                    let start = rect_instances.len() as u32;
+                    rect_instances.push(RectInstance {
+                        rect: [
+                            rect.x * scale,
+                            rect.y * scale,
+                            rect.width * scale,
+                            rect.height * scale,
+                        ],
+                        fill_color: color_to_f32(*color),
+                        border_color,
+                        params: [radius, border_width, viewport[0], viewport[1]],
+                    });
+                    if let Some(DrawBatch::Rects {
+                        scissor: prev,
+                        count,
+                        ..
+                    }) = batches.last_mut()
+                    {
+                        if *prev == scissor {
+                            *count += 1;
+                            continue;
+                        }
+                    }
+                    batches.push(DrawBatch::Rects {
+                        scissor,
+                        start,
+                        count: 1,
+                    });
+                }
+                DrawCall::Text {
+                    position,
+                    text,
+                    color,
+                    font_size,
+                } => {
+                    let Some(scissor) = active_clip else {
+                        continue;
+                    };
+                    if !position.x.is_finite() || !position.y.is_finite() {
+                        continue;
+                    }
+                    let clip_right_logical = (scissor.x + scissor.width) as f32 / scale;
+                    let wrap_max = if clip_stack.len() > 1 {
+                        Some((clip_right_logical - position.x).max(1.0))
+                    } else {
+                        None
+                    };
+                    let glyphs = self.text_state.prepare_text(
+                        &self.queue,
+                        *position,
+                        text,
+                        *color,
+                        *font_size,
+                        scale,
+                        viewport,
+                        wrap_max,
+                    );
+                    if glyphs.is_empty() {
+                        continue;
+                    }
+                    let start = glyph_instances.len() as u32;
+                    let added = glyphs.len() as u32;
+                    glyph_instances.extend(glyphs);
+                    if let Some(DrawBatch::Glyphs {
+                        scissor: prev,
+                        count,
+                        ..
+                    }) = batches.last_mut()
+                    {
+                        if *prev == scissor {
+                            *count += added;
+                            continue;
+                        }
+                    }
+                    batches.push(DrawBatch::Glyphs {
+                        scissor,
+                        start,
+                        count: added,
+                    });
+                }
+                DrawCall::Image { .. } | DrawCall::Path { .. } => {}
+            }
+        }
 
-        let instance_buffer = if all_instances.is_empty() {
-            None
-        } else {
-            let raw = bytemuck::cast_slice(&all_instances);
-            let buf = self.device.create_buffer(&wgpu::BufferDescriptor {
-                label: Some("ironside-rect-instances"),
-                size: raw.len() as u64,
-                usage: wgpu::BufferUsages::VERTEX | wgpu::BufferUsages::COPY_DST,
-                mapped_at_creation: false,
-            });
-            self.queue.write_buffer(&buf, 0, raw);
-            Some(buf)
-        };
+        let rect_buffer = upload_vertex_slice(
+            &self.device,
+            &self.queue,
+            "ironside-rect-instances",
+            &rect_instances,
+        );
+        let glyph_buffer = upload_vertex_slice(
+            &self.device,
+            &self.queue,
+            "ironside-glyph-instances",
+            &glyph_instances,
+        );
 
         let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
             label: Some("ironside-scene-pass"),
@@ -276,24 +421,33 @@ impl GpuRenderer {
             occlusion_query_set: None,
         });
 
-        if let Some(buf) = &instance_buffer {
-            pass.set_pipeline(&self.rect_pipeline);
-            pass.set_vertex_buffer(0, buf.slice(..));
-
-            let mut offset = 0u32;
-            for batch in &batches {
-                let count = batch.instances.len() as u32;
-                if count == 0 {
-                    continue;
+        for batch in &batches {
+            match *batch {
+                DrawBatch::Rects {
+                    scissor,
+                    start,
+                    count,
+                } => {
+                    if let Some(buf) = &rect_buffer {
+                        pass.set_pipeline(&self.rect_pipeline);
+                        pass.set_vertex_buffer(0, buf.slice(..));
+                        pass.set_scissor_rect(scissor.x, scissor.y, scissor.width, scissor.height);
+                        pass.draw(0..6, start..(start + count));
+                    }
                 }
-                pass.set_scissor_rect(
-                    batch.scissor.x,
-                    batch.scissor.y,
-                    batch.scissor.width,
-                    batch.scissor.height,
-                );
-                pass.draw(0..6, offset..(offset + count));
-                offset += count;
+                DrawBatch::Glyphs {
+                    scissor,
+                    start,
+                    count,
+                } => {
+                    if let Some(buf) = &glyph_buffer {
+                        pass.set_pipeline(self.text_state.pipeline());
+                        pass.set_bind_group(0, self.text_state.bind_group(), &[]);
+                        pass.set_vertex_buffer(0, buf.slice(..));
+                        pass.set_scissor_rect(scissor.x, scissor.y, scissor.width, scissor.height);
+                        pass.draw(0..6, start..(start + count));
+                    }
+                }
             }
         }
     }
@@ -311,9 +465,29 @@ impl Renderer for GpuRenderer {
     fn supports(&self, feature: &str) -> bool {
         matches!(
             feature,
-            "rectangle" | "corner_radius" | "border" | "clip" | "headless"
+            "rectangle" | "corner_radius" | "border" | "clip" | "text" | "headless"
         )
     }
+}
+
+fn upload_vertex_slice<T: Pod>(
+    device: &wgpu::Device,
+    queue: &wgpu::Queue,
+    label: &str,
+    items: &[T],
+) -> Option<wgpu::Buffer> {
+    if items.is_empty() {
+        return None;
+    }
+    let raw = bytemuck::cast_slice(items);
+    let buf = device.create_buffer(&wgpu::BufferDescriptor {
+        label: Some(label),
+        size: raw.len() as u64,
+        usage: wgpu::BufferUsages::VERTEX | wgpu::BufferUsages::COPY_DST,
+        mapped_at_creation: false,
+    });
+    queue.write_buffer(&buf, 0, raw);
+    Some(buf)
 }
 
 fn sanitize_scale(scale_factor: f32) -> f32 {
@@ -331,89 +505,6 @@ fn color_to_f32(color: Color) -> [f32; 4] {
         f32::from(color.b) / 255.0,
         f32::from(color.a) / 255.0,
     ]
-}
-
-fn collect_rect_batches(
-    scene: &RenderScene,
-    target_w: u32,
-    target_h: u32,
-    scale: f32,
-) -> Vec<RectDrawBatch> {
-    let mut batches: Vec<RectDrawBatch> = Vec::new();
-    let mut clip_stack: Vec<Option<ScissorRect>> =
-        vec![Some(ScissorRect::full(target_w, target_h))];
-
-    for call in &scene.draw_calls {
-        let active_clip = clip_stack.last().copied().flatten();
-        match call {
-            DrawCall::PushClip(clip) => {
-                let next = active_clip.and_then(|cur| {
-                    ScissorRect::from_logical(clip.rect, scale, target_w, target_h)
-                        .and_then(|r| cur.intersect(r))
-                });
-                clip_stack.push(next);
-            }
-            DrawCall::PopClip => {
-                if clip_stack.len() > 1 {
-                    clip_stack.pop();
-                }
-            }
-            DrawCall::Rectangle {
-                rect,
-                color,
-                corner_radius,
-                border,
-            } => {
-                let Some(scissor) = active_clip else {
-                    continue;
-                };
-                if !rect.x.is_finite()
-                    || !rect.y.is_finite()
-                    || !rect.width.is_finite()
-                    || !rect.height.is_finite()
-                    || rect.width <= 0.0
-                    || rect.height <= 0.0
-                {
-                    continue;
-                }
-                let (border_color, border_width) = match border {
-                    Some(b) if b.width.is_finite() && b.width > 0.0 && b.color.a > 0 => {
-                        (color_to_f32(b.color), b.width * scale)
-                    }
-                    _ => ([0.0, 0.0, 0.0, 0.0], 0.0),
-                };
-                let radius = if corner_radius.is_finite() && *corner_radius > 0.0 {
-                    *corner_radius * scale
-                } else {
-                    0.0
-                };
-                let instance = RectInstance {
-                    rect: [
-                        rect.x * scale,
-                        rect.y * scale,
-                        rect.width * scale,
-                        rect.height * scale,
-                    ],
-                    fill_color: color_to_f32(*color),
-                    border_color,
-                    params: [radius, border_width, target_w as f32, target_h as f32],
-                };
-                if let Some(last) = batches.last_mut().filter(|b| b.scissor == scissor) {
-                    last.instances.push(instance);
-                } else {
-                    batches.push(RectDrawBatch {
-                        scissor,
-                        instances: vec![instance],
-                    });
-                }
-            }
-            DrawCall::Text { .. } | DrawCall::Image { .. } | DrawCall::Path { .. } => {
-                // Text 在 POC-3 #02 实现；Image 与 Path 在 POC-3 安全忽略不崩溃。
-            }
-        }
-    }
-
-    batches
 }
 
 fn request_adapter(
@@ -452,15 +543,18 @@ fn request_device(adapter: &wgpu::Adapter) -> Result<(wgpu::Device, wgpu::Queue)
     .map_err(|err| Error::RenderError(format!("failed to create wgpu device: {err}")))
 }
 
+fn create_shader_module(device: &wgpu::Device) -> wgpu::ShaderModule {
+    device.create_shader_module(wgpu::ShaderModuleDescriptor {
+        label: Some("ironside-gpu-shader"),
+        source: wgpu::ShaderSource::Wgsl(include_str!("shader.wgsl").into()),
+    })
+}
+
 fn create_rect_pipeline(
     device: &wgpu::Device,
+    shader: &wgpu::ShaderModule,
     target_format: wgpu::TextureFormat,
 ) -> wgpu::RenderPipeline {
-    let shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
-        label: Some("ironside-rect-shader"),
-        source: wgpu::ShaderSource::Wgsl(include_str!("shader.wgsl").into()),
-    });
-
     let layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
         label: Some("ironside-rect-pipeline-layout"),
         bind_group_layouts: &[],
@@ -471,13 +565,13 @@ fn create_rect_pipeline(
         label: Some("ironside-rect-pipeline"),
         layout: Some(&layout),
         vertex: wgpu::VertexState {
-            module: &shader,
+            module: shader,
             entry_point: Some("vs_rect"),
             buffers: &[RectInstance::layout()],
             compilation_options: wgpu::PipelineCompilationOptions::default(),
         },
         fragment: Some(wgpu::FragmentState {
-            module: &shader,
+            module: shader,
             entry_point: Some("fs_rect"),
             targets: &[Some(wgpu::ColorTargetState {
                 format: target_format,
