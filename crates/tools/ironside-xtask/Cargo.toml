@@ -1,0 +1,14 @@
+[package]
+name = "ironside-xtask"
+description = "Ironside 仓库工程自动化 CLI（发版版本号升级、门禁校验与打 Tag）"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+publish = false
+
+[dependencies]
+
+[lints]
+workspace = true

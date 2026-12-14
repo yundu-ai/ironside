@@ -1,0 +1,3 @@
+[alias]
+xtask = "run --quiet -p ironside-xtask --"
+release = "run --quiet -p ironside-xtask -- release"
