@@ -1,6 +1,6 @@
 # POC-3：GPU Renderer + 桌面 WinitHost + 桌面 GUI Todo List
 
-**Status:** ready-for-agent
+**Status:** done
 
 ---
 
