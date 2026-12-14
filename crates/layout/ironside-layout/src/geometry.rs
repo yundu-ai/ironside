@@ -42,12 +42,14 @@ impl Constraints {
 
     /// 宽度是否为固定约束。
     pub fn has_fixed_width(&self) -> bool {
-        self.min_width == self.max_width
+        self.min_width.is_finite() && self.max_width.is_finite() && self.min_width == self.max_width
     }
 
     /// 高度是否为固定约束。
     pub fn has_fixed_height(&self) -> bool {
-        self.min_height == self.max_height
+        self.min_height.is_finite()
+            && self.max_height.is_finite()
+            && self.min_height == self.max_height
     }
 }
 

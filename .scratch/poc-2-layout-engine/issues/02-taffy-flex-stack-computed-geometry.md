@@ -16,4 +16,4 @@
 
 ## Comments
 
-- 已完成实现并通过 15 项集成测试 + 6 项单元测试（全 workspace 112 passed，clippy `-D warnings` 0 警告）。
+- 已完成实现并通过 17 项集成测试 + 6 项单元测试（全 workspace 114 passed，clippy `-D warnings` 0 警告），双轴 code-review 发现的 `known_dimensions` 折行、更换 `TextMeasurer` 缓存失效与 `Constraints::has_fixed_*` 边界已修复。

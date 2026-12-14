@@ -3,10 +3,16 @@ use ironside_style::Style;
 
 /// 文本尺寸测量协议。
 ///
-/// 由具体渲染后端或测试替身实现，用于在不耦合字体引擎或终端字符宽度的前提下
+/// 由具体 `Renderer` 或测试替身实现，用于在不耦合字体引擎或终端字符宽度的前提下
 /// 为布局引擎提供文本节点的逻辑宽高。
 pub trait TextMeasurer {
     fn measure(&self, text: &str, style: Option<&Style>, max_width: Option<f32>) -> Size<f32>;
+
+    /// 返回可选的度量指纹，供 `LayoutTree` 在同一测量器复用时保留增量缓存、
+    /// 切换不同测量器时自动失效旧文本缓存。默认返回 `None`（每次重算重新测量文本）。
+    fn metrics_fingerprint(&self) -> Option<u64> {
+        None
+    }
 }
 
 const DEFAULT_CHAR_WIDTH_RATIO: f32 = 0.6;
@@ -15,15 +21,8 @@ const DEFAULT_FONT_SIZE: f32 = 14.0;
 
 #[derive(Debug, Clone, Copy, PartialEq)]
 enum MetricsMode {
-    Proportional {
-        char_width_ratio: f32,
-        line_height_ratio: f32,
-        default_font_size: f32,
-    },
-    Fixed {
-        char_width: f32,
-        line_height: f32,
-    },
+    Proportional,
+    Fixed { char_width: f32, line_height: f32 },
 }
 
 /// 确定性的等宽文本测量默认实现，供离线测试与基准复用。
@@ -50,16 +49,15 @@ impl MonospaceTextMeasurer {
 
     fn cell_metrics(&self, style: Option<&Style>) -> (f32, f32) {
         match self.mode {
-            MetricsMode::Proportional {
-                char_width_ratio,
-                line_height_ratio,
-                default_font_size,
-            } => {
+            MetricsMode::Proportional => {
                 let font_size = style
                     .and_then(|s| s.font_size)
                     .filter(|fs| fs.is_finite() && *fs > 0.0)
-                    .unwrap_or(default_font_size);
-                (font_size * char_width_ratio, font_size * line_height_ratio)
+                    .unwrap_or(DEFAULT_FONT_SIZE);
+                (
+                    font_size * DEFAULT_CHAR_WIDTH_RATIO,
+                    font_size * DEFAULT_LINE_HEIGHT_RATIO,
+                )
             }
             MetricsMode::Fixed {
                 char_width,
@@ -72,16 +70,26 @@ impl MonospaceTextMeasurer {
 impl Default for MonospaceTextMeasurer {
     fn default() -> Self {
         Self {
-            mode: MetricsMode::Proportional {
-                char_width_ratio: DEFAULT_CHAR_WIDTH_RATIO,
-                line_height_ratio: DEFAULT_LINE_HEIGHT_RATIO,
-                default_font_size: DEFAULT_FONT_SIZE,
-            },
+            mode: MetricsMode::Proportional,
         }
     }
 }
 
 impl TextMeasurer for MonospaceTextMeasurer {
+    fn metrics_fingerprint(&self) -> Option<u64> {
+        Some(match self.mode {
+            MetricsMode::Proportional => 1,
+            MetricsMode::Fixed {
+                char_width,
+                line_height,
+            } => {
+                let lo = u64::from(char_width.to_bits());
+                let hi = u64::from(line_height.to_bits()) << 32;
+                (hi | lo) ^ 0xA5A5_5A5A_u64
+            }
+        })
+    }
+
     fn measure(&self, text: &str, style: Option<&Style>, max_width: Option<f32>) -> Size<f32> {
         if text.is_empty() {
             return Size::zero();

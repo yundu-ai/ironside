@@ -1258,3 +1258,52 @@ fn changing_root_restores_previous_root_original_style() {
         "new root wraps demoted node",
     );
 }
+
+#[test]
+fn text_wrapping_respects_explicit_width_even_with_larger_max_width() {
+    let mut tree = LayoutTree::new();
+    let measurer = MonospaceTextMeasurer::fixed(10.0, 20.0);
+
+    // 8 chars = 80px unwrapped; explicit width=40px with larger max_width=200px must wrap to 2 lines (height=40px).
+    tree.upsert_leaf(
+        id(1),
+        Some(Style {
+            width: Some(40.0),
+            max_width: Some(200.0),
+            ..Style::default()
+        }),
+        Some("abcdefgh".to_string()),
+    );
+    tree.set_root(Some(id(1)));
+    tree.compute(Constraints::loose(), &measurer);
+
+    assert_rect_approx(
+        tree.geometry(id(1)).unwrap().rect,
+        Rect::new(0.0, 0.0, 40.0, 40.0),
+        "explicit width wraps text even when max_width is wider",
+    );
+}
+
+#[test]
+fn swapping_text_measurer_recomputes_text_geometry_under_same_constraints() {
+    let mut tree = LayoutTree::new();
+    tree.upsert_leaf(id(1), None, Some("hello".to_string()));
+    tree.set_root(Some(id(1)));
+
+    let narrow = MonospaceTextMeasurer::fixed(10.0, 16.0);
+    let wide = MonospaceTextMeasurer::fixed(20.0, 32.0);
+
+    tree.compute(Constraints::loose(), &narrow);
+    assert_rect_approx(
+        tree.geometry(id(1)).unwrap().rect,
+        Rect::new(0.0, 0.0, 50.0, 16.0),
+        "first measurer dimensions",
+    );
+
+    tree.compute(Constraints::loose(), &wide);
+    assert_rect_approx(
+        tree.geometry(id(1)).unwrap().rect,
+        Rect::new(0.0, 0.0, 100.0, 32.0),
+        "swapped measurer recomputes dimensions",
+    );
+}

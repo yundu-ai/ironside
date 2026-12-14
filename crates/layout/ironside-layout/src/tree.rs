@@ -1,6 +1,6 @@
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
-use ironside_geometry::Rect;
+use ironside_geometry::{Point, Rect};
 use ironside_style::Style;
 use ironside_types::WidgetId;
 
@@ -12,7 +12,7 @@ use crate::text::TextMeasurer;
 
 #[derive(Debug, Clone)]
 struct NodeContext {
-    text: Option<String>,
+    text: String,
     style: Option<Style>,
 }
 
@@ -32,9 +32,11 @@ struct NodeEntry {
 pub struct LayoutTree {
     taffy: taffy::TaffyTree<NodeContext>,
     nodes: HashMap<WidgetId, NodeEntry>,
+    text_nodes: HashSet<WidgetId>,
     computed: HashMap<WidgetId, ComputedGeometry>,
     root: Option<WidgetId>,
     constrained_root: Option<WidgetId>,
+    last_measurer_fingerprint: Option<u64>,
 }
 
 impl LayoutTree {
@@ -46,23 +48,29 @@ impl LayoutTree {
         Self {
             taffy,
             nodes: HashMap::new(),
+            text_nodes: HashSet::new(),
             computed: HashMap::new(),
             root: None,
             constrained_root: None,
+            last_measurer_fingerprint: None,
         }
     }
 
     /// 插入或更新叶子节点（可选附着样式与待测文本）。
     pub fn upsert_leaf(&mut self, id: WidgetId, style: Option<Style>, text: Option<String>) {
         let context = text.map(|content| NodeContext {
-            text: Some(content),
+            text: content,
             style: style.clone(),
         });
+        if context.is_some() {
+            self.text_nodes.insert(id);
+        } else {
+            self.text_nodes.remove(&id);
+        }
 
         if let Some(existing) = self.nodes.get(&id).cloned() {
             if !existing.children.is_empty() {
-                let was_stack = is_stack_layout(existing.style.as_ref());
-                self.detach_children(&existing.children, was_stack);
+                self.detach_children(&existing.children);
                 let _ = self.taffy.set_children(existing.taffy_node, &[]);
             }
 
@@ -106,18 +114,18 @@ impl LayoutTree {
 
     /// 插入或更新容器节点及其有序子节点列表。
     pub fn upsert_container(&mut self, id: WidgetId, style: Option<Style>, children: &[WidgetId]) {
+        self.text_nodes.remove(&id);
         let new_is_stack = is_stack_layout(style.as_ref());
 
         // 若旧子节点被移出容器，先解除其父子关系和 Stack 子项标记。
         if let Some(existing) = self.nodes.get(&id).cloned() {
-            let was_stack = is_stack_layout(existing.style.as_ref());
             let removed_children: Vec<WidgetId> = existing
                 .children
                 .into_iter()
                 .filter(|old_child| !children.contains(old_child))
                 .collect();
             if !removed_children.is_empty() {
-                self.detach_children(&removed_children, was_stack);
+                self.detach_children(&removed_children);
             }
         }
 
@@ -179,6 +187,7 @@ impl LayoutTree {
         let Some(entry) = self.nodes.remove(&id) else {
             return;
         };
+        self.text_nodes.remove(&id);
 
         let parent_taffy = entry.parent.and_then(|parent_id| {
             let parent = self.nodes.get_mut(&parent_id)?;
@@ -186,8 +195,7 @@ impl LayoutTree {
             Some(parent.taffy_node)
         });
 
-        let was_stack = is_stack_layout(entry.style.as_ref());
-        self.detach_children(&entry.children, was_stack);
+        self.detach_children(&entry.children);
 
         let _ = self.taffy.remove(entry.taffy_node);
         if let Some(parent_taffy) = parent_taffy {
@@ -232,6 +240,19 @@ impl LayoutTree {
             self.restore_constrained_root();
         }
 
+        // 若文本测量器变化（或未提供稳定度量指纹），失效已有文本节点缓存以确保重新测量。
+        let fingerprint = measurer.metrics_fingerprint();
+        let measurer_changed =
+            fingerprint.is_none() || fingerprint != self.last_measurer_fingerprint;
+        if measurer_changed {
+            for text_id in &self.text_nodes {
+                if let Some(entry) = self.nodes.get(text_id) {
+                    let _ = self.taffy.mark_dirty(entry.taffy_node);
+                }
+            }
+        }
+        self.last_measurer_fingerprint = fingerprint;
+
         let root_style = to_root_taffy_style(root_entry.style.as_ref(), constraints);
         let style_changed = self
             .taffy
@@ -248,24 +269,31 @@ impl LayoutTree {
         let _ = self.taffy.compute_layout_with_measure(
             root_entry.taffy_node,
             available_space,
-            |_known_dimensions, available_space, _node_id, node_context, _taffy_style| {
+            |known_dimensions, available_space, _node_id, node_context, taffy_style| {
                 let Some(ctx) = node_context else {
                     return taffy::Size::ZERO;
                 };
-                let Some(text) = ctx.text.as_deref() else {
-                    return taffy::Size::ZERO;
+
+                let explicit_width = match taffy_style.size.width {
+                    taffy::Dimension::Length(w) => Some(w.max(0.0)),
+                    _ => None,
+                };
+                let max_width = match (
+                    known_dimensions.width,
+                    explicit_width,
+                    available_space.width,
+                ) {
+                    (Some(w), _, _) => Some(w.max(0.0)),
+                    (None, Some(w), _) => Some(w),
+                    (None, None, taffy::AvailableSpace::Definite(w)) => Some(w.max(0.0)),
+                    (None, None, taffy::AvailableSpace::MinContent) => Some(0.0),
+                    (None, None, taffy::AvailableSpace::MaxContent) => None,
                 };
 
-                let max_width = match available_space.width {
-                    taffy::AvailableSpace::Definite(w) => Some(w.max(0.0)),
-                    taffy::AvailableSpace::MinContent => Some(0.0),
-                    taffy::AvailableSpace::MaxContent => None,
-                };
-
-                let measured = measurer.measure(text, ctx.style.as_ref(), max_width);
+                let measured = measurer.measure(&ctx.text, ctx.style.as_ref(), max_width);
                 taffy::Size {
-                    width: measured.width,
-                    height: measured.height,
+                    width: known_dimensions.width.unwrap_or(measured.width),
+                    height: known_dimensions.height.unwrap_or(measured.height),
                 }
             },
         );
@@ -275,8 +303,7 @@ impl LayoutTree {
             &self.nodes,
             &mut self.computed,
             root_id,
-            0.0,
-            0.0,
+            Point::new(0.0, 0.0),
         );
     }
 
@@ -331,17 +358,9 @@ impl LayoutTree {
         let _ = self.taffy.set_children(parent_taffy, &remaining);
     }
 
-    fn detach_children(&mut self, children: &[WidgetId], parent_was_stack: bool) {
+    fn detach_children(&mut self, children: &[WidgetId]) {
         for &child_id in children {
-            if let Some(entry) = self.nodes.get_mut(&child_id) {
-                entry.parent = None;
-                if parent_was_stack && entry.parent_is_stack {
-                    entry.parent_is_stack = false;
-                    let taffy_node = entry.taffy_node;
-                    let refreshed = to_taffy_style(entry.style.as_ref(), false);
-                    let _ = self.taffy.set_style(taffy_node, refreshed);
-                }
-            }
+            self.update_child_parent(child_id, None, false);
         }
     }
 
@@ -377,8 +396,7 @@ impl LayoutTree {
         nodes: &HashMap<WidgetId, NodeEntry>,
         computed: &mut HashMap<WidgetId, ComputedGeometry>,
         widget_id: WidgetId,
-        parent_x: f32,
-        parent_y: f32,
+        parent_offset: Point<f32>,
     ) {
         let Some(entry) = nodes.get(&widget_id) else {
             return;
@@ -387,20 +405,22 @@ impl LayoutTree {
             return;
         };
 
-        let global_x = parent_x + layout.location.x;
-        let global_y = parent_y + layout.location.y;
+        let origin = Point::new(
+            parent_offset.x + layout.location.x,
+            parent_offset.y + layout.location.y,
+        );
         computed.insert(
             widget_id,
             ComputedGeometry::new(Rect::new(
-                global_x,
-                global_y,
+                origin.x,
+                origin.y,
                 layout.size.width,
                 layout.size.height,
             )),
         );
 
         for &child_id in &entry.children {
-            Self::collect_computed_geometry(taffy, nodes, computed, child_id, global_x, global_y);
+            Self::collect_computed_geometry(taffy, nodes, computed, child_id, origin);
         }
     }
 }
