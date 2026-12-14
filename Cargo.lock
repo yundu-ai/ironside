@@ -669,6 +669,7 @@ dependencies = [
  "ironside-geometry",
  "ironside-reactivity",
  "ironside-runtime",
+ "ironside-scene",
  "ironside-style",
  "ironside-types",
  "ironside-widget",
@@ -729,8 +730,10 @@ dependencies = [
 name = "ironside-render-memory"
 version = "0.2.0"
 dependencies = [
+ "ironside-geometry",
  "ironside-render",
  "ironside-scene",
+ "ironside-style",
 ]
 
 [[package]]

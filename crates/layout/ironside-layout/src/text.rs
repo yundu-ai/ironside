@@ -17,7 +17,7 @@ pub trait TextMeasurer {
 
 const DEFAULT_CHAR_WIDTH_RATIO: f32 = 0.6;
 const DEFAULT_LINE_HEIGHT_RATIO: f32 = 1.5;
-const DEFAULT_FONT_SIZE: f32 = 14.0;
+pub(crate) const DEFAULT_FONT_SIZE: f32 = 14.0;
 
 #[derive(Debug, Clone, Copy, PartialEq)]
 enum MetricsMode {

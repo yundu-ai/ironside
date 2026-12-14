@@ -4,6 +4,7 @@
 
 mod geometry;
 mod hit_test;
+mod scene_builder;
 mod sync;
 mod taffy_map;
 mod text;
@@ -13,6 +14,7 @@ pub use geometry::{ComputedGeometry, Constraints};
 pub use ironside_style::{
     FlexAlign, FlexDirection, FlexLayout, LayoutMode, Overflow, StackAlign, StackLayout,
 };
+pub use scene_builder::SceneBuilder;
 pub use text::{MonospaceTextMeasurer, TextMeasurer};
 pub use tree::LayoutTree;
 

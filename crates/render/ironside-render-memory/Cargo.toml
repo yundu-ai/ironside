@@ -12,5 +12,9 @@ publish = false
 ironside-scene.workspace = true
 ironside-render.workspace = true
 
+[dev-dependencies]
+ironside-geometry.workspace = true
+ironside-style.workspace = true
+
 [lints]
 workspace = true

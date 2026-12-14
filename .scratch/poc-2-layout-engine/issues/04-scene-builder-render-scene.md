@@ -4,14 +4,18 @@
 
 **Blocked by:** 03
 
-**Status:** ready-for-agent
+**Status:** done
 
-- [ ] 扩展 `RenderScene` / `DrawCall` 使其能清晰表达：带圆角与边框的矩形绘制、文本绘制（逻辑位置、内容、颜色、字号）、以及与绘制指令有序绑定的裁剪栈（如 `PushClip(Clip)` / `PopClip` 或每条指令关联裁剪区域，保证 GPU scissor 与 Terminal 裁剪都能准确还原）
-- [ ] 实现 `SceneBuilder::build(tree: &WidgetTree, layout: &LayoutTree) -> RenderScene`（保持 crate 依赖无环）：
+- [x] 扩展 `RenderScene` / `DrawCall` 使其能清晰表达：带圆角与边框的矩形绘制、文本绘制（逻辑位置、内容、颜色、字号）、以及与绘制指令有序绑定的裁剪栈（如 `PushClip(Clip)` / `PopClip` 或每条指令关联裁剪区域，保证 GPU scissor 与 Terminal 裁剪都能准确还原）
+- [x] 实现 `SceneBuilder::build(tree: &WidgetTree, layout: &LayoutTree) -> RenderScene`（保持 crate 依赖无环）：
   - 按前序（父背景先于子节点、同级按声明顺序）产出绘制指令；
   - 有背景色或边框的容器/节点产出对应矩形与边框绘制指令；
   - `Overflow::Clip` 容器在进入子节点前生效裁剪矩形，离开子节点后恢复；
   - `WidgetKind::Text` 产出带全局逻辑位置、文本内容、颜色（含默认色）与字号的 `DrawCall::Text`；
   - `WidgetKind::Empty` 与无视觉样式的纯结构容器不产生冗余绘制指令
-- [ ] 同步更新现有 `MemoryRenderer` 以适配扩展后的 `RenderScene`（既有测试保持全绿）
-- [ ] 集成测试覆盖：嵌套容器绘制顺序、背景/边框/圆角透传、`Overflow::Clip` 裁剪区配对、文本样式透传、以及 `Signal` 更新后重新生成的 `RenderScene` 反映新位置与新文案
+- [x] 同步更新现有 `MemoryRenderer` 以适配扩展后的 `RenderScene`（既有测试保持全绿）
+- [x] 集成测试覆盖：嵌套容器绘制顺序、背景/边框/圆角透传、`Overflow::Clip` 裁剪区配对、文本样式透传、以及 `Signal` 更新后重新生成的 `RenderScene` 反映新位置与新文案
+
+## Comments
+
+- 已完成实现并通过 9 项 `scene_builder` 集成测试 + 2 项 `MemoryRenderer` 裁剪/边框单元测试（全 workspace 134 passed，clippy `-D warnings` 0 警告）；双轴 code-review 后将 `SceneBuilder` 归口至 `ironside-layout` 保持 `ironside-scene` 纯数据层（契合 ADR-0009 DAG），并补齐文本 `padding` 偏移、透明背景/零宽边框过滤、非法数值兜底与 `hit_test → dispatch_event → SceneBuilder` 闭环测试。
