@@ -26,7 +26,6 @@ pub fn logical_to_win32_rect(rect: Rect<f32>, scale_factor: f32) -> (i32, i32, i
 struct Win32FieldState {
     frame: (i32, i32, i32, i32),
     value: String,
-    placeholder: String,
     focused: bool,
 }
 
@@ -60,14 +59,13 @@ impl NativeViewHost for Win32NativeViewHost {
         id: WidgetId,
         frame: Rect<f32>,
         value: &str,
-        placeholder: &str,
+        _placeholder: &str,
     ) {
         self.fields.insert(
             id,
             Win32FieldState {
                 frame: logical_to_win32_rect(frame, self.scale_factor),
                 value: value.to_string(),
-                placeholder: placeholder.to_string(),
                 focused: false,
             },
         );

@@ -18,7 +18,6 @@ pub enum LinuxDisplayServer {
 struct LinuxFieldState {
     frame: Rect<f32>,
     value: String,
-    placeholder: String,
     focused: bool,
 }
 
@@ -52,14 +51,13 @@ impl NativeViewHost for LinuxNativeViewHost {
         id: WidgetId,
         frame: Rect<f32>,
         value: &str,
-        placeholder: &str,
+        _placeholder: &str,
     ) {
         self.fields.insert(
             id,
             LinuxFieldState {
                 frame,
                 value: value.to_string(),
-                placeholder: placeholder.to_string(),
                 focused: false,
             },
         );
