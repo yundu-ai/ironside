@@ -18,7 +18,8 @@ pub use ironside_layout::{
 };
 pub use ironside_platform::{
     Event as PlatformEvent, InputEvent, KeyboardEvent as PlatformKeyboardEvent, LifecycleEvent,
-    Modifiers, PlatformHost, PointerEvent as PlatformPointerEvent, WindowConfig,
+    MockNativeViewHost, Modifiers, NativeHostCall, NativeIslandManager, NativeTextInputState,
+    NativeViewHost, PlatformHost, PointerEvent as PlatformPointerEvent, WindowConfig,
     WindowEvent as PlatformWindowEvent,
 };
 pub use ironside_plugin_api::{ExtensionPointId, PluginId, PluginMetadata, PluginVersion};

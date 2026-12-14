@@ -1,6 +1,6 @@
 # POC-4：Desktop GPU + Native View Island 混合渲染
 
-**Status:** ready-for-agent
+**Status:** done
 
 ---
 

@@ -735,7 +735,11 @@ dependencies = [
 name = "ironside-platform"
 version = "0.2.0"
 dependencies = [
+ "ironside-geometry",
  "ironside-types",
+ "objc2",
+ "objc2-app-kit",
+ "objc2-foundation",
  "winit",
 ]
 

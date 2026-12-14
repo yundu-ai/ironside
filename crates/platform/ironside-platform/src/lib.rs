@@ -2,7 +2,13 @@
 //!
 //! 隔离操作系统窗口、Surface 与输入事件系统（遵守 ADR-0010：窗口与 Surface 归属 Platform Host）。
 
+pub mod native_island;
+
 use ironside_types::Error;
+
+pub use native_island::{
+    MockNativeViewHost, NativeHostCall, NativeIslandManager, NativeTextInputState, NativeViewHost,
+};
 
 pub type Result<T> = std::result::Result<T, Error>;
 
