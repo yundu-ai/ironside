@@ -4,14 +4,18 @@
 
 **Blocked by:** 02
 
-**Status:** ready-for-agent
+**Status:** done
 
-- [ ] `LayoutTree` 支持从 `&WidgetTree` 同步节点结构与样式，并对 `WidgetChanges`（`added` / `removed` / `rebuilt`）增量增删更新对应 Taffy 节点（无泄漏残留节点）
-- [ ] 支持对整棵树执行 `compute(&mut self, viewport: Size<f32>, measurer: &dyn TextMeasurer)`，并按 `WidgetId` 查询任意节点的 `ComputedGeometry`
-- [ ] `WidgetKind::Component` 透明包装节点正确参与布局传导，其子节点布局坐标连续、无错误偏移
-- [ ] 实现 `LayoutTree::hit_test(&self, tree: &WidgetTree, point: Point<f32>) -> Option<WidgetId>`：
+- [x] `LayoutTree` 支持从 `&WidgetTree` 同步节点结构与样式，并对 `WidgetChanges`（`added` / `removed` / `rebuilt`）增量增删更新对应 Taffy 节点（无泄漏残留节点）
+- [x] 支持对整棵树执行 `compute(&mut self, viewport: Size<f32>, measurer: &dyn TextMeasurer)`，并按 `WidgetId` 查询任意节点的 `ComputedGeometry`
+- [x] `WidgetKind::Component` 透明包装节点正确参与布局传导，其子节点布局坐标连续、无错误偏移
+- [x] 实现 `LayoutTree::hit_test(&self, tree: &WidgetTree, point: Point<f32>) -> Option<WidgetId>`：
   - 命中点落在节点 `ComputedGeometry` 矩形内；
   - 同级重叠节点（如 `StackLayout`）优先命中后绘制（更靠前视觉层级）的节点；
   - 经过 `Overflow::Clip` 容器时，点落在父容器裁剪矩形外的后代节点不被命中；
   - 点落在视口空白处返回 `None`
-- [ ] 在 `ironside-layout` 集成测试中完整串起 `Runtime` + `LayoutTree` + `hit_test` + `dispatch_event` + `WidgetChanges` 增量布局更新闭环
+- [x] 在 `ironside-layout` 集成测试中完整串起 `Runtime` + `LayoutTree` + `hit_test` + `dispatch_event` + `WidgetChanges` 增量布局更新闭环
+
+## Comments
+
+- 已完成实现并通过 9 项新增集成测试（全 workspace 123 passed，clippy `-D warnings` 0 警告）。

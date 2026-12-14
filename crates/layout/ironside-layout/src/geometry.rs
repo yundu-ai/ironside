@@ -59,6 +59,12 @@ impl Default for Constraints {
     }
 }
 
+impl From<Size<f32>> for Constraints {
+    fn from(size: Size<f32>) -> Self {
+        Self::tight(size)
+    }
+}
+
 /// 布局引擎输出的节点几何结果（全局逻辑坐标）。
 #[derive(Debug, Clone, Copy, PartialEq, Default)]
 pub struct ComputedGeometry {
@@ -117,6 +123,7 @@ mod tests {
         assert!(tight.has_fixed_height());
         assert_eq!(tight.min_width, 800.0);
         assert_eq!(tight.max_height, 600.0);
+        assert_eq!(Constraints::from(Size::new(800.0, 600.0)), tight);
 
         let bounded = Constraints::bounded(400.0, 300.0);
         assert_eq!(bounded.min_width, 0.0);

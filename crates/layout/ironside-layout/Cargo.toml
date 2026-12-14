@@ -12,7 +12,13 @@ publish = false
 ironside-types.workspace = true
 ironside-geometry.workspace = true
 ironside-style.workspace = true
+ironside-widget.workspace = true
 taffy = "0.5"
+
+[dev-dependencies]
+ironside-component.workspace = true
+ironside-reactivity.workspace = true
+ironside-runtime.workspace = true
 
 [lints]
 workspace = true

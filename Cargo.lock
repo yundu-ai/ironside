@@ -665,9 +665,13 @@ version = "0.2.0"
 name = "ironside-layout"
 version = "0.2.0"
 dependencies = [
+ "ironside-component",
  "ironside-geometry",
+ "ironside-reactivity",
+ "ironside-runtime",
  "ironside-style",
  "ironside-types",
+ "ironside-widget",
  "taffy",
 ]
 

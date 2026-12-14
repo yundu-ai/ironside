@@ -34,6 +34,7 @@ pub struct LayoutTree {
     nodes: HashMap<WidgetId, NodeEntry>,
     text_nodes: HashSet<WidgetId>,
     computed: HashMap<WidgetId, ComputedGeometry>,
+    pub(crate) transparent_aliases: HashMap<WidgetId, WidgetId>,
     root: Option<WidgetId>,
     constrained_root: Option<WidgetId>,
     last_measurer_fingerprint: Option<u64>,
@@ -50,6 +51,7 @@ impl LayoutTree {
             nodes: HashMap::new(),
             text_nodes: HashSet::new(),
             computed: HashMap::new(),
+            transparent_aliases: HashMap::new(),
             root: None,
             constrained_root: None,
             last_measurer_fingerprint: None,
@@ -184,6 +186,7 @@ impl LayoutTree {
 
     /// 从布局树与内部 Taffy 树中彻底移除节点。
     pub fn remove_node(&mut self, id: WidgetId) {
+        self.transparent_aliases.remove(&id);
         let Some(entry) = self.nodes.remove(&id) else {
             return;
         };
@@ -203,6 +206,8 @@ impl LayoutTree {
             let _ = self.taffy.mark_dirty(parent_taffy);
         }
         self.computed.remove(&id);
+        self.transparent_aliases
+            .retain(|wrapper, target| *wrapper != id && *target != id);
 
         if self.root == Some(id) {
             self.root = None;
@@ -225,8 +230,9 @@ impl LayoutTree {
         self.root
     }
 
-    /// 在给定约束和文本测量器下计算整棵树的布局，产出所有可达节点的全局逻辑坐标。
-    pub fn compute(&mut self, constraints: Constraints, measurer: &dyn TextMeasurer) {
+    /// 在给定约束（或视口尺寸）和文本测量器下计算整棵树的布局，产出所有可达节点的全局逻辑坐标。
+    pub fn compute(&mut self, constraints: impl Into<Constraints>, measurer: &dyn TextMeasurer) {
+        let constraints = constraints.into();
         self.computed.clear();
 
         let Some(root_id) = self.root else {
@@ -308,8 +314,17 @@ impl LayoutTree {
     }
 
     /// 查询节点最近一次计算得到的全局逻辑坐标 `ComputedGeometry`。
+    ///
+    /// 若 `id` 为透明 `WidgetKind::Component` 包装节点，则返回其内部具体布局目标的几何结果。
     pub fn geometry(&self, id: WidgetId) -> Option<ComputedGeometry> {
-        self.computed.get(&id).copied()
+        self.computed
+            .get(&id)
+            .or_else(|| {
+                self.transparent_aliases
+                    .get(&id)
+                    .and_then(|target| self.computed.get(target))
+            })
+            .copied()
     }
 
     /// 当前布局树中注册的节点总数。
@@ -320,6 +335,22 @@ impl LayoutTree {
     /// 布局树是否为空。
     pub fn is_empty(&self) -> bool {
         self.nodes.is_empty()
+    }
+
+    pub(crate) fn contains_node(&self, id: WidgetId) -> bool {
+        self.nodes.contains_key(&id)
+    }
+
+    pub(crate) fn node_parent(&self, id: WidgetId) -> Option<WidgetId> {
+        self.nodes.get(&id).and_then(|entry| entry.parent)
+    }
+
+    pub(crate) fn node_ids(&self) -> Vec<WidgetId> {
+        self.nodes.keys().copied().collect()
+    }
+
+    pub(crate) fn clear_computed(&mut self) {
+        self.computed.clear();
     }
 
     fn ensure_placeholder_node(&mut self, id: WidgetId) -> taffy::NodeId {

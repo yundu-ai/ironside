@@ -3,6 +3,8 @@
 //! 基于 Taffy 的逻辑坐标 Flex / Stack 布局引擎、几何输出模型与可注入文本测量协议。
 
 mod geometry;
+mod hit_test;
+mod sync;
 mod taffy_map;
 mod text;
 mod tree;
