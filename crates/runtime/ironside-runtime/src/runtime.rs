@@ -1,6 +1,6 @@
 use std::collections::{HashMap, HashSet};
 
-use ironside_component::{Component, Event};
+use ironside_component::{Component, Event, FocusEvent, Key, KeyboardEvent, Modifiers};
 use ironside_types::{Error, IdGenerator, WidgetId};
 use ironside_widget::{Widget, WidgetTree};
 
@@ -17,6 +17,7 @@ pub struct Runtime {
     pending_changes: WidgetChanges,
     widget_tree: Option<WidgetTree>,
     mounted: HashMap<WidgetId, MountedEntry>,
+    focused_widget: Option<WidgetId>,
 }
 
 impl Runtime {
@@ -29,6 +30,7 @@ impl Runtime {
             pending_changes: WidgetChanges::default(),
             widget_tree: None,
             mounted: HashMap::new(),
+            focused_widget: None,
         }
     }
 
@@ -47,6 +49,7 @@ impl Runtime {
 
     /// 显式卸载根 Component 及其全部后代 Widget，并清理所有 Signal 订阅
     pub fn unmount(&mut self) {
+        self.focused_widget = None;
         let mut unmounted = Vec::new();
         if let Some(tree) = self.widget_tree.take() {
             self.collect_unmounted_postorder(&tree, tree.root_id(), &mut unmounted);
@@ -91,6 +94,9 @@ impl Runtime {
         }
 
         self.adapter.remove_widget(id);
+        if self.focused_widget == Some(id) {
+            self.focused_widget = None;
+        }
         if let Some(tree) = self.widget_tree.as_mut() {
             if tree.remove(id).is_some() {
                 removed_ids.insert(id);
@@ -111,6 +117,7 @@ impl Runtime {
                 key: entry.key,
                 outer_style: entry.outer_style,
                 event_handlers: entry.event_handlers,
+                focusable: entry.focusable,
             },
         );
         id
@@ -155,6 +162,131 @@ impl Runtime {
         dispatch::dispatch_event(self.widget_tree.as_ref(), &self.mounted, event)
     }
 
+    /// 返回当前聚焦的 `WidgetId`（若有）。
+    pub fn focused_widget(&self) -> Option<WidgetId> {
+        self.focused_widget
+    }
+
+    /// 查询指定 `WidgetId` 当前是否声明为可聚焦。
+    pub fn is_focusable(&self, id: WidgetId) -> bool {
+        self.mounted.get(&id).is_some_and(|entry| entry.focusable)
+    }
+
+    /// 沿 `id -> parent -> ... -> root` 向上查找最近的可聚焦 `WidgetId`。
+    pub fn nearest_focusable(&self, id: WidgetId) -> Option<WidgetId> {
+        let tree = self.widget_tree.as_ref()?;
+        let mut current = Some(id);
+        while let Some(cur) = current {
+            let widget = tree.get(cur)?;
+            if self.is_focusable(cur) {
+                return Some(cur);
+            }
+            current = widget.parent();
+        }
+        None
+    }
+
+    /// 设置当前焦点目标；焦点变更时自动向旧焦点派发失焦事件、向新焦点派发聚焦事件。
+    pub fn set_focus(&mut self, target: Option<WidgetId>) -> Result<(), Error> {
+        if let Some(id) = target {
+            if self.get_widget(id).is_none() {
+                return Err(Error::WidgetError(format!("widget {:?} not found", id)));
+            }
+        }
+
+        if target == self.focused_widget {
+            return Ok(());
+        }
+
+        let prev = self.focused_widget;
+        self.focused_widget = target;
+
+        if let Some(old_id) = prev {
+            if self.get_widget(old_id).is_some() {
+                self.dispatch_event(Event::Focus(FocusEvent {
+                    widget_id: old_id,
+                    focused: false,
+                }))?;
+            }
+        }
+        if let Some(new_id) = target {
+            self.dispatch_event(Event::Focus(FocusEvent {
+                widget_id: new_id,
+                focused: true,
+            }))?;
+        }
+        Ok(())
+    }
+
+    /// 按 `WidgetTree` 前序遍历顺序将焦点移动到下一个可聚焦节点（末尾循环到首个）。
+    pub fn focus_next(&mut self) -> Option<WidgetId> {
+        self.cycle_focus(true)
+    }
+
+    /// 按 `WidgetTree` 前序遍历逆序将焦点移动到上一个可聚焦节点（首个循环到末尾）。
+    pub fn focus_prev(&mut self) -> Option<WidgetId> {
+        self.cycle_focus(false)
+    }
+
+    fn cycle_focus(&mut self, forward: bool) -> Option<WidgetId> {
+        let focusables = self.collect_focusable_preorder();
+        if focusables.is_empty() {
+            let _ = self.set_focus(None);
+            return None;
+        }
+        let current_idx = self
+            .focused_widget
+            .and_then(|cur| focusables.iter().position(|&id| id == cur));
+        let next = match (forward, current_idx) {
+            (true, Some(idx)) => focusables[(idx + 1) % focusables.len()],
+            (true, None) => focusables[0],
+            (false, Some(0)) | (false, None) => focusables[focusables.len() - 1],
+            (false, Some(idx)) => focusables[idx - 1],
+        };
+        let _ = self.set_focus(Some(next));
+        Some(next)
+    }
+
+    /// 路由无显式目标的键盘输入：`Tab` / `Shift+Tab` 执行焦点轮转，其余按键派发给当前焦点节点。
+    pub fn dispatch_keyboard(&mut self, key: Key, modifiers: Modifiers) -> Result<bool, Error> {
+        if matches!(key, Key::Tab) {
+            self.cycle_focus(!modifiers.shift);
+            return Ok(true);
+        }
+
+        if let Some(widget_id) = self.focused_widget {
+            self.dispatch_event(Event::Keyboard(KeyboardEvent {
+                widget_id,
+                key,
+                modifiers,
+            }))?;
+            Ok(true)
+        } else {
+            Ok(false)
+        }
+    }
+
+    fn collect_focusable_preorder(&self) -> Vec<WidgetId> {
+        let Some(tree) = self.widget_tree.as_ref() else {
+            return Vec::new();
+        };
+        let mut out = Vec::new();
+        self.collect_focusable_node(tree, tree.root_id(), &mut out);
+        out
+    }
+
+    fn collect_focusable_node(&self, tree: &WidgetTree, id: WidgetId, out: &mut Vec<WidgetId>) {
+        let Some(widget) = tree.get(id) else {
+            return;
+        };
+        if self.is_focusable(id) {
+            out.push(id);
+        }
+        for &child_id in widget.children() {
+            self.collect_focusable_node(tree, child_id, out);
+        }
+    }
+
     /// 刷新并重建所有受 Signal 变化影响的 Widget
     pub fn update(&mut self) {
         let Some(tree) = self.widget_tree.as_ref() else {
@@ -196,6 +328,10 @@ impl Runtime {
         self.adapter.set_dependencies(id, rebuild.deps);
         if let Some(entry) = self.mounted.get_mut(&id) {
             entry.event_handlers = rebuild.event_handlers;
+            entry.focusable = rebuild.focusable;
+        }
+        if self.focused_widget == Some(id) && !rebuild.focusable {
+            self.focused_widget = None;
         }
         let plan = rebuild.plan;
 
@@ -212,7 +348,11 @@ impl Runtime {
         }
 
         for updated in plan.updated_components {
+            let updated_focusable = updated.focusable;
             let updated_id = self.upsert_mounted(updated);
+            if self.focused_widget == Some(updated_id) && !updated_focusable {
+                self.focused_widget = None;
+            }
             self.adapter.unmark_dirty(updated_id);
         }
 

@@ -20,7 +20,8 @@ pub use ironside_reactivity::{
 pub use ironside_render::Renderer;
 pub use ironside_render_memory::MemoryRenderer;
 pub use ironside_render_terminal::{
-    Cell, CellBuffer, CellRect, TerminalColorMode, TerminalRenderer, TerminalTextMeasurer,
+    Cell, CellBuffer, CellRect, TerminalApp, TerminalColorMode, TerminalHost, TerminalInput,
+    TerminalRenderer, TerminalTextMeasurer, map_crossterm_event,
 };
 pub use ironside_runtime::{
     ChangeSubscription, Event, EventPropagation, FocusEvent, Key, KeyboardEvent, PointerButton,

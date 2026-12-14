@@ -42,7 +42,7 @@ pub struct PointerEvent {
 }
 
 /// 按钮类型
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum PointerButton {
     Left,
     Middle,
@@ -50,7 +50,7 @@ pub enum PointerButton {
 }
 
 /// 键盘事件
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct KeyboardEvent {
     pub widget_id: WidgetId,
     pub key: Key,
@@ -58,7 +58,7 @@ pub struct KeyboardEvent {
 }
 
 /// 键位
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Key {
     Character(String),
     Enter,
@@ -72,7 +72,7 @@ pub enum Key {
 }
 
 /// 修饰键
-#[derive(Debug, Clone, Default)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct Modifiers {
     pub shift: bool,
     pub ctrl: bool,
@@ -81,14 +81,14 @@ pub struct Modifiers {
 }
 
 /// 焦点事件
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct FocusEvent {
     pub widget_id: WidgetId,
     pub focused: bool,
 }
 
 /// 窗口事件
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub enum WindowEvent {
     Resize(u32, u32),
     Close,

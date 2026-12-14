@@ -13,6 +13,7 @@ pub(crate) struct MountedEntry {
     pub(crate) key: Option<String>,
     pub(crate) outer_style: Option<Style>,
     pub(crate) event_handlers: Vec<EventHandler>,
+    pub(crate) focusable: bool,
 }
 
 pub(crate) struct BuiltComponent {
@@ -22,11 +23,13 @@ pub(crate) struct BuiltComponent {
     pub(crate) outer_style: Option<Style>,
     pub(crate) deps: TrackedDependencies,
     pub(crate) event_handlers: Vec<EventHandler>,
+    pub(crate) focusable: bool,
 }
 
 pub(crate) struct RebuildPlan {
     pub(crate) deps: TrackedDependencies,
     pub(crate) event_handlers: Vec<EventHandler>,
+    pub(crate) focusable: bool,
     pub(crate) plan: ReconcilePlan,
 }
 
@@ -88,10 +91,11 @@ impl<'a> Reconciler<'a> {
         &self,
         id: WidgetId,
         component: &dyn Component,
-    ) -> (WidgetNode, TrackedDependencies, Vec<EventHandler>) {
+    ) -> (WidgetNode, TrackedDependencies, Vec<EventHandler>, bool) {
         let mut ctx = BuildContext::new(id);
         let (node, deps) = self.adapter.track_build(id, || component.build(&mut ctx));
-        (node, deps, ctx.into_event_handlers())
+        let (event_handlers, focusable) = ctx.into_parts();
+        (node, deps, event_handlers, focusable)
     }
 
     pub(crate) fn plan_rebuild(&self, id: WidgetId) -> Option<RebuildPlan> {
@@ -101,13 +105,14 @@ impl<'a> Reconciler<'a> {
             .and_then(|tree| tree.get(id))
             .and_then(Widget::parent);
 
-        let (node, deps, event_handlers) = self.run_build(id, entry.component.as_ref());
+        let (node, deps, event_handlers, focusable) = self.run_build(id, entry.component.as_ref());
 
         let mut plan = ReconcilePlan::new();
         self.reconcile_node(id, parent, node, entry.outer_style.clone(), true, &mut plan);
         Some(RebuildPlan {
             deps,
             event_handlers,
+            focusable,
             plan,
         })
     }
@@ -121,7 +126,7 @@ impl<'a> Reconciler<'a> {
         plan: &mut ReconcilePlan,
     ) -> WidgetId {
         let id = self.id_generator.next_widget_id();
-        let (node, deps, event_handlers) = self.run_build(id, component.as_ref());
+        let (node, deps, event_handlers, focusable) = self.run_build(id, component.as_ref());
         self.instantiate_new_node(id, parent, node, outer_style.clone(), plan);
         plan.new_components.push(BuiltComponent {
             id,
@@ -130,6 +135,7 @@ impl<'a> Reconciler<'a> {
             outer_style,
             deps,
             event_handlers,
+            focusable,
         });
         id
     }
@@ -314,7 +320,7 @@ impl<'a> Reconciler<'a> {
 
                     if let Some(old_id) = matched_id {
                         claimed.insert(old_id);
-                        let (built_node, child_deps, event_handlers) =
+                        let (built_node, child_deps, event_handlers, focusable) =
                             self.run_build(old_id, component.as_ref());
                         self.reconcile_node(
                             old_id,
@@ -331,6 +337,7 @@ impl<'a> Reconciler<'a> {
                             outer_style: child_outer_style,
                             deps: child_deps,
                             event_handlers,
+                            focusable,
                         });
                         old_id
                     } else {

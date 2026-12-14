@@ -8,6 +8,7 @@ use crate::event::{Event, EventHandler, EventPropagation};
 pub struct BuildContext {
     widget_id: WidgetId,
     event_handlers: Vec<EventHandler>,
+    focusable: bool,
 }
 
 impl BuildContext {
@@ -16,6 +17,7 @@ impl BuildContext {
         Self {
             widget_id,
             event_handlers: Vec::new(),
+            focusable: false,
         }
     }
 
@@ -29,9 +31,24 @@ impl BuildContext {
         self.event_handlers.push(Box::new(handler));
     }
 
+    /// Marks whether the widget currently being built can receive focus.
+    pub fn set_focusable(&mut self, focusable: bool) {
+        self.focusable = focusable;
+    }
+
+    /// Returns whether the widget currently being built is marked focusable.
+    pub fn is_focusable(&self) -> bool {
+        self.focusable
+    }
+
     /// Consumes the context and returns all event handlers registered during this build.
     pub fn into_event_handlers(self) -> Vec<EventHandler> {
         self.event_handlers
+    }
+
+    /// Consumes the context and returns `(event_handlers, focusable)`.
+    pub fn into_parts(self) -> (Vec<EventHandler>, bool) {
+        (self.event_handlers, self.focusable)
     }
 }
 
@@ -40,6 +57,7 @@ impl fmt::Debug for BuildContext {
         f.debug_struct("BuildContext")
             .field("widget_id", &self.widget_id)
             .field("event_handler_count", &self.event_handlers.len())
+            .field("focusable", &self.focusable)
             .finish()
     }
 }
