@@ -23,3 +23,7 @@ ironside-runtime.workspace = true
 
 [lints]
 workspace = true
+
+[[bench]]
+name = "layout_baseline"
+harness = false

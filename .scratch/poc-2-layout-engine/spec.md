@@ -1,6 +1,6 @@
 # POC-2：Layout Engine + 统一样式与共享 SceneBuilder
 
-**Status:** ready-for-agent
+**Status:** done
 
 ---
 
