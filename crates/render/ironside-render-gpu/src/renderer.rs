@@ -6,6 +6,7 @@ use ironside_style::Color;
 use ironside_types::Error;
 
 use crate::frame::HeadlessFrame;
+use crate::surface::{SurfaceLifecycle, SurfaceState, sanitize_scale};
 use crate::text::{GlyphInstance, TextPipelineState};
 
 #[repr(C)]
@@ -111,6 +112,11 @@ enum DrawBatch {
     },
 }
 
+struct ActiveSurface {
+    surface: wgpu::Surface<'static>,
+    config: wgpu::SurfaceConfiguration,
+}
+
 /// 基于 `wgpu 24` 的 GPU 渲染器，支持无头离屏像素输出与窗口 Surface 渲染。
 pub struct GpuRenderer {
     device: wgpu::Device,
@@ -118,6 +124,8 @@ pub struct GpuRenderer {
     target_format: wgpu::TextureFormat,
     rect_pipeline: wgpu::RenderPipeline,
     text_state: TextPipelineState,
+    surface: Option<ActiveSurface>,
+    lifecycle: SurfaceLifecycle,
     last_scene: Option<RenderScene>,
 }
 
@@ -137,8 +145,162 @@ impl GpuRenderer {
             target_format,
             rect_pipeline,
             text_state,
+            surface: None,
+            lifecycle: SurfaceLifecycle::new(Size::new(1.0, 1.0), 1.0),
             last_scene: None,
         })
+    }
+
+    /// 基于 Platform Host 提供的 `wgpu::SurfaceTarget<'static>`（如 `Arc<winit::window::Window>`）创建窗口模式渲染器。
+    pub fn new_with_surface(
+        target: impl Into<wgpu::SurfaceTarget<'static>>,
+        logical_size: Size<f32>,
+        scale_factor: f32,
+    ) -> Result<Self, Error> {
+        let instance = wgpu::Instance::new(&wgpu::InstanceDescriptor::default());
+        let surface = instance
+            .create_surface(target)
+            .map_err(|err| Error::RenderError(format!("failed to create wgpu surface: {err}")))?;
+        let adapter = request_adapter(&instance, Some(&surface))?;
+        let (device, queue) = request_device(&adapter)?;
+
+        let caps = surface.get_capabilities(&adapter);
+        let target_format = caps
+            .formats
+            .iter()
+            .copied()
+            .find(|fmt| !fmt.is_srgb())
+            .or_else(|| caps.formats.first().copied())
+            .ok_or_else(|| Error::RenderError("surface supports no texture formats".into()))?;
+
+        let mut lifecycle = SurfaceLifecycle::new(logical_size, scale_factor);
+        let (phys_w, phys_h) = lifecycle.physical_size().unwrap_or((1, 1));
+        let config = wgpu::SurfaceConfiguration {
+            usage: wgpu::TextureUsages::RENDER_ATTACHMENT,
+            format: target_format,
+            width: phys_w,
+            height: phys_h,
+            present_mode: wgpu::PresentMode::Fifo,
+            alpha_mode: caps
+                .alpha_modes
+                .first()
+                .copied()
+                .unwrap_or(wgpu::CompositeAlphaMode::Auto),
+            view_formats: vec![],
+            desired_maximum_frame_latency: 2,
+        };
+        if lifecycle.state() == SurfaceState::Ready {
+            surface.configure(&device, &config);
+            lifecycle.finish_reconfigure();
+        }
+
+        let shader = create_shader_module(&device);
+        let rect_pipeline = create_rect_pipeline(&device, &shader, target_format);
+        let text_state = TextPipelineState::new(&device, &shader, target_format);
+
+        Ok(Self {
+            device,
+            queue,
+            target_format,
+            rect_pipeline,
+            text_state,
+            surface: Some(ActiveSurface { surface, config }),
+            lifecycle,
+            last_scene: None,
+        })
+    }
+
+    /// 返回当前 Surface 生命周期状态机。
+    pub fn surface_lifecycle(&self) -> &SurfaceLifecycle {
+        &self.lifecycle
+    }
+
+    /// 窗口尺寸或高分屏倍率变化时重建 Surface 配置并标记全量重绘。
+    pub fn resize(&mut self, logical_size: Size<f32>, scale_factor: f32) {
+        self.lifecycle.begin_resize(logical_size, scale_factor);
+        self.reconfigure_surface_if_active();
+    }
+
+    /// 窗口最小化或切后台时暂停渲染提交。
+    pub fn pause(&mut self) {
+        self.lifecycle.pause();
+    }
+
+    /// 窗口恢复或切前台时重建配置并标记全量重绘。
+    pub fn resume(&mut self, logical_size: Size<f32>, scale_factor: f32) {
+        self.lifecycle.begin_resume(logical_size, scale_factor);
+        self.reconfigure_surface_if_active();
+    }
+
+    /// 主动恢复丢失/过期的 Surface 配置并标记全量重绘。
+    pub fn handle_surface_lost(&mut self) {
+        self.lifecycle.mark_lost();
+        self.reconfigure_surface_if_active();
+    }
+
+    /// 将 `RenderScene` 渲染提交到当前窗口 Surface；处于 `Paused` 时安全跳过并返回 `Ok(false)`。
+    pub fn render_to_surface(&mut self, scene: &RenderScene) -> Result<bool, Error> {
+        if self.lifecycle.state() == SurfaceState::Paused {
+            return Ok(false);
+        }
+        if self.lifecycle.state() != SurfaceState::Ready {
+            self.reconfigure_surface_if_active();
+        }
+        if self.lifecycle.state() != SurfaceState::Ready {
+            return Ok(false);
+        }
+
+        let output = {
+            let Some(active) = self.surface.as_ref() else {
+                return Err(Error::RenderError(
+                    "render_to_surface called on headless GpuRenderer".into(),
+                ));
+            };
+            match active.surface.get_current_texture() {
+                Ok(frame) => frame,
+                Err(wgpu::SurfaceError::Lost | wgpu::SurfaceError::Outdated) => {
+                    self.handle_surface_lost();
+                    let active = self.surface.as_ref().expect("surface exists");
+                    active.surface.get_current_texture().map_err(|err| {
+                        Error::RenderError(format!("surface recovery failed: {err}"))
+                    })?
+                }
+                Err(wgpu::SurfaceError::Timeout) => return Ok(false),
+                Err(err) => {
+                    return Err(Error::RenderError(format!("surface acquire failed: {err}")));
+                }
+            }
+        };
+
+        let view = output
+            .texture
+            .create_view(&wgpu::TextureViewDescriptor::default());
+        let (width, height) = self.lifecycle.physical_size().unwrap_or((1, 1));
+        let scale = self.lifecycle.scale_factor();
+
+        let mut encoder = self
+            .device
+            .create_command_encoder(&wgpu::CommandEncoderDescriptor {
+                label: Some("ironside-surface-encoder"),
+            });
+        self.encode_scene(&mut encoder, &view, scene, width, height, scale);
+        self.queue.submit(std::iter::once(encoder.finish()));
+        output.present();
+        self.lifecycle.mark_rendered();
+        Ok(true)
+    }
+
+    fn reconfigure_surface_if_active(&mut self) {
+        let Some((w, h)) = self.lifecycle.physical_size() else {
+            self.lifecycle.pause();
+            return;
+        };
+        if let Some(active) = self.surface.as_mut() {
+            active.config.width = w;
+            active.config.height = h;
+            active.surface.configure(&self.device, &active.config);
+        }
+        self.lifecycle.finish_reconfigure();
     }
 
     /// 向内置文字光栅化器注册额外的内存字体数据（TTF / OTF）作为补充或兜底字体。
@@ -465,7 +627,7 @@ impl Renderer for GpuRenderer {
     fn supports(&self, feature: &str) -> bool {
         matches!(
             feature,
-            "rectangle" | "corner_radius" | "border" | "clip" | "text" | "headless"
+            "rectangle" | "corner_radius" | "border" | "clip" | "text" | "hidpi" | "headless"
         )
     }
 }
@@ -488,14 +650,6 @@ fn upload_vertex_slice<T: Pod>(
     });
     queue.write_buffer(&buf, 0, raw);
     Some(buf)
-}
-
-fn sanitize_scale(scale_factor: f32) -> f32 {
-    if scale_factor.is_finite() && scale_factor > 0.0 {
-        scale_factor
-    } else {
-        1.0
-    }
 }
 
 fn color_to_f32(color: Color) -> [f32; 4] {

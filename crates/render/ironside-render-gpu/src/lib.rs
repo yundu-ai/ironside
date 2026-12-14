@@ -4,10 +4,12 @@
 
 mod frame;
 mod renderer;
+mod surface;
 mod text;
 
 pub use frame::HeadlessFrame;
 pub use renderer::GpuRenderer;
+pub use surface::{SurfaceLifecycle, SurfaceState};
 pub use text::CosmicTextMeasurer;
 
 #[cfg(test)]
@@ -25,6 +27,7 @@ mod tests {
         assert!(renderer.supports("border"));
         assert!(renderer.supports("clip"));
         assert!(renderer.supports("text"));
+        assert!(renderer.supports("hidpi"));
         assert!(renderer.supports("headless"));
         assert!(!renderer.supports("image"));
         assert!(!renderer.supports("path"));
