@@ -1,35 +1,30 @@
 # Glossary - Ironside UI Framework
 
+> Note: The canonical domain glossary lives in [GLOSSARY.md](../GLOSSARY.md) at the repository root. This document serves as an English quick reference for architecture layers and high-level terms.
+
 ## Core Concepts
 
 | Term | Definition |
 |------|------------|
 | **Component** | A composable UI unit defined by developers; specifies properties, state, and behavior. Not a renderable node itself. |
-| **Widget** | A component instance in the Widget Tree; the Runtime's管理的语义节点. |
+| **Widget** | A component instance in the Widget Tree; the semantic node managed by the Runtime. |
 | **Widget Tree** | The structure managed by Runtime containing component instances and their relationships. |
 | **Layout Tree** | Nodes used for layout calculation; derived from Widget Tree with constraints. |
 | **Layout Engine** | Calculates geometry (position + size) based on constraints and layout rules. |
 | **RenderScene** | A renderer-agnostic description of visual content: geometry, clipping, transforms, colors, gradients, images, text rendering commands. |
-| **Renderer** | A backend that converts RenderScene or native nodes into output: GPU, Native, or Terminal. |
-| **Platform Host** | Provides宿主环境能力: window, surface, event loop, input devices, DPI, system theming. |
+| **SceneBuilder** | Translates a Widget Tree and Computed Geometry into a unified RenderScene consumed by GPU, Memory, and Terminal renderers. |
+| **Renderer** | A backend that converts RenderScene or native nodes into output: GPU, Native, Memory, or Terminal. |
+| **Platform Host** | Provides host OS capabilities: window, surface, event loop, input devices, DPI, Native View Island, and mobile AppController integration. |
 
 ## Architecture Layers
 
-| Layer | Crates | Responsibilities |
-|-------|--------|------------------|
-| **Foundation** | `ironside-types`, `ironside-geometry` | Base types, IDs, geometry primitives |
-| **Reactivity** | `ironside-reactivity` | Signal-based state management (independent) |
-| **Component** | `ironside-component`, `ironside-widget` | Component definition and widget tree |
-| **Layout** | `ironside-layout` | Layout calculation and geometry |
-| **Styling** | `ironside-style`, `ironside-theme` | Rust-style types and design tokens |
-| **Scene** | `ironside-scene` | Renderer-agnostic visual scene |
-| **Runtime** | `ironside-runtime` | Component updates, lifecycle, events |
-| **Render** | `ironside-render`, `ironside-render-gpu`, etc. | GPU, native, terminal backends |
-| **Platform** | `ironside-platform` | Window, surface, input, OS integration |
-| **Accessibility** | `ironside-a11y` | Accessibility semantic tree |
-| **Text** | `ironside-text` | Typography, font fallback, measurement, IME |
-| **Plugin** | `ironside-plugin-*` | Extension system |
-| **UI** | `ironside-ui` | Application-facing composition facade |
+| Layer | Crate | Responsibilities |
+|-------|-------|------------------|
+| **1. Reactivity** | `ironside-reactivity` (`crates/reactivity`) | Zero-dependency signal-based state management (independent) |
+| **2. Core** | `ironside-core` (`crates/core`) | Pure types, geometry, style, component, widget, scene, render trait, text, a11y |
+| **3. Engine** | `ironside-engine` (`crates/engine`) | Reactive runtime, Taffy layout, Hit Test, SceneBuilder, and memory renderer |
+| **4. Platform & Backends** | `ironside-platform`, `ironside-render-gpu`, `ironside-render-terminal`, `ironside-plugins` | Host OS / Native View Island, GPU backend, Terminal backend, and plugin system (zero lateral dependencies) |
+| **5. UI & Tools** | `ironside-ui` (`crates/ui`), `ironside-xtask` (`crates/xtask`) | Application-facing facade, examples, mobile `AppController`, and workspace release CLI |
 
 ## Rendering Backends
 

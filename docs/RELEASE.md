@@ -8,7 +8,7 @@
 
 ## 一、一键发版命令（最常用）
 
-仓库内置了零外部依赖的 Rust 发布 CLI（`crates/tools/ironside-xtask`，已通过 `.cargo/config.toml` 配置 `cargo release` 别名），自动串起：**校验分支与工作区 → 修改 `[workspace.package].version` 与全部 `ironside-*` 内部依赖版本 → 更新 `Cargo.lock` → 跑完 5 项全量 CI 门禁与 crates.io 打包干跑 → 自动 commit 与打 Tag →（可选）推送触发 GitHub Actions**。
+仓库内置了零外部依赖的 Rust 发布 CLI（`crates/xtask`，已通过 `.cargo/config.toml` 配置 `cargo release` 别名），自动串起：**校验分支与工作区 → 修改 `[workspace.package].version` 与全部 `ironside-*` 内部依赖版本 → 更新 `Cargo.lock` → 跑完 5 项全量 CI 门禁与 crates.io 打包干跑 → 自动 commit 与打 Tag →（可选）推送触发 GitHub Actions**。
 
 ```bash
 # 推荐第 1 步（先演练，不会提交也不会推送，结束后自动还原 Cargo.toml / Cargo.lock）：
@@ -56,10 +56,10 @@ git push origin main && git push origin v0.3.0
 
 | 层级 | 可发布 crate | 说明 |
 | ---- | ------------ | ---- |
-| 1（基础层） | `ironside-types`、`ironside-geometry`、`ironside-reactivity` | 零或极低依赖；`ironside-reactivity` 按 ADR-002 可独立使用 |
-| 2（样式与组件） | `ironside-style`、`ironside-component`、`ironside-widget` | 样式值类型、声明式组件协议与 `WidgetTree` 快照 |
-| 3（运行时与布局） | `ironside-runtime`、`ironside-layout` | 响应式重建、事件焦点闭环、Taffy 布局、Hit Test 与 `SceneBuilder` |
-| 4（场景、渲染与平台） | `ironside-scene`、`ironside-render`、`ironside-render-memory`、`ironside-render-terminal`、`ironside-render-gpu`、`ironside-platform` | 场景协议、内存/终端/GPU 渲染后端与平台宿主（含 Native View Island） |
+| 1（响应式内核） | `ironside-reactivity` | 零外部依赖，按 ADR-002 可独立使用 |
+| 2（共享协议内核） | `ironside-core` | 零外部运行时依赖：`types` / `geometry` / `style` / `component` / `widget` / `scene` / `render` / `text` / `a11y` |
+| 3（核心引擎层） | `ironside-engine` | 响应式 `runtime`、Taffy `layout`、Hit Test、`SceneBuilder` 与 `memory_renderer` |
+| 4（平台与渲染后端） | `ironside-platform`、`ironside-render-gpu`、`ironside-render-terminal` | 平台宿主（含 Native View Island）、wgpu GPU 后端与 crossterm 终端后端（彼此零横向依赖） |
 
 > **如何调整发布范围**：需要暂缓发布某个 crate 时在其 `Cargo.toml` 加上 `publish = false`；需要新增发布（如门面 `ironside-ui`）时移除 `publish = false`（注意：被它依赖的内部 crate 须同样为可发布状态）。
 

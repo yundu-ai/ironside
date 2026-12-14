@@ -26,25 +26,37 @@ Ironside 是一个 **Rust-first、无 Web 技术依赖、跨平台混合渲染 U
 
 ## 项目结构
 
+按功能域组织的 9 包扁平 Cargo Workspace（五层单向依赖，详见 [.agents/rules/ironside-architecture.md](.agents/rules/ironside-architecture.md)）：
+
 ```
 crates/
-├── foundation/       # 基础类型、几何、独立响应式系统
-├── component/        # 组件定义与 Widget Tree 模型
-├── runtime/          # UI Runtime、事件与调度
-├── layout/           # 布局算法
-├── styling/          # 样式与主题
-├── text/             # 文本排版与编辑
-├── render/           # RenderScene 与 Renderer 协议及后端实现
-├── platform/         # 平台 Host、Window、Surface
-├── accessibility/    # 无障碍语义树
-├── plugin/           # 插件协议、清单与运行时
-└── facade/           # 应用开发者统一入口（ironside-ui 与示例）
+├── reactivity/       # ironside-reactivity：独立零依赖响应式内核（Signal / Observer）
+├── core/             # ironside-core：纯数据与协议内核（types / geometry / style / component / widget / scene / render / text / a11y）
+├── engine/           # ironside-engine：核心引擎（runtime 调度重建、Taffy layout、Hit Test、SceneBuilder、memory_renderer）
+├── platform/         # ironside-platform：平台宿主（winit、Window、Surface、Native View Island）
+├── render-gpu/       # ironside-render-gpu：wgpu + cosmic-text GPU 自绘渲染后端
+├── render-terminal/  # ironside-render-terminal：crossterm 独立终端 Cell 渲染后端
+├── plugins/          # ironside-plugins：插件协议、清单模型与运行时宿主
+├── ui/               # ironside-ui：应用开发者统一门面（DesktopHost / AppController / 示例）
+└── xtask/            # ironside-xtask：内部维护与一键发版 CLI（cargo release）
+
+platform-shells/      # Android / iOS / HarmonyOS 原生薄壳模板（对接 AppController）
 ```
 
 ## 快速开始
 
 ```bash
+# 最小基础示例
 cargo run -p ironside-ui --example hello-world
+
+# 终端 Todo List（Terminal Renderer）
+cargo run -p ironside-ui --example todo-list
+
+# 桌面 GPU Todo List（wgpu + cosmic-text）
+cargo run -p ironside-ui --example todo-list-gpu
+
+# macOS 混合渲染示例（GPU + AppKit Native View Island）
+cargo run -p ironside-ui --example native-island-macos
 ```
 
 ## 开发
@@ -61,17 +73,32 @@ cargo clippy --workspace --all-targets --locked -- -D warnings
 # 运行全部测试
 cargo test --workspace --locked
 
+# 校验全部示例编译
+cargo build -p ironside-ui --examples --locked
+
 # 校验可发布 crate 的打包结果
 cargo publish --workspace --dry-run --locked
 ```
 
 ## 发布
 
-发布通过 GitHub Actions（`.github/workflows/release.yml`）执行，当前首批对外发布 POC-1 的 5 个核心 crate（`ironside-types`、`ironside-reactivity`、`ironside-component`、`ironside-widget`、`ironside-runtime`），其余骨架 crate 均已标记 `publish = false`。
+发布通过本地一键 CLI（`cargo release`，由 `crates/xtask` 提供）与 GitHub Actions（`.github/workflows/release.yml`）协同执行。当前自动发布 **6 个核心 crate**（`ironside-reactivity`、`ironside-core`、`ironside-engine`、`ironside-platform`、`ironside-render-gpu`、`ironside-render-terminal`），内部工具与门面/占位 crate 均通过 `publish = false` 自动跳过。
 
-1. 在 GitHub 仓库的 `Settings -> Environments` 创建受保护环境 `release`（建议开启人工审批），并配置 `CARGO_REGISTRY_TOKEN` Secret（或后续切换为 crates.io Trusted Publishing OIDC）。
-2. 更新根 `Cargo.toml` 中 `[workspace.package].version` 与 `[workspace.dependencies]` 中内部 crate 的版本号，运行 `cargo test --workspace` 更新 `Cargo.lock` 并提交。
-3. 推送与版本号一致的 Tag（例如 `git tag -a v0.2.0 -m "v0.2.0" && git push origin v0.2.0`），流水线将自动复跑全量门禁、按拓扑序发布到 crates.io 并创建 GitHub Release。
+```bash
+# 1. 本地演练（自动改版本、同步 Cargo.lock、跑完全量门禁与打包干跑，结束后自动还原）
+cargo release 0.3.0 --dry-run
+
+# 2. 一键正式发布（改版本 → 全量门禁 → commit → 打 v0.3.0 Tag → 推送触发 GitHub Actions）
+cargo release 0.3.0 --push
+```
+
+完整的首次 Token / Environment 配置、可发布 crate 清单与常见问题见 [docs/RELEASE.md](docs/RELEASE.md)。
+
+## 文档导航
+
+- [GLOSSARY.md](GLOSSARY.md)：核心领域术语表（权威定义）
+- [docs/RELEASE.md](docs/RELEASE.md)：发版流程与一键 CLI 使用指南
+- [docs/adr/](docs/adr/)：架构决策记录（ADR-001 ~ ADR-0011）
 
 ## 许可证
 

@@ -3,6 +3,8 @@
 ## 状态
 已批准 - 2026-09-22
 
+> **当前进展（2026-12）**：POC-1 ~ POC-6 均已完成实现与全量验证（具体演进与边界修订见 [ADR-0009](0009-self-contained-styled-widget-tree.md)、[ADR-0010](0010-renderer-host-boundaries-and-terminal-backend.md)、[ADR-0011](0011-native-island-zorder-and-mobile-app-controller.md)）；POC-7（Plugin API）待后续迭代推进。下文保留原始计划清单以供追溯。
+
 ## POC 目标
 
 验证核心架构决策是否可行，识别技术风险，为 Phase 1-8 实施提供依据。

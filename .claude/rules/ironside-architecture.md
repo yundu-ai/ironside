@@ -1,0 +1,1 @@
+../../.agents/rules/ironside-architecture.md
