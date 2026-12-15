@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256" role="img" aria-labelledby="title">
+  <title id="title">Ironside favicon</title>
+  <rect width="256" height="256" rx="48" fill="#181A1D"/>
+  <g transform="translate(38.4 38.4) scale(0.7)">
+    <path fill="#EFF0F1" d="M16 16 H240 V64 H144 V192 H240 V240 H16 V192 H64 L96 160 V96 L64 64 H16 Z"/>
+    <path fill="#E05A2B" d="M176 96 H240 V160 H176 Z"/>
+  </g>
+</svg>

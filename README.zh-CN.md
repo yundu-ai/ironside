@@ -1,3 +1,11 @@
+<p>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/brand/ironside-logo-dark.svg">
+    <source media="(prefers-color-scheme: light)" srcset="docs/assets/brand/ironside-logo-light.svg">
+    <img alt="Ironside" src="docs/assets/brand/ironside-logo-light.svg" height="44">
+  </picture>
+</p>
+
 # Ironside - Rust-first 跨平台 UI 框架
 
 [English](README.md) | **简体中文**
@@ -88,10 +96,10 @@ cargo publish --workspace --dry-run --locked
 
 ```bash
 # 1. 本地演练（自动改版本、同步 Cargo.lock、跑完全量门禁与打包干跑，结束后自动还原）
-cargo release 0.3.0 --dry-run
+cargo release 0.3.2 --dry-run
 
-# 2. 一键正式发布（改版本 → 全量门禁 → commit → 打 v0.3.0 Tag → 推送触发 GitHub Actions）
-cargo release 0.3.0 --push
+# 2. 一键正式发布（改版本 → 全量门禁 → commit → 打 v0.3.2 Tag → 推送触发 GitHub Actions）
+cargo release 0.3.2 --push
 ```
 
 完整的首次 Token / Environment 配置、可发布 crate 清单与常见问题见 [docs/RELEASE.md](docs/RELEASE.md)。

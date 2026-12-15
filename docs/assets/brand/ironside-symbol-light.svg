@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256" role="img" aria-labelledby="title">
+  <title id="title">Ironside symbol</title>
+  <g id="symbol">
+    <path id="beam" fill="#181A1D" d="M24 24 H232 V68 H156 V188 H232 V232 H24 V188 H76 L100 164 V92 L76 68 H24 Z"/>
+    <path id="island" fill="#C84B1F" d="M180 102 H232 V154 H180 Z"/>
+  </g>
+</svg>

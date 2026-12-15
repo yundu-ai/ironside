@@ -1,3 +1,11 @@
+<p>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/brand/ironside-logo-dark.svg">
+    <source media="(prefers-color-scheme: light)" srcset="docs/assets/brand/ironside-logo-light.svg">
+    <img alt="Ironside" src="docs/assets/brand/ironside-logo-light.svg" height="44">
+  </picture>
+</p>
+
 # Ironside — Rust-First Cross-Platform UI Framework
 
 **English** | [简体中文](README.zh-CN.md)
@@ -88,10 +96,10 @@ Releases are orchestrated via the built-in CLI (`cargo release`, powered by `cra
 
 ```bash
 # 1. Local dry run (bumps versions, syncs Cargo.lock, runs all gates & publish dry-run, then restores)
-cargo release 0.3.0 --dry-run
+cargo release 0.3.2 --dry-run
 
-# 2. Full automated release (bump -> gates -> commit -> tag v0.3.0 -> push to trigger GitHub Actions)
-cargo release 0.3.0 --push
+# 2. Full automated release (bump -> gates -> commit -> tag v0.3.2 -> push to trigger GitHub Actions)
+cargo release 0.3.2 --push
 ```
 
 See [docs/RELEASE.md](docs/RELEASE.md) for one-time token/environment setup, publish scope, and troubleshooting.

@@ -1,0 +1,262 @@
+import { ArrowLeftIcon, ArrowRightIcon, CheckIcon, CopyIcon } from "@phosphor-icons/react"
+import { Link } from "@tanstack/react-router"
+import { cn } from "cn"
+import { useEffect, useState } from "react"
+import { useTranslation } from "react-i18next"
+
+import { Footer } from "@/components/site/footer"
+import { Nav } from "@/components/site/nav"
+import { Badge } from "@/components/ui/badge"
+import { Button } from "@/components/ui/button"
+import { Separator } from "@/components/ui/separator"
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
+import { copyTextToClipboard } from "@/lib/clipboard"
+import { usePreferencesStore } from "@/stores/preferences"
+
+import { DOC_GROUPS, getDocBySlug, getDocPages } from "./catalog"
+
+function CopyableCodeBlock({ filename, code }: { filename: string; code: string }) {
+  const { t } = useTranslation()
+  const [copied, setCopied] = useState(false)
+
+  async function onCopy() {
+    const ok = await copyTextToClipboard(code)
+    if (!ok) {
+      setCopied(false)
+      return
+    }
+    setCopied(true)
+    window.setTimeout(() => setCopied(false), 1600)
+  }
+
+  return (
+    <div className="overflow-clip rounded-md border border-input bg-code-bg">
+      <div className="flex items-center justify-between gap-3 border-be border-border bg-surface/70 px-4 py-2 font-mono text-[13px] text-muted-foreground">
+        <span>{filename}</span>
+        <Button type="button" variant="ghost" size="xs" onClick={onCopy} aria-label={t("docs.copyAria", { target: filename })}>
+          {copied ? (
+            <>
+              <CheckIcon data-icon="inline-start" aria-hidden="true" />
+              <span>{t("docs.copied")}</span>
+            </>
+          ) : (
+            <>
+              <CopyIcon data-icon="inline-start" aria-hidden="true" />
+              <span>{t("docs.copy")}</span>
+            </>
+          )}
+        </Button>
+      </div>
+      <pre className="m-0 overflow-x-auto p-4 font-mono text-sm leading-relaxed text-foreground">
+        <code>{code}</code>
+      </pre>
+    </div>
+  )
+}
+
+export function Reader({ slug }: { slug: string }) {
+  const { t } = useTranslation()
+  const locale = usePreferencesStore((state) => state.locale)
+  const docPages = getDocPages(locale)
+  const page = getDocBySlug(slug, locale)
+  const groupLabels = t("docs.groups", { returnObjects: true })
+
+  const computedTitle = page ? `${page.title} — ${t("meta.docSuffix")}` : t("meta.notFoundTitle")
+  useEffect(() => {
+    document.title = computedTitle
+  }, [computedTitle])
+
+  if (!page) {
+    return (
+      <>
+        <Nav currentPage="docs" />
+        <main id="top" className="min-h-svh bg-background pbs-(--nav-h)">
+          <div className="wrap flex flex-col items-start gap-5 py-24">
+            <h1 className="text-4xl font-medium">{t("docs.notFoundHeading")}</h1>
+            <p className="text-base text-muted-foreground">
+              {t("docs.notFoundPrefix")} <code className="font-mono">{slug}</code> {t("docs.notFoundSuffix")}
+            </p>
+            <Button render={<Link to="/docs" />} nativeButton={false}>
+              {t("docs.returnToHub")}
+            </Button>
+          </div>
+        </main>
+        <Footer />
+      </>
+    )
+  }
+
+  const currentIdx = docPages.findIndex((p) => p.slug === page.slug)
+  const prevPage = currentIdx > 0 ? docPages[currentIdx - 1] : null
+  const nextPage = currentIdx >= 0 && currentIdx < docPages.length - 1 ? docPages[currentIdx + 1] : null
+
+  return (
+    <>
+      <Nav currentPage="docs" />
+      <main id="top" className="min-h-svh bg-background pbs-(--nav-h)">
+        <div className="wrap grid grid-cols-1 items-start gap-8 py-12 lg:grid-cols-[260px_minmax(0,1fr)] xl:grid-cols-[260px_minmax(0,1fr)_216px]">
+          <aside
+            className="flex flex-col gap-6 border-be border-border pbe-6 lg:sticky lg:inset-bs-[calc(var(--nav-h)+28px)] lg:border-e lg:border-be-0 lg:pe-5 lg:pbe-0"
+            aria-label={t("docs.sidebarAria")}
+          >
+            <Link
+              to="/docs"
+              className="inline-flex min-h-10 items-center gap-2 font-mono text-[13px] text-muted-foreground no-underline hover:text-foreground"
+            >
+              <ArrowLeftIcon size={14} aria-hidden="true" />
+              <span>{t("docs.allDocumentation")}</span>
+            </Link>
+
+            {DOC_GROUPS.map((group) => {
+              const items = docPages.filter((p) => p.group === group)
+              return (
+                <div key={group} className="flex flex-col gap-1">
+                  <p className="mbe-1 font-mono text-[13px] font-medium text-muted-foreground">{groupLabels[group]}</p>
+                  {items.map((item) => {
+                    const isCurrent = item.slug === page.slug
+                    return (
+                      <Link
+                        key={item.slug}
+                        to="/docs/$slug"
+                        params={{ slug: item.slug }}
+                        aria-current={isCurrent ? "page" : undefined}
+                        className={cn(
+                          "flex min-h-10 items-center rounded-sm border-s-2 px-3 py-1.5 text-[15px] no-underline transition-colors",
+                          isCurrent
+                            ? "border-primary bg-surface font-medium text-foreground"
+                            : "border-transparent text-muted-foreground hover:bg-surface/60 hover:text-foreground",
+                        )}
+                      >
+                        {item.title}
+                      </Link>
+                    )
+                  })}
+                </div>
+              )
+            })}
+          </aside>
+
+          <article className="flex max-w-[72ch] min-w-0 flex-col gap-7">
+            <div className="flex flex-col gap-3">
+              <div className="flex items-center gap-2">
+                <Badge variant="accent">{page.tag}</Badge>
+                <Badge variant="secondary">v0.3.1</Badge>
+              </div>
+              <h1 className="text-[clamp(30px,2.2vw+22px,44px)] leading-[1.1] font-medium tracking-tight">
+                {page.title}
+              </h1>
+              <p className="text-lg leading-relaxed text-muted-foreground">{page.summary}</p>
+            </div>
+
+            {page.sections.map((sec) => (
+              <section key={sec.id} id={sec.id} className="flex scroll-mt-24 flex-col gap-4 pbs-2">
+                <Separator />
+                <h2 className="pbs-2 text-[26px] leading-snug font-medium text-foreground">{sec.heading}</h2>
+
+                {sec.paragraphs?.map((para) => (
+                  <p key={para} className="text-base leading-relaxed text-foreground/90">
+                    {para}
+                  </p>
+                ))}
+
+                {sec.bullets ? (
+                  <ul className="m-0 flex flex-col gap-2 ps-5 text-base leading-relaxed text-foreground/90">
+                    {sec.bullets.map((bullet) => (
+                      <li key={bullet}>{bullet}</li>
+                    ))}
+                  </ul>
+                ) : null}
+
+                {sec.code ? <CopyableCodeBlock filename={sec.code.filename} code={sec.code.code} /> : null}
+
+                {sec.table ? (
+                  <div className="overflow-x-auto rounded-md border border-border">
+                    <Table>
+                      <TableHeader>
+                        <TableRow>
+                          {sec.table.headers.map((header) => (
+                            <TableHead key={header} className="font-mono text-[13px] text-muted-foreground">
+                              {header}
+                            </TableHead>
+                          ))}
+                        </TableRow>
+                      </TableHeader>
+                      <TableBody>
+                        {sec.table.rows.map((row, rowIdx) => (
+                          <TableRow key={rowIdx}>
+                            {row.map((cell, cellIdx) => (
+                              <TableCell
+                                key={cellIdx}
+                                className={cn(
+                                  "text-sm whitespace-normal",
+                                  cellIdx === 0 && "font-mono font-medium text-foreground",
+                                )}
+                              >
+                                {cell}
+                              </TableCell>
+                            ))}
+                          </TableRow>
+                        ))}
+                      </TableBody>
+                    </Table>
+                  </div>
+                ) : null}
+              </section>
+            ))}
+
+            <Separator />
+
+            <nav className="grid grid-cols-1 gap-4 sm:grid-cols-2" aria-label={t("docs.adjacentAria")}>
+              {prevPage ? (
+                <Link
+                  to="/docs/$slug"
+                  params={{ slug: prevPage.slug }}
+                  className="flex flex-col gap-1 rounded-md border border-border bg-card p-4 no-underline transition-colors hover:border-input"
+                >
+                  <span className="inline-flex items-center gap-1.5 font-mono text-[13px] text-muted-foreground">
+                    <ArrowLeftIcon size={13} aria-hidden="true" />
+                    {t("docs.previous")}
+                  </span>
+                  <span className="text-base font-medium text-foreground">{prevPage.title}</span>
+                </Link>
+              ) : (
+                <div />
+              )}
+
+              {nextPage ? (
+                <Link
+                  to="/docs/$slug"
+                  params={{ slug: nextPage.slug }}
+                  className="flex flex-col items-end gap-1 rounded-md border border-border bg-card p-4 text-end no-underline transition-colors hover:border-input"
+                >
+                  <span className="inline-flex items-center gap-1.5 font-mono text-[13px] text-muted-foreground">
+                    {t("docs.next")}
+                    <ArrowRightIcon size={13} aria-hidden="true" />
+                  </span>
+                  <span className="text-base font-medium text-foreground">{nextPage.title}</span>
+                </Link>
+              ) : null}
+            </nav>
+          </article>
+
+          <aside
+            className="hidden flex-col gap-2 xl:sticky xl:inset-bs-[calc(var(--nav-h)+28px)] xl:flex"
+            aria-label={t("docs.onThisPage")}
+          >
+            <p className="mbe-1 font-mono text-[13px] font-medium text-muted-foreground">{t("docs.onThisPage")}</p>
+            {page.sections.map((sec) => (
+              <a
+                key={sec.id}
+                href={`#${sec.id}`}
+                className="py-1 text-sm text-muted-foreground no-underline transition-colors hover:text-foreground"
+              >
+                {sec.heading}
+              </a>
+            ))}
+          </aside>
+        </div>
+      </main>
+      <Footer />
+    </>
+  )
+}
