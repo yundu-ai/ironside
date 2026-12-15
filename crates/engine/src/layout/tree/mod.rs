@@ -1,43 +1,90 @@
-use std::collections::{HashMap, HashSet};
+mod compute;
 
-use ironside_core::geometry::{Point, Rect};
+use std::collections::HashMap;
+use std::hash::BuildHasherDefault;
+
+use ironside_core::geometry::Rect;
 use ironside_core::style::Style;
 use ironside_core::types::WidgetId;
 
-use super::geometry::{ComputedGeometry, Constraints};
-use super::taffy_map::{
-    constraints_to_available_space, is_stack_layout, to_root_taffy_style, to_taffy_style,
-};
-use super::text::TextMeasurer;
+use crate::{WidgetIdHasher, WidgetMap, WidgetSet};
 
-#[derive(Debug, Clone)]
-struct NodeContext {
-    text: String,
-    style: Option<Style>,
+use super::geometry::ComputedGeometry;
+use super::taffy_map::{is_stack_layout, to_taffy_style};
+
+/// 精确 IEEE-754 无舍入误差的半开子树包围盒 `[min_x, max_x) × [min_y, max_y)`。
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(crate) struct SubtreeBounds {
+    pub(crate) min_x: f32,
+    pub(crate) min_y: f32,
+    pub(crate) max_x: f32,
+    pub(crate) max_y: f32,
+}
+
+impl SubtreeBounds {
+    #[inline]
+    pub(crate) fn from_rect(rect: Rect<f32>) -> Option<Self> {
+        (rect.width > 0.0 && rect.height > 0.0).then_some(Self {
+            min_x: rect.x,
+            min_y: rect.y,
+            max_x: rect.x + rect.width,
+            max_y: rect.y + rect.height,
+        })
+    }
+
+    #[inline]
+    pub(crate) fn union(self, other: Self) -> Self {
+        Self {
+            min_x: self.min_x.min(other.min_x),
+            min_y: self.min_y.min(other.min_y),
+            max_x: self.max_x.max(other.max_x),
+            max_y: self.max_y.max(other.max_y),
+        }
+    }
+
+    #[inline]
+    pub(crate) fn contains_half_open(self, x: f32, y: f32) -> bool {
+        x >= self.min_x && x < self.max_x && y >= self.min_y && y < self.max_y
+    }
+}
+
+#[derive(Debug, Clone, Copy)]
+pub(crate) struct ComputedEntry {
+    pub(crate) geometry: ComputedGeometry,
+    pub(crate) subtree_bounds: Option<SubtreeBounds>,
 }
 
 #[derive(Debug, Clone)]
-struct NodeEntry {
-    taffy_node: taffy::NodeId,
-    style: Option<Style>,
-    parent: Option<WidgetId>,
-    children: Vec<WidgetId>,
-    parent_is_stack: bool,
+pub(super) struct NodeContext {
+    pub(super) text: String,
+    pub(super) style: Option<Style>,
+}
+
+#[derive(Debug, Clone)]
+pub(super) struct NodeEntry {
+    pub(super) taffy_node: taffy::NodeId,
+    pub(super) style: Option<Style>,
+    pub(super) parent: Option<WidgetId>,
+    pub(super) children: Vec<WidgetId>,
+    pub(super) parent_is_stack: bool,
 }
 
 /// 基于 Taffy 的逻辑坐标布局树。
 ///
 /// 维护 `WidgetId` 到内部 Taffy 节点的映射，执行 Flex / Stack 布局计算，
-/// 并将每个可达节点的结果累加为全局逻辑坐标 `ComputedGeometry`。
+/// 并将每个可达节点的结果累加为全局逻辑坐标 `ComputedGeometry` 与子树包围盒。
 pub struct LayoutTree {
-    taffy: taffy::TaffyTree<NodeContext>,
-    nodes: HashMap<WidgetId, NodeEntry>,
-    text_nodes: HashSet<WidgetId>,
-    computed: HashMap<WidgetId, ComputedGeometry>,
+    pub(super) taffy: taffy::TaffyTree<NodeContext>,
+    pub(super) nodes: WidgetMap<NodeEntry>,
+    pub(super) text_nodes: WidgetSet,
+    pub(super) computed: WidgetMap<ComputedEntry>,
     pub(crate) transparent_aliases: HashMap<WidgetId, WidgetId>,
-    root: Option<WidgetId>,
-    constrained_root: Option<WidgetId>,
-    last_measurer_fingerprint: Option<u64>,
+    pub(super) root: Option<WidgetId>,
+    pub(super) constrained_root: Option<WidgetId>,
+    pub(super) last_measurer_fingerprint: Option<u64>,
+    pub(super) has_computed: bool,
+    pub(super) structure_changed: bool,
+    pub(super) dirty_subtrees: WidgetSet,
 }
 
 impl LayoutTree {
@@ -48,13 +95,28 @@ impl LayoutTree {
 
         Self {
             taffy,
-            nodes: HashMap::new(),
-            text_nodes: HashSet::new(),
-            computed: HashMap::new(),
+            nodes: WidgetMap::default(),
+            text_nodes: WidgetSet::default(),
+            computed: WidgetMap::default(),
             transparent_aliases: HashMap::new(),
             root: None,
             constrained_root: None,
             last_measurer_fingerprint: None,
+            has_computed: false,
+            structure_changed: true,
+            dirty_subtrees: WidgetSet::default(),
+        }
+    }
+
+    pub(super) fn mark_subtree_dirty(&mut self, id: WidgetId) {
+        let mut cursor = Some(id);
+        let mut steps = self.nodes.len() + 1;
+        while let Some(cur) = cursor {
+            if !self.dirty_subtrees.insert(cur) || steps == 0 {
+                break;
+            }
+            steps -= 1;
+            cursor = self.nodes.get(&cur).and_then(|e| e.parent);
         }
     }
 
@@ -70,23 +132,33 @@ impl LayoutTree {
             self.text_nodes.remove(&id);
         }
 
-        if let Some(existing) = self.nodes.get(&id).cloned() {
-            if !existing.children.is_empty() {
-                self.detach_children(&existing.children);
-                let _ = self.taffy.set_children(existing.taffy_node, &[]);
+        if let Some(entry) = self.nodes.get_mut(&id) {
+            let taffy_node = entry.taffy_node;
+            let parent_is_stack = entry.parent_is_stack;
+            let style_changed = entry.style != style;
+            let detached = if entry.children.is_empty() {
+                None
+            } else {
+                Some(std::mem::take(&mut entry.children))
+            };
+            if style_changed {
+                entry.style = style.clone();
             }
 
-            let taffy_style = to_taffy_style(style.as_ref(), existing.parent_is_stack);
-            let _ = self.taffy.set_style(existing.taffy_node, taffy_style);
-            let _ = self.taffy.set_node_context(existing.taffy_node, context);
-
-            if let Some(entry) = self.nodes.get_mut(&id) {
-                entry.style = style;
-                entry.children.clear();
+            if let Some(old_children) = detached {
+                self.detach_children(&old_children);
+                let _ = self.taffy.set_children(taffy_node, &[]);
+                self.structure_changed = true;
             }
-            if self.constrained_root == Some(id) {
-                self.constrained_root = None;
+            if style_changed {
+                let taffy_style = to_taffy_style(style.as_ref(), parent_is_stack);
+                let _ = self.taffy.set_style(taffy_node, taffy_style);
+                if self.constrained_root == Some(id) {
+                    self.constrained_root = None;
+                }
             }
+            let _ = self.taffy.set_node_context(taffy_node, context);
+            self.mark_subtree_dirty(id);
             return;
         }
 
@@ -112,26 +184,46 @@ impl LayoutTree {
                 parent_is_stack: false,
             },
         );
+        self.structure_changed = true;
     }
 
-    /// 插入或更新容器节点及其有序子节点列表。
+    /// 插入或更新容器节点及其有序子节点列表（自动去重并阻止自环/祖先环，保持无环森林不变量）。
     pub fn upsert_container(&mut self, id: WidgetId, style: Option<Style>, children: &[WidgetId]) {
         self.text_nodes.remove(&id);
         let new_is_stack = is_stack_layout(style.as_ref());
 
-        // 若旧子节点被移出容器，先解除其父子关系和 Stack 子项标记。
+        let mut sanitized_children = Vec::with_capacity(children.len());
+        let mut seen_children = WidgetSet::with_capacity_and_hasher(
+            children.len(),
+            BuildHasherDefault::<WidgetIdHasher>::default(),
+        );
+        for &child_id in children {
+            if child_id == id
+                || !seen_children.insert(child_id)
+                || self.would_create_cycle(id, child_id)
+            {
+                continue;
+            }
+            sanitized_children.push(child_id);
+        }
+        let children = sanitized_children.as_slice();
+
         if let Some(existing) = self.nodes.get(&id).cloned() {
+            if existing.children != children {
+                self.structure_changed = true;
+            }
             let removed_children: Vec<WidgetId> = existing
                 .children
                 .into_iter()
-                .filter(|old_child| !children.contains(old_child))
+                .filter(|old_child| !seen_children.contains(old_child))
                 .collect();
             if !removed_children.is_empty() {
                 self.detach_children(&removed_children);
             }
+        } else {
+            self.structure_changed = true;
         }
 
-        // 确保全部子节点均存在，并脱离其原先可能归属的其他父容器。
         let mut child_taffy_nodes = Vec::with_capacity(children.len());
         for &child_id in children {
             let child_taffy = self.ensure_placeholder_node(child_id);
@@ -140,6 +232,7 @@ impl LayoutTree {
             if let Some(prev_parent) = self.nodes.get(&child_id).and_then(|entry| entry.parent) {
                 if prev_parent != id {
                     self.remove_child_reference(prev_parent, child_id);
+                    self.structure_changed = true;
                 }
             }
         }
@@ -178,10 +271,10 @@ impl LayoutTree {
             );
         }
 
-        // 同步所有直接子节点的父指针与 Stack 子项定位属性。
         for &child_id in children {
             self.update_child_parent(child_id, Some(id), new_is_stack);
         }
+        self.mark_subtree_dirty(id);
     }
 
     /// 从布局树与内部 Taffy 树中彻底移除节点。
@@ -190,6 +283,7 @@ impl LayoutTree {
         let Some(entry) = self.nodes.remove(&id) else {
             return;
         };
+        self.structure_changed = true;
         self.text_nodes.remove(&id);
 
         let parent_taffy = entry.parent.and_then(|parent_id| {
@@ -202,12 +296,13 @@ impl LayoutTree {
 
         let _ = self.taffy.remove(entry.taffy_node);
         if let Some(parent_taffy) = parent_taffy {
-            // Taffy 0.5 的 remove() 不会自动标脏父节点缓存，需显式 mark_dirty。
             let _ = self.taffy.mark_dirty(parent_taffy);
         }
         self.computed.remove(&id);
-        self.transparent_aliases
-            .retain(|wrapper, target| *wrapper != id && *target != id);
+        if !self.transparent_aliases.is_empty() {
+            self.transparent_aliases
+                .retain(|wrapper, target| *wrapper != id && *target != id);
+        }
 
         if self.root == Some(id) {
             self.root = None;
@@ -219,6 +314,9 @@ impl LayoutTree {
 
     /// 设置当前布局树的根节点。
     pub fn set_root(&mut self, root: Option<WidgetId>) {
+        if self.root != root {
+            self.structure_changed = true;
+        }
         if self.constrained_root != root {
             self.restore_constrained_root();
         }
@@ -230,100 +328,15 @@ impl LayoutTree {
         self.root
     }
 
-    /// 在给定约束（或视口尺寸）和文本测量器下计算整棵树的布局，产出所有可达节点的全局逻辑坐标。
-    pub fn compute(&mut self, constraints: impl Into<Constraints>, measurer: &dyn TextMeasurer) {
-        let constraints = constraints.into();
-        self.computed.clear();
-
-        let Some(root_id) = self.root else {
-            return;
-        };
-        let Some(root_entry) = self.nodes.get(&root_id).cloned() else {
-            return;
-        };
-
-        if self.constrained_root != Some(root_id) {
-            self.restore_constrained_root();
-        }
-
-        // 若文本测量器变化（或未提供稳定度量指纹），失效已有文本节点缓存以确保重新测量。
-        let fingerprint = measurer.metrics_fingerprint();
-        let measurer_changed =
-            fingerprint.is_none() || fingerprint != self.last_measurer_fingerprint;
-        if measurer_changed {
-            for text_id in &self.text_nodes {
-                if let Some(entry) = self.nodes.get(text_id) {
-                    let _ = self.taffy.mark_dirty(entry.taffy_node);
-                }
-            }
-        }
-        self.last_measurer_fingerprint = fingerprint;
-
-        let root_style = to_root_taffy_style(root_entry.style.as_ref(), constraints);
-        let style_changed = self
-            .taffy
-            .style(root_entry.taffy_node)
-            .map(|current| *current != root_style)
-            .unwrap_or(true);
-        if style_changed {
-            let _ = self.taffy.set_style(root_entry.taffy_node, root_style);
-        }
-        self.constrained_root = Some(root_id);
-
-        let available_space = constraints_to_available_space(constraints);
-
-        let _ = self.taffy.compute_layout_with_measure(
-            root_entry.taffy_node,
-            available_space,
-            |inputs, _node_id, node_context, taffy_style| {
-                taffy::compute_leaf_layout(
-                    inputs,
-                    taffy_style,
-                    |_, _| 0.0,
-                    |known_dimensions, available_space| {
-                        let Some(ctx) = node_context.as_deref() else {
-                            return taffy::Size::ZERO;
-                        };
-
-                        let explicit_width = match taffy_style.size.width.expand() {
-                            taffy::ExpandedDimension::Length(w) => Some(w.max(0.0)),
-                            _ => None,
-                        };
-                        let max_width = match (
-                            known_dimensions.width,
-                            explicit_width,
-                            available_space.width,
-                        ) {
-                            (Some(w), _, _) => Some(w.max(0.0)),
-                            (None, Some(w), _) => Some(w),
-                            (None, None, taffy::AvailableSpace::Definite(w)) => Some(w.max(0.0)),
-                            (None, None, taffy::AvailableSpace::MinContent) => Some(0.0),
-                            (None, None, taffy::AvailableSpace::MaxContent) => None,
-                        };
-
-                        let measured = measurer.measure(&ctx.text, ctx.style.as_ref(), max_width);
-                        taffy::Size {
-                            width: known_dimensions.width.unwrap_or(measured.width),
-                            height: known_dimensions.height.unwrap_or(measured.height),
-                        }
-                    },
-                )
-            },
-        );
-
-        Self::collect_computed_geometry(
-            &self.taffy,
-            &self.nodes,
-            &mut self.computed,
-            root_id,
-            Point::new(0.0, 0.0),
-        );
-    }
-
     /// 查询节点最近一次计算得到的全局逻辑坐标 `ComputedGeometry`。
     ///
     /// 若 `id` 为透明 `WidgetKind::Component` 包装节点，则返回其内部具体布局目标的几何结果。
     pub fn geometry(&self, id: WidgetId) -> Option<ComputedGeometry> {
+        self.computed_entry(id).map(|entry| entry.geometry)
+    }
+
+    #[inline]
+    pub(crate) fn computed_entry(&self, id: WidgetId) -> Option<ComputedEntry> {
         self.computed
             .get(&id)
             .or_else(|| {
@@ -358,6 +371,7 @@ impl LayoutTree {
 
     pub(crate) fn clear_computed(&mut self) {
         self.computed.clear();
+        self.structure_changed = true;
     }
 
     fn ensure_placeholder_node(&mut self, id: WidgetId) -> taffy::NodeId {
@@ -378,6 +392,7 @@ impl LayoutTree {
                 parent_is_stack: false,
             },
         );
+        self.structure_changed = true;
         taffy_node
     }
 
@@ -419,7 +434,7 @@ impl LayoutTree {
         }
     }
 
-    fn restore_constrained_root(&mut self) {
+    pub(super) fn restore_constrained_root(&mut self) {
         let Some(prev_root_id) = self.constrained_root.take() else {
             return;
         };
@@ -429,37 +444,17 @@ impl LayoutTree {
         }
     }
 
-    fn collect_computed_geometry(
-        taffy: &taffy::TaffyTree<NodeContext>,
-        nodes: &HashMap<WidgetId, NodeEntry>,
-        computed: &mut HashMap<WidgetId, ComputedGeometry>,
-        widget_id: WidgetId,
-        parent_offset: Point<f32>,
-    ) {
-        let Some(entry) = nodes.get(&widget_id) else {
-            return;
-        };
-        let Ok(layout) = taffy.layout(entry.taffy_node) else {
-            return;
-        };
-
-        let origin = Point::new(
-            parent_offset.x + layout.location.x,
-            parent_offset.y + layout.location.y,
-        );
-        computed.insert(
-            widget_id,
-            ComputedGeometry::new(Rect::new(
-                origin.x,
-                origin.y,
-                layout.size.width,
-                layout.size.height,
-            )),
-        );
-
-        for &child_id in &entry.children {
-            Self::collect_computed_geometry(taffy, nodes, computed, child_id, origin);
+    fn would_create_cycle(&self, parent_id: WidgetId, candidate_child: WidgetId) -> bool {
+        let mut cursor = self.nodes.get(&parent_id).and_then(|e| e.parent);
+        let mut steps = self.nodes.len();
+        while let Some(ancestor) = cursor {
+            if ancestor == candidate_child || steps == 0 {
+                return true;
+            }
+            steps -= 1;
+            cursor = self.nodes.get(&ancestor).and_then(|e| e.parent);
         }
+        false
     }
 }
 

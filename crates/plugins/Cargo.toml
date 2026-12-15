@@ -1,6 +1,6 @@
 [package]
 name = "ironside-plugins"
-description = "Ironside 插件协议、清单模型与运行时宿主"
+description = "Plugin extension API, manifest parser, capability gates, and host runtime for Ironside"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -9,8 +9,9 @@ rust-version.workspace = true
 publish = false
 
 [dependencies]
-serde = { version = "1.0", features = ["derive"] }
-serde_json = "1.0"
+ironside-core.workspace = true
+serde.workspace = true
+serde_json.workspace = true
 toml = "1.2"
 
 [lints]

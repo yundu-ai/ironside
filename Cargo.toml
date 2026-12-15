@@ -17,17 +17,26 @@ unsafe_code = "warn"
 # Layer 1: Independent reactivity kernel
 ironside-reactivity = { path = "crates/reactivity", version = "0.3.1" }
 
-# Layer 2: Shared core types, style, widget/component, scene & render protocols
+# Layer 2: Shared core types, style, semantic/agent protocols, widget/component, scene & render protocols
 ironside-core = { path = "crates/core", version = "0.3.1" }
 
-# Layer 3: Runtime, layout engine, hit test, scene builder & memory renderer
+# Layer 3: Headless Agent Kernel & UI runtime/layout engine
+ironside-kernel = { path = "crates/kernel", version = "0.3.1" }
 ironside-engine = { path = "crates/engine", version = "0.3.1" }
 
-# Layer 4: Platform host, rendering backends & plugin system (zero lateral dependencies)
+# Layer 4: Platform host, rendering backends, plugins & external protocol adapters (zero lateral dependencies)
 ironside-platform = { path = "crates/platform", version = "0.3.1" }
 ironside-render-gpu = { path = "crates/render-gpu", version = "0.3.1" }
 ironside-render-terminal = { path = "crates/render-terminal", version = "0.3.1" }
 ironside-plugins = { path = "crates/plugins", version = "0.3.1" }
+ironside-protocol = { path = "crates/protocol", version = "0.3.1" }
 
 # Shared external dependencies
+clap = { version = "4.6", features = ["derive"] }
+json-patch = "5.0"
+jsonschema = { version = "0.66", default-features = false }
+proptest = "1.6"
+schemars = "1.2"
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
 winit = "0.30"

@@ -6,6 +6,8 @@ use ironside_core::style::Style;
 use ironside_core::types::{IdGenerator, WidgetId};
 use ironside_core::widget::{Widget, WidgetKind, WidgetTree};
 
+use crate::WidgetMap;
+
 use super::adapter::{ReactiveAdapter, TrackedDependencies};
 
 pub(crate) struct MountedEntry {
@@ -40,10 +42,11 @@ pub(crate) struct ReconcilePlan {
     pub(crate) unclaimed_old_subtrees: Vec<WidgetId>,
     pub(crate) rebuilt_ids: HashSet<WidgetId>,
     pub(crate) added_ids: HashSet<WidgetId>,
+    track_added: bool,
 }
 
 impl ReconcilePlan {
-    fn new() -> Self {
+    fn new(track_added: bool) -> Self {
         Self {
             nodes: HashMap::new(),
             updated_components: Vec::new(),
@@ -51,6 +54,7 @@ impl ReconcilePlan {
             unclaimed_old_subtrees: Vec::new(),
             rebuilt_ids: HashSet::new(),
             added_ids: HashSet::new(),
+            track_added,
         }
     }
 }
@@ -63,7 +67,7 @@ pub(crate) struct Reconciler<'a> {
     id_generator: &'a IdGenerator,
     adapter: &'a ReactiveAdapter,
     widget_tree: Option<&'a WidgetTree>,
-    mounted: &'a HashMap<WidgetId, MountedEntry>,
+    mounted: &'a WidgetMap<MountedEntry>,
 }
 
 impl<'a> Reconciler<'a> {
@@ -71,7 +75,7 @@ impl<'a> Reconciler<'a> {
         id_generator: &'a IdGenerator,
         adapter: &'a ReactiveAdapter,
         widget_tree: Option<&'a WidgetTree>,
-        mounted: &'a HashMap<WidgetId, MountedEntry>,
+        mounted: &'a WidgetMap<MountedEntry>,
     ) -> Self {
         Self {
             id_generator,
@@ -82,7 +86,7 @@ impl<'a> Reconciler<'a> {
     }
 
     pub(crate) fn plan_mount(&self, root: Box<dyn Component>) -> (WidgetId, ReconcilePlan) {
-        let mut plan = ReconcilePlan::new();
+        let mut plan = ReconcilePlan::new(false);
         let root_id = self.build_new_component(root, None, None, None, &mut plan);
         (root_id, plan)
     }
@@ -107,7 +111,7 @@ impl<'a> Reconciler<'a> {
 
         let (node, deps, event_handlers, focusable) = self.run_build(id, entry.component.as_ref());
 
-        let mut plan = ReconcilePlan::new();
+        let mut plan = ReconcilePlan::new(true);
         self.reconcile_node(id, parent, node, entry.outer_style.clone(), true, &mut plan);
         Some(RebuildPlan {
             deps,
@@ -148,7 +152,9 @@ impl<'a> Reconciler<'a> {
         outer_style: Option<Style>,
         plan: &mut ReconcilePlan,
     ) {
-        plan.added_ids.insert(id);
+        if plan.track_added {
+            plan.added_ids.insert(id);
+        }
         match node {
             WidgetNode::Empty => {
                 plan.nodes
@@ -170,6 +176,7 @@ impl<'a> Reconciler<'a> {
             }
             WidgetNode::Container { children, style } => {
                 let mut child_ids = Vec::with_capacity(children.len());
+                plan.nodes.reserve(children.len());
                 for child in children {
                     let child_id = match child {
                         WidgetNode::Component {

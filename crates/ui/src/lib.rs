@@ -8,16 +8,28 @@ pub mod mobile_bridge;
 pub mod todo_app;
 
 pub use app_controller::{AppController, AppLifecycleState, TouchPhase};
-pub use desktop_host::{DesktopApp, WinitHost};
+pub use desktop_host::{DesktopApp, DesktopWakeEvent, WinitHost};
+pub use ironside_engine::semantic_surface::{
+    KernelSurface, KernelSurfaceSync, SemanticRenderMetrics, SemanticViewContext,
+    ViewOverrideRegistry,
+};
 pub use ironside_render_gpu::{
     CosmicTextMeasurer, GpuRenderer, HeadlessFrame, SurfaceLifecycle, SurfaceState,
 };
 
 pub use ironside_core::a11y::{AccessibilityTree, AccessibleNode, Role, State};
+pub use ironside_core::agent::{
+    ActionDescriptor, ActionError, ActionOutcome, ActionRequest, ActionRisk, Actor, ActorKind,
+    Revision, TraceContext,
+};
 pub use ironside_core::component::{BuildContext, Component, VoidComponent, WidgetNode};
 pub use ironside_core::geometry::{Insets, Point, Rect, Size, Transform};
 pub use ironside_core::render::Renderer;
 pub use ironside_core::scene::{Clip, DrawCall, ImageId, PathOp, RenderScene, TransformOp};
+pub use ironside_core::semantic::{
+    ActionBinding, NodeId, SemanticKey, SemanticKeyError, SemanticNode, SemanticNodeDraft,
+    SemanticRole, SemanticState, SemanticTree, SemanticTreeBuilder, SemanticTreeError,
+};
 pub use ironside_core::style::{
     Border, BorderStyle, Color, FlexAlign, FlexDirection, FlexLayout, FontWeight, LayoutMode,
     Overflow, StackAlign, StackLayout, StateStyle, Style,
@@ -33,6 +45,7 @@ pub use ironside_engine::runtime::{
     ChangeSubscription, Event, EventPropagation, FocusEvent, Key, KeyboardEvent,
     Modifiers as KeyModifiers, PointerButton, PointerEvent, Runtime, WidgetChanges, WindowEvent,
 };
+pub use ironside_kernel::{AgentKernel, KernelApp, KernelAppMetadata};
 pub use ironside_platform::{
     Event as PlatformEvent, InputEvent, KeyboardEvent as PlatformKeyboardEvent, LifecycleEvent,
     MockNativeViewHost, Modifiers, NativeHostCall, NativeIslandManager, NativeTextInputState,
@@ -40,6 +53,7 @@ pub use ironside_platform::{
     WindowEvent as PlatformWindowEvent,
 };
 pub use ironside_plugins::api::{ExtensionPointId, PluginId, PluginMetadata, PluginVersion};
+pub use ironside_protocol as protocol;
 pub use ironside_reactivity::{
     ReadSignal, Signal, Subscription, WriteSignal, signal, split_signal, with_observer,
 };

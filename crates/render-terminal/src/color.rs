@@ -46,34 +46,27 @@ impl TerminalColorMode {
 
 /// 将颜色编码为目标模式的前景色 ANSI SGR 转义序列。
 pub fn encode_fg(color: Color, mode: TerminalColorMode) -> String {
-    match mode {
-        TerminalColorMode::TrueColor => {
-            format!("\x1b[38;2;{};{};{}m", color.r, color.g, color.b)
-        }
-        TerminalColorMode::Ansi256 => {
-            let idx = rgb_to_ansi256(color.r, color.g, color.b);
-            format!("\x1b[38;5;{idx}m")
-        }
-        TerminalColorMode::Ansi16 => {
-            let code = rgb_to_ansi16_fg(color.r, color.g, color.b);
-            format!("\x1b[{code}m")
-        }
-    }
+    encode_sgr(color, mode, false)
 }
 
 /// 将颜色编码为目标模式的背景色 ANSI SGR 转义序列。
 pub fn encode_bg(color: Color, mode: TerminalColorMode) -> String {
+    encode_sgr(color, mode, true)
+}
+
+fn encode_sgr(color: Color, mode: TerminalColorMode, bg: bool) -> String {
+    let prefix = if bg { 48 } else { 38 };
     match mode {
         TerminalColorMode::TrueColor => {
-            format!("\x1b[48;2;{};{};{}m", color.r, color.g, color.b)
+            format!("\x1b[{prefix};2;{};{};{}m", color.r, color.g, color.b)
         }
         TerminalColorMode::Ansi256 => {
             let idx = rgb_to_ansi256(color.r, color.g, color.b);
-            format!("\x1b[48;5;{idx}m")
+            format!("\x1b[{prefix};5;{idx}m")
         }
         TerminalColorMode::Ansi16 => {
             // ANSI 16 background SGR codes are always fg + 10 (40..=47, 100..=107).
-            let code = rgb_to_ansi16_fg(color.r, color.g, color.b) + 10;
+            let code = rgb_to_ansi16_fg(color.r, color.g, color.b) + if bg { 10 } else { 0 };
             format!("\x1b[{code}m")
         }
     }

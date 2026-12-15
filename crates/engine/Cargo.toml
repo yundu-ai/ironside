@@ -1,6 +1,6 @@
 [package]
 name = "ironside-engine"
-description = "Ironside 核心引擎（响应式 Runtime、Taffy 布局、Hit Test、SceneBuilder 与内存渲染器）"
+description = "Reactive UI runtime, Taffy layout engine, semantic surface mapping, hit testing, and scene builder for Ironside"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -9,8 +9,13 @@ rust-version.workspace = true
 
 [dependencies]
 ironside-core.workspace = true
+ironside-kernel = { workspace = true, features = ["async-handle"] }
 ironside-reactivity.workspace = true
+serde_json.workspace = true
 taffy = "0.16"
+
+[dev-dependencies]
+proptest.workspace = true
 
 [lints]
 workspace = true

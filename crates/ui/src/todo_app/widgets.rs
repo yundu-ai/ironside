@@ -10,6 +10,21 @@ use super::{
     FG_DELETE, FG_DONE, FG_MUTED, FG_PRIMARY,
 };
 
+fn bind_activate(ctx: &mut BuildContext, f: impl Fn() + 'static) {
+    ctx.set_focusable(true);
+    ctx.on_event(move |event| match event {
+        Event::Pointer(_) => {
+            f();
+            EventPropagation::Stop
+        }
+        Event::Keyboard(kb) if kb.key == Key::Enter => {
+            f();
+            EventPropagation::Stop
+        }
+        _ => EventPropagation::Continue,
+    });
+}
+
 pub(super) struct TodoInput {
     pub(super) state: TodoState,
     pub(super) metrics: TodoMetrics,
@@ -82,20 +97,8 @@ pub(super) struct AddButton {
 
 impl Component for AddButton {
     fn build(&self, ctx: &mut BuildContext) -> WidgetNode {
-        ctx.set_focusable(true);
-
         let state = self.state.clone();
-        ctx.on_event(move |event| match event {
-            Event::Pointer(_) => {
-                state.submit_draft();
-                EventPropagation::Stop
-            }
-            Event::Keyboard(kb) if kb.key == Key::Enter => {
-                state.submit_draft();
-                EventPropagation::Stop
-            }
-            _ => EventPropagation::Continue,
-        });
+        bind_activate(ctx, move || state.submit_draft());
 
         WidgetNode::container(vec![WidgetNode::text("[+ 添加]").with_style(Style {
             color: Some(Color::white()),
@@ -122,33 +125,16 @@ pub(super) struct FilterButton {
 
 impl Component for FilterButton {
     fn build(&self, ctx: &mut BuildContext) -> WidgetNode {
-        ctx.set_focusable(true);
-
         let state = self.state.clone();
         let target = self.target;
-        ctx.on_event(move |event| match event {
-            Event::Pointer(_) => {
-                state.set_filter(target);
-                EventPropagation::Stop
-            }
-            Event::Keyboard(kb) if kb.key == Key::Enter => {
-                state.set_filter(target);
-                EventPropagation::Stop
-            }
-            _ => EventPropagation::Continue,
+        bind_activate(ctx, move || state.set_filter(target));
+
+        let pad = (self.metrics.corner_radius > 0.0).then_some(Insets {
+            top: 4.0,
+            bottom: 4.0,
+            left: 8.0,
+            right: 8.0,
         });
-
-        let pad = if self.metrics.corner_radius > 0.0 {
-            Some(Insets {
-                top: 4.0,
-                bottom: 4.0,
-                left: 8.0,
-                right: 8.0,
-            })
-        } else {
-            None
-        };
-
         WidgetNode::text(self.label).with_style(Style {
             padding: pad,
             font_size: Some(self.metrics.font_size),
@@ -213,21 +199,9 @@ pub(super) struct TodoToggleButton {
 
 impl Component for TodoToggleButton {
     fn build(&self, ctx: &mut BuildContext) -> WidgetNode {
-        ctx.set_focusable(true);
-
         let state = self.state.clone();
         let item_id = self.item.id;
-        ctx.on_event(move |event| match event {
-            Event::Pointer(_) => {
-                state.toggle(item_id);
-                EventPropagation::Stop
-            }
-            Event::Keyboard(kb) if kb.key == Key::Enter => {
-                state.toggle(item_id);
-                EventPropagation::Stop
-            }
-            _ => EventPropagation::Continue,
-        });
+        bind_activate(ctx, move || state.toggle(item_id));
 
         let prefix = if self.item.completed { "[x]" } else { "[ ]" };
         let color = if self.item.completed {
@@ -235,7 +209,6 @@ impl Component for TodoToggleButton {
         } else {
             FG_PRIMARY
         };
-
         WidgetNode::text(format!("{prefix} {}", self.item.title)).with_style(Style {
             color: Some(color),
             font_size: Some(self.metrics.font_size),
@@ -252,21 +225,9 @@ pub(super) struct TodoDeleteButton {
 
 impl Component for TodoDeleteButton {
     fn build(&self, ctx: &mut BuildContext) -> WidgetNode {
-        ctx.set_focusable(true);
-
         let state = self.state.clone();
         let item_id = self.item_id;
-        ctx.on_event(move |event| match event {
-            Event::Pointer(_) => {
-                state.remove(item_id);
-                EventPropagation::Stop
-            }
-            Event::Keyboard(kb) if kb.key == Key::Enter => {
-                state.remove(item_id);
-                EventPropagation::Stop
-            }
-            _ => EventPropagation::Continue,
-        });
+        bind_activate(ctx, move || state.remove(item_id));
 
         WidgetNode::text("[删]").with_style(Style {
             width: Some(self.metrics.delete_button_width),

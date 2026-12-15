@@ -1,0 +1,28 @@
+[package]
+name = "ironside-kernel"
+description = "Sans-I/O headless deterministic Agent Kernel for Ironside (semantic tree, action pipeline, optimistic concurrency, leases, capabilities, and action log)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+
+[features]
+default = []
+async-handle = []
+
+[dependencies]
+ironside-core.workspace = true
+json-patch.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+
+[dev-dependencies]
+proptest.workspace = true
+
+[lints]
+workspace = true
+
+[[bench]]
+name = "kernel_hotpaths"
+harness = false

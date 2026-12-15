@@ -70,16 +70,18 @@ pub struct ContributionDescriptor {
     pub data: Vec<u8>,
 }
 
+use ironside_core::agent::{ActionRisk, Actor, CapabilityEffect, CapabilityPolicy};
+use ironside_core::semantic::SemanticKey;
+
 /// 插件上下文
 pub struct PluginContext {
-    // TODO: 宿主服务句柄
+    pub actor: Actor,
+    pub capabilities: CapabilityHandle,
 }
 
 /// 宿主服务
 #[derive(Default)]
-pub struct HostServices {
-    // TODO: 宿主 API
-}
+pub struct HostServices {}
 
 impl HostServices {
     pub fn new() -> Self {
@@ -87,15 +89,39 @@ impl HostServices {
     }
 }
 
-/// 权限句柄
-#[derive(Default)]
+/// 权限句柄（与 `AgentKernel` 共用统一 Default-Deny `CapabilityPolicy`）。
+#[derive(Debug, Clone, Default)]
 pub struct CapabilityHandle {
-    // TODO: 权限控制
+    actor: Option<Actor>,
+    policy: CapabilityPolicy,
 }
 
 impl CapabilityHandle {
     pub fn new() -> Self {
-        Self {}
+        Self {
+            actor: None,
+            policy: CapabilityPolicy::default_deny(),
+        }
+    }
+
+    pub fn for_plugin(plugin_id: impl Into<String>, policy: CapabilityPolicy) -> Self {
+        Self {
+            actor: Some(Actor::plugin(plugin_id)),
+            policy,
+        }
+    }
+
+    /// 评估当前插件执行指定能力动作的授权结果（未绑定策略时默认拒绝）。
+    pub fn evaluate(
+        &self,
+        action: &str,
+        risk: ActionRisk,
+        target: Option<&SemanticKey>,
+    ) -> CapabilityEffect {
+        let Some(actor) = &self.actor else {
+            return CapabilityEffect::Deny;
+        };
+        self.policy.evaluate(actor, action, risk, target)
     }
 }
 

@@ -1,0 +1,33 @@
+[package]
+name = "ironside-protocol"
+description = "External protocol adapters for Ironside (JSON Schema Draft 2020-12, JSON-RPC 2.0, MCP, and headless CLI)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+
+[features]
+default = ["schema", "mcp", "cli"]
+schema = ["ironside-core/schema", "dep:jsonschema", "dep:schemars"]
+mcp = ["schema", "ironside-kernel/async-handle"]
+cli = ["schema", "ironside-kernel/async-handle", "dep:clap"]
+
+[dependencies]
+clap = { workspace = true, optional = true }
+ironside-core.workspace = true
+ironside-kernel.workspace = true
+jsonschema = { workspace = true, optional = true }
+schemars = { workspace = true, optional = true }
+serde.workspace = true
+serde_json.workspace = true
+
+[dev-dependencies]
+proptest.workspace = true
+
+[lints]
+workspace = true
+
+[[bench]]
+name = "protocol_hotpaths"
+harness = false

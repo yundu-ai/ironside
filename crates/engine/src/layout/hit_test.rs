@@ -10,7 +10,7 @@ impl LayoutTree {
     ///
     /// - 采用半开区间 `[x, x + width) × [y, y + height)`，零面积节点不参与命中；
     /// - 同级子节点按绘制逆序（后绘制先命中）检索，正确处理 `StackLayout` 等重叠场景；
-    /// - 遇到 `Overflow::Clip` 容器时与父裁剪区求交并在点落于裁剪区外时提前剪枝整棵子树；
+    /// - 借助精确子树包围盒与 `Overflow::Clip` 裁剪区提前剪枝不可能命中的整棵子树；
     /// - `WidgetKind::Component` 透明向内递归，`WidgetKind::Empty` 不可命中。
     pub fn hit_test(&self, tree: &WidgetTree, point: Point<f32>) -> Option<WidgetId> {
         self.hit_test_node(tree, tree.root_id(), point, None, tree.len())
@@ -36,7 +36,12 @@ impl LayoutTree {
                 self.hit_test_node(tree, child_id, point, clip, remaining_steps - 1)
             }
             WidgetKind::Container | WidgetKind::Text(_) | WidgetKind::Placeholder { .. } => {
-                let geom = self.geometry(id)?;
+                let entry = self.computed_entry(id)?;
+                let bounds = entry.subtree_bounds?;
+                if !bounds.contains_half_open(point.x, point.y) {
+                    return None;
+                }
+                let geom = entry.geometry;
 
                 let child_clip = if is_clip_container(widget) {
                     let effective_clip = match clip {

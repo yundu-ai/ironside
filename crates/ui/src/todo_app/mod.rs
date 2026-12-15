@@ -3,18 +3,44 @@
 //! 仅依赖 `ironside-core` 与 `ironside-reactivity`，
 //! 零终端或图形平台依赖，供终端示例、桌面 GPU 示例与移动端宿主直接复用。
 
+mod kernel_app;
 mod state;
 mod widgets;
 
+pub use kernel_app::{TodoKernelApp, todo_default_kernel_config};
 pub use state::{TodoFilter, TodoItem, TodoMetrics, TodoState};
 
 use ironside_core::component::{BuildContext, Component, WidgetNode};
 use ironside_core::geometry::Insets;
+use ironside_core::semantic::SemanticKey;
 use ironside_core::style::{
     Border, BorderStyle, Color, FlexAlign, FlexDirection, FlexLayout, LayoutMode, Overflow, Style,
 };
+use ironside_engine::semantic_surface::ViewOverrideRegistry;
 
 use widgets::{AddButton, FilterButton, TodoInput, TodoRow};
+
+/// 标杆 Todo 应用的按 `SemanticKey` 自定义视图覆写表（位于 UI 视图层，与零界面依赖的 `TodoKernelApp` 解耦）。
+pub fn todo_view_overrides() -> ViewOverrideRegistry {
+    let mut registry = ViewOverrideRegistry::new();
+    registry.register(
+        SemanticKey::new("todo/header/title").expect("valid static key"),
+        |node, ctx| {
+            let m = ctx.metrics();
+            WidgetNode::text(format!(
+                "Ironside Agent Todo · {}",
+                node.label.as_deref().unwrap_or("Todo")
+            ))
+            .with_style(Style {
+                color: Some(FG_TITLE),
+                font_size: Some(m.title_font_size),
+                height: Some(m.row_height),
+                ..Style::empty()
+            })
+        },
+    );
+    registry
+}
 
 /// 平台无关的共享 Todo List 根组件。
 pub struct TodoApp {

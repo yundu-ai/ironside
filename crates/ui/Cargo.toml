@@ -1,6 +1,6 @@
 [package]
 name = "ironside-ui"
-description = "Ironside 应用开发者统一门面与多端示例"
+description = "Unified application facade, desktop host, mobile controller, and cross-platform examples for Ironside"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -11,11 +11,15 @@ publish = false
 [dependencies]
 ironside-reactivity.workspace = true
 ironside-core.workspace = true
+ironside-kernel = { workspace = true, features = ["async-handle"] }
 ironside-engine.workspace = true
 ironside-platform.workspace = true
 ironside-render-gpu.workspace = true
 ironside-render-terminal.workspace = true
 ironside-plugins.workspace = true
+ironside-protocol.workspace = true
+serde.workspace = true
+serde_json.workspace = true
 winit.workspace = true
 
 [lints]

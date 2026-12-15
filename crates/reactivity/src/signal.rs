@@ -2,7 +2,7 @@ use std::cell::RefCell;
 use std::rc::Rc;
 
 use crate::observer::{ObserverGuard, SignalId, next_signal_id, track_signal_read};
-use crate::subscription::{SubscriberList, Subscription, subscribe_list};
+use crate::subscription::{SubscriberList, SubscriberNode, Subscription, subscribe_list};
 
 struct SignalInner<T> {
     id: SignalId,
@@ -29,9 +29,9 @@ impl<T> SignalInner<T> {
         }
 
         let _pause = ObserverGuard::pause();
-        for (active, callback) in snapshot {
-            if active.get() {
-                callback();
+        for node in snapshot {
+            if node.active.get() {
+                (node.callback)();
             }
         }
     }
@@ -46,7 +46,7 @@ impl<T> SignalInner<T> {
     }
 
     fn subscribe(&self, f: impl Fn() + 'static) -> Subscription {
-        Subscription::single(subscribe_list(&self.subscribers, Rc::new(f)))
+        Subscription::single(subscribe_list(&self.subscribers, SubscriberNode::new(f)))
     }
 }
 

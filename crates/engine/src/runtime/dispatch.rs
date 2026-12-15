@@ -1,14 +1,14 @@
-use std::collections::HashMap;
-
 use ironside_core::component::{Event, EventPropagation};
-use ironside_core::types::{Error, WidgetId};
+use ironside_core::types::Error;
 use ironside_core::widget::{Widget, WidgetTree};
+
+use crate::WidgetMap;
 
 use super::reconcile::MountedEntry;
 
 pub(crate) fn dispatch_event(
     widget_tree: Option<&WidgetTree>,
-    mounted: &HashMap<WidgetId, MountedEntry>,
+    mounted: &WidgetMap<MountedEntry>,
     event: Event,
 ) -> Result<(), Error> {
     let Some(target_id) = event.target_widget_id() else {

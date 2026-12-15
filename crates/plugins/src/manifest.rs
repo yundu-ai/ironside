@@ -1,61 +1,24 @@
 //! Ironside 插件清单
 //!
-//! 插件清单、版本与依赖模型。
+//! 直接复用 `ironside-core` 的统一 `PluginManifest` 契约模型，并补充 TOML 序列化扩展。
 
-use serde::{Deserialize, Serialize};
+pub use ironside_core::agent::{
+    PluginContribution as Contribution, PluginDependency as Dependency, PluginInfo, PluginManifest,
+    PluginRuntimeType as RuntimeType,
+};
 
-/// 插件清单
-#[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct PluginManifest {
-    pub plugin: PluginInfo,
-    pub dependencies: Vec<Dependency>,
-    pub capabilities: Vec<String>,
-    pub contributes: Vec<Contribution>,
+/// 为共享 `PluginManifest` 提供 TOML 解析与序列化扩展方法。
+pub trait PluginManifestTomlExt: Sized {
+    fn from_toml(raw: &str) -> Result<Self, String>;
+    fn to_toml(&self) -> Result<String, String>;
 }
 
-/// 插件信息
-#[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct PluginInfo {
-    pub id: String,
-    pub name: String,
-    pub version: String,
-    pub api: String,
-    pub entry: String,
-    pub runtime: RuntimeType,
-    pub targets: Vec<String>,
-}
-
-/// 运行时类型
-#[derive(Debug, Clone, Serialize, Deserialize)]
-#[serde(rename_all = "lowercase")]
-pub enum RuntimeType {
-    Wasm,
-    Native,
-    Static,
-}
-
-/// 依赖
-#[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct Dependency {
-    pub name: String,
-    pub version: String,
-}
-
-/// 贡献
-#[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct Contribution {
-    pub extension_point: String,
-    pub data: serde_json::Value,
-}
-
-impl PluginManifest {
-    /// 解析 TOML 格式的清单
-    pub fn from_toml(toml: &str) -> Result<Self, String> {
-        toml::from_str(toml).map_err(|e| e.to_string())
+impl PluginManifestTomlExt for PluginManifest {
+    fn from_toml(raw: &str) -> Result<Self, String> {
+        toml::from_str(raw).map_err(|e| e.to_string())
     }
 
-    /// 序列化为 TOML 格式
-    pub fn to_toml(&self) -> Result<String, String> {
+    fn to_toml(&self) -> Result<String, String> {
         toml::to_string_pretty(self).map_err(|e| e.to_string())
     }
 }
@@ -66,8 +29,6 @@ mod tests {
 
     #[test]
     fn test_parse_manifest() {
-        // 简单测试：验证 TOML 解析功能存在
-        // 完整的清单格式测试在 integration tests 中
         let manifest = PluginManifest {
             plugin: PluginInfo {
                 id: "test".to_string(),

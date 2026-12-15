@@ -1,79 +1,191 @@
 use std::cell::{Cell, RefCell};
 use std::rc::{Rc, Weak};
 
-pub(crate) type Callback = Rc<dyn Fn()>;
-
-#[derive(Clone, Copy, PartialEq, Eq)]
-struct SubscriptionId(u64);
-
-struct SubscriberEntry {
-    id: SubscriptionId,
-    active: Rc<Cell<bool>>,
-    callback: Callback,
+/// 将订阅活跃标记与回调合并为单次堆分配（利用安全 Unsize 强制转换，零 `unsafe`）。
+pub(crate) struct SubscriberNode<F: ?Sized = dyn Fn()> {
+    pub(crate) active: Cell<bool>,
+    pub(crate) callback: F,
 }
 
+impl SubscriberNode {
+    pub(crate) fn new(callback: impl Fn() + 'static) -> Rc<Self> {
+        Rc::new(SubscriberNode {
+            active: Cell::new(true),
+            callback,
+        })
+    }
+}
+
+pub(crate) type Callback = Rc<SubscriberNode>;
+
+const NONE: u32 = u32::MAX;
+
+struct SubscriberEntry {
+    generation: u32,
+    prev: u32,
+    next: u32,
+    node: Callback,
+}
+
+enum Slot {
+    Occupied(SubscriberEntry),
+    Vacant { next_free: u32 },
+}
+
+/// 保持严格 FIFO 通知顺序且支持 O(1) 订阅与 O(1) 退订的紧凑嵌入式双向链表槽位表。
 pub(crate) struct SubscriberList {
-    next_id: u64,
-    entries: Vec<SubscriberEntry>,
+    next_generation: u32,
+    slots: Vec<Slot>,
+    head: u32,
+    tail: u32,
+    free_head: u32,
+    len: usize,
 }
 
 impl SubscriberList {
     pub(crate) fn new() -> Self {
         Self {
-            next_id: 1,
-            entries: Vec::new(),
+            next_generation: 1,
+            slots: Vec::new(),
+            head: NONE,
+            tail: NONE,
+            free_head: NONE,
+            len: 0,
         }
     }
 
     fn insert(
         &mut self,
-        callback: Callback,
+        node: Callback,
         list: Weak<RefCell<SubscriberList>>,
     ) -> SingleSubscription {
-        let id = SubscriptionId(self.next_id);
-        self.next_id += 1;
-        let active = Rc::new(Cell::new(true));
-        self.entries.push(SubscriberEntry {
-            id,
-            active: Rc::clone(&active),
-            callback,
-        });
-        SingleSubscription { id, active, list }
+        let generation = self.next_generation;
+        self.next_generation = self.next_generation.wrapping_add(1).max(1);
+        let prev = self.tail;
+        let entry = SubscriberEntry {
+            generation,
+            prev,
+            next: NONE,
+            node: Rc::clone(&node),
+        };
+
+        let slot_idx = if self.free_head != NONE {
+            let idx = self.free_head as usize;
+            let next_free = match self.slots[idx] {
+                Slot::Vacant { next_free } => next_free,
+                Slot::Occupied(_) => unreachable!("free list pointed to occupied slot"),
+            };
+            self.free_head = next_free;
+            self.slots[idx] = Slot::Occupied(entry);
+            idx as u32
+        } else {
+            let idx = u32::try_from(self.slots.len()).expect("subscriber count exceeds u32::MAX");
+            self.slots.push(Slot::Occupied(entry));
+            idx
+        };
+
+        if prev != NONE {
+            if let Slot::Occupied(prev_entry) = &mut self.slots[prev as usize] {
+                prev_entry.next = slot_idx;
+            }
+        } else {
+            self.head = slot_idx;
+        }
+        self.tail = slot_idx;
+        self.len += 1;
+
+        SingleSubscription {
+            slot_idx,
+            generation,
+            node,
+            list,
+        }
     }
 
-    fn remove(&mut self, id: SubscriptionId) -> Option<SubscriberEntry> {
-        self.entries
-            .iter()
-            .position(|entry| entry.id == id)
-            .map(|idx| self.entries.remove(idx))
+    fn remove(&mut self, slot_idx: u32, generation: u32) -> Option<Callback> {
+        let idx = slot_idx as usize;
+        let matches = matches!(
+            self.slots.get(idx),
+            Some(Slot::Occupied(entry)) if entry.generation == generation
+        );
+        if !matches {
+            return None;
+        }
+
+        let old = std::mem::replace(
+            &mut self.slots[idx],
+            Slot::Vacant {
+                next_free: self.free_head,
+            },
+        );
+        let Slot::Occupied(removed) = old else {
+            unreachable!()
+        };
+        self.free_head = slot_idx;
+        self.len -= 1;
+
+        if removed.prev != NONE {
+            if let Slot::Occupied(prev_entry) = &mut self.slots[removed.prev as usize] {
+                prev_entry.next = removed.next;
+            }
+        } else {
+            self.head = removed.next;
+        }
+        if removed.next != NONE {
+            if let Slot::Occupied(next_entry) = &mut self.slots[removed.next as usize] {
+                next_entry.prev = removed.prev;
+            }
+        } else {
+            self.tail = removed.prev;
+        }
+
+        Some(removed.node)
     }
 
-    pub(crate) fn snapshot(&self) -> Vec<(Rc<Cell<bool>>, Callback)> {
-        self.entries
-            .iter()
-            .map(|entry| (Rc::clone(&entry.active), Rc::clone(&entry.callback)))
-            .collect()
+    pub(crate) fn snapshot(&self) -> Vec<Callback> {
+        let mut out = Vec::with_capacity(self.len);
+        let mut cursor = self.head;
+        while cursor != NONE {
+            if let Slot::Occupied(entry) = &self.slots[cursor as usize] {
+                out.push(Rc::clone(&entry.node));
+                cursor = entry.next;
+            } else {
+                break;
+            }
+        }
+        out
     }
 }
 
 pub(crate) struct SingleSubscription {
-    id: SubscriptionId,
-    active: Rc<Cell<bool>>,
+    slot_idx: u32,
+    generation: u32,
+    node: Callback,
     list: Weak<RefCell<SubscriberList>>,
 }
 
 impl SingleSubscription {
-    fn cancel(&self) {
-        if !self.active.replace(false) {
-            return;
-        }
-        // Release RefMut before dropping the entry in case the callback captures a Subscription.
+    fn unlink(&self) {
+        // Release RefMut before dropping the callback in case it captures another Subscription.
         let removed = self
             .list
             .upgrade()
-            .and_then(|list| list.borrow_mut().remove(self.id));
+            .and_then(|list| list.borrow_mut().remove(self.slot_idx, self.generation));
         drop(removed);
     }
+
+    fn cancel(&self) {
+        if !self.node.active.replace(false) {
+            return;
+        }
+        self.unlink();
+    }
+}
+
+enum SubscriptionRepr {
+    Empty,
+    Single(SingleSubscription),
+    Multi(Vec<SingleSubscription>),
 }
 
 /// 信号订阅句柄
@@ -81,18 +193,30 @@ impl SingleSubscription {
 /// 被销毁（Drop）或显式调用 [`Subscription::unsubscribe`] 时自动取消所有关联订阅。
 #[must_use = "dropping a Subscription immediately cancels it"]
 pub struct Subscription {
-    entries: Vec<SingleSubscription>,
+    repr: SubscriptionRepr,
 }
 
 impl Subscription {
-    pub(crate) fn single(entry: SingleSubscription) -> Self {
+    pub(crate) fn empty() -> Self {
         Self {
-            entries: vec![entry],
+            repr: SubscriptionRepr::Empty,
         }
     }
 
-    pub(crate) fn from_entries(entries: Vec<SingleSubscription>) -> Self {
-        Self { entries }
+    pub(crate) fn single(entry: SingleSubscription) -> Self {
+        Self {
+            repr: SubscriptionRepr::Single(entry),
+        }
+    }
+
+    pub(crate) fn from_entries(mut entries: Vec<SingleSubscription>) -> Self {
+        match entries.len() {
+            0 => Self::empty(),
+            1 => Self::single(entries.pop().unwrap()),
+            _ => Self {
+                repr: SubscriptionRepr::Multi(entries),
+            },
+        }
     }
 
     /// 立即取消所有关联订阅
@@ -101,8 +225,19 @@ impl Subscription {
     }
 
     fn cancel_all(&mut self) {
-        for entry in self.entries.drain(..) {
-            entry.cancel();
+        match std::mem::replace(&mut self.repr, SubscriptionRepr::Empty) {
+            SubscriptionRepr::Empty => {}
+            SubscriptionRepr::Single(entry) => entry.cancel(),
+            SubscriptionRepr::Multi(entries) => {
+                // Multi entries from `with_observer` share the same `SubscriberNode`,
+                // so flip active once and unlink every registered signal slot.
+                for entry in &entries {
+                    entry.node.active.set(false);
+                }
+                for entry in entries {
+                    entry.unlink();
+                }
+            }
         }
     }
 }
@@ -115,7 +250,7 @@ impl Drop for Subscription {
 
 pub(crate) fn subscribe_list(
     list: &Rc<RefCell<SubscriberList>>,
-    callback: Callback,
+    node: Callback,
 ) -> SingleSubscription {
-    list.borrow_mut().insert(callback, Rc::downgrade(list))
+    list.borrow_mut().insert(node, Rc::downgrade(list))
 }

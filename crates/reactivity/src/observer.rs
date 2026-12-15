@@ -3,29 +3,76 @@ use std::collections::HashSet;
 use std::rc::Rc;
 
 use crate::subscription::{
-    Callback, SingleSubscription, SubscriberList, Subscription, subscribe_list,
+    Callback, SingleSubscription, SubscriberList, SubscriberNode, Subscription, subscribe_list,
 };
 
 #[derive(Clone, Copy, PartialEq, Eq, Hash)]
 pub(crate) struct SignalId(u64);
 
+/// 针对最常见的 0/1 个依赖信号场景避免堆分配的观察者帧。
 pub(crate) struct ActiveObserver {
     on_notify: Callback,
-    seen_signals: HashSet<SignalId>,
-    subscriptions: Vec<SingleSubscription>,
+    first_signal: Option<SignalId>,
+    extra_signals: Option<HashSet<SignalId>>,
+    first_sub: Option<SingleSubscription>,
+    extra_subs: Vec<SingleSubscription>,
 }
 
 impl ActiveObserver {
+    fn new(on_notify: Callback) -> Self {
+        Self {
+            on_notify,
+            first_signal: None,
+            extra_signals: None,
+            first_sub: None,
+            extra_subs: Vec::new(),
+        }
+    }
+
     fn try_record_signal(&mut self, id: SignalId) -> Option<Callback> {
-        if self.seen_signals.insert(id) {
-            Some(Rc::clone(&self.on_notify))
-        } else {
-            None
+        match self.first_signal {
+            None => {
+                self.first_signal = Some(id);
+                Some(Rc::clone(&self.on_notify))
+            }
+            Some(first) if first == id => None,
+            Some(first) => {
+                let set = self.extra_signals.get_or_insert_with(|| {
+                    let mut s = HashSet::with_capacity(4);
+                    s.insert(first);
+                    s
+                });
+                if set.insert(id) {
+                    Some(Rc::clone(&self.on_notify))
+                } else {
+                    None
+                }
+            }
         }
     }
 
     fn add_subscription(&mut self, entry: SingleSubscription) {
-        self.subscriptions.push(entry);
+        if self.first_sub.is_none() {
+            self.first_sub = Some(entry);
+        } else {
+            self.extra_subs.push(entry);
+        }
+    }
+
+    fn into_subscription(mut self) -> Subscription {
+        if self.extra_subs.is_empty() {
+            match self.first_sub.take() {
+                Some(entry) => Subscription::single(entry),
+                None => Subscription::empty(),
+            }
+        } else {
+            let mut all = Vec::with_capacity(self.extra_subs.len() + 1);
+            if let Some(first) = self.first_sub.take() {
+                all.push(first);
+            }
+            all.append(&mut self.extra_subs);
+            Subscription::from_entries(all)
+        }
     }
 }
 
@@ -68,7 +115,7 @@ impl Drop for ObserverGuard {
             // Unwind path (or pause guard drop): restore stack before cancelling subscriptions.
             let frame = OBSERVER_STACK.with(|stack| stack.borrow_mut().pop().flatten());
             if let Some(observer) = frame {
-                drop(Subscription::from_entries(observer.subscriptions));
+                drop(observer.into_subscription());
             }
         }
     }
@@ -102,13 +149,12 @@ pub fn with_observer<R>(
     on_notify: impl Fn() + 'static,
     f: impl FnOnce() -> R,
 ) -> (R, Subscription) {
-    let observer = ActiveObserver {
-        on_notify: Rc::new(on_notify),
-        seen_signals: HashSet::new(),
-        subscriptions: Vec::new(),
-    };
+    let observer = ActiveObserver::new(SubscriberNode::new(on_notify));
     let guard = ObserverGuard::push(Some(observer));
     let result = f();
-    let subscriptions = guard.pop().map(|obs| obs.subscriptions).unwrap_or_default();
-    (result, Subscription::from_entries(subscriptions))
+    let sub = guard
+        .pop()
+        .map(ActiveObserver::into_subscription)
+        .unwrap_or_else(Subscription::empty);
+    (result, sub)
 }

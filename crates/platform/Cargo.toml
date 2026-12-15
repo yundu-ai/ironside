@@ -1,6 +1,6 @@
 [package]
 name = "ironside-platform"
-description = "平台 Host、Window、Surface 与 Native View Island 协议"
+description = "Platform window host, GPU surface abstraction, and Native View Island bindings for Ironside"
 version.workspace = true
 edition.workspace = true
 license.workspace = true

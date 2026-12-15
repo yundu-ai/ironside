@@ -1,13 +1,23 @@
 [package]
 name = "ironside-core"
-description = "Ironside 核心协议与纯数据模型（types / geometry / style / component / widget / scene / render / text / a11y）"
+description = "Core data models and protocols for Ironside (geometry, styles, semantic tree, agent governance, widgets, scene, and a11y)"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
 repository.workspace = true
 rust-version.workspace = true
 
+[features]
+default = []
+schema = ["dep:schemars"]
+
 [dependencies]
+schemars = { workspace = true, optional = true }
+serde.workspace = true
+serde_json.workspace = true
+
+[dev-dependencies]
+proptest.workspace = true
 
 [lints]
 workspace = true

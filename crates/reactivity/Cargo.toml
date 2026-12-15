@@ -1,6 +1,6 @@
 [package]
 name = "ironside-reactivity"
-description = "独立响应式基础设施"
+description = "Zero-dependency reactive state primitives (Signal, ReadSignal, WriteSignal, and Observer) for Ironside"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -9,5 +9,12 @@ rust-version.workspace = true
 
 [dependencies]
 
+[dev-dependencies]
+proptest.workspace = true
+
 [lints]
 workspace = true
+
+[[bench]]
+name = "reactivity_hotpaths"
+harness = false

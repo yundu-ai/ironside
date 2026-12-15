@@ -3,6 +3,8 @@
 use std::cell::RefCell;
 use std::io::{self, Write};
 use std::rc::Rc;
+use std::sync::mpsc;
+use std::time::Duration;
 
 use crossterm::event::{
     self, Event as CrosstermEvent, KeyCode, KeyEventKind, KeyModifiers, MouseButton, MouseEvent,
@@ -277,6 +279,23 @@ pub struct TerminalHost;
 impl TerminalHost {
     /// 在当前终端启动交互式事件循环，按 `Esc` 或 `Ctrl+C` 干净退出并恢复终端状态。
     pub fn run<C: Component>(root: C) -> io::Result<()> {
+        let (_tx, rx) = mpsc::channel::<()>();
+        Self::run_with_wakeup(root, rx, || false)
+    }
+
+    /// 启动支持外部异步变更唤醒的终端交互循环（多路复用 TTY 输入与外部内核变更通知）。
+    ///
+    /// 当外部线程（例如 AI Agent 提交 `Action`）通过通道发送唤醒信号时，主循环立即调用
+    /// `on_external_wake` 同步本地快照并刷新画面，无需用户手动按键。
+    pub fn run_with_wakeup<C, F>(
+        root: C,
+        wakeup_rx: mpsc::Receiver<()>,
+        mut on_external_wake: F,
+    ) -> io::Result<()>
+    where
+        C: Component,
+        F: FnMut() -> bool,
+    {
         let _guard = TtyGuard::enter()?;
         let (cols, rows) = terminal::size()?;
         let mut app = TerminalApp::new(root, cols, rows, TerminalColorMode::detect_from_env());
@@ -286,6 +305,17 @@ impl TerminalHost {
         write_frame(&mut stdout, app.renderer())?;
 
         loop {
+            let mut woke = false;
+            while wakeup_rx.try_recv().is_ok() {
+                woke = true;
+            }
+            if woke && on_external_wake() && app.flush_frame() {
+                write_frame(&mut stdout, app.renderer())?;
+            }
+
+            if !event::poll(Duration::from_millis(16))? {
+                continue;
+            }
             let raw_event = event::read()?;
             let Some(input) = map_crossterm_event(raw_event) else {
                 continue;

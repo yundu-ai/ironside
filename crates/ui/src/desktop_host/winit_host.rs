@@ -1,0 +1,266 @@
+use std::sync::Arc;
+
+use ironside_core::component::Component;
+use ironside_core::geometry::Size;
+use ironside_core::types::Error;
+use ironside_engine::runtime::{Modifiers as KeyModifiers, PointerButton};
+use ironside_engine::semantic_surface::KernelSurfaceSync;
+use ironside_kernel::KernelSubscription;
+use ironside_platform::{WindowConfig, map_winit_modifiers, map_winit_mouse_button};
+use ironside_render_gpu::GpuRenderer;
+use winit::application::ApplicationHandler;
+use winit::dpi::LogicalSize;
+use winit::event::{ElementState, WindowEvent};
+use winit::event_loop::{ActiveEventLoop, ControlFlow, EventLoop};
+use winit::window::{Window, WindowId};
+
+use super::{DesktopApp, map_winit_key_event, sanitize_scale};
+
+/// 跨线程唤醒桌面事件循环的用户事件类型。
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum DesktopWakeEvent {
+    KernelChanged,
+}
+
+/// 基于 `winit 0.30` 的桌面窗口宿主（macOS / Linux / Windows）。
+pub struct WinitHost;
+
+impl WinitHost {
+    /// 启动桌面 GPU 窗口并按需驱动指定根 `Component`。
+    pub fn run<C: Component>(config: WindowConfig, root: C) -> std::result::Result<(), Error> {
+        Self::run_internal(config, root, None)
+    }
+
+    /// 启动支持 `AgentKernel` 外部变更异步唤醒（`EventLoopProxy`）的桌面 GPU 窗口。
+    pub fn run_with_kernel_sync<C: Component>(
+        config: WindowConfig,
+        root: C,
+        sync: KernelSurfaceSync,
+    ) -> std::result::Result<(), Error> {
+        Self::run_internal(config, root, Some(sync))
+    }
+
+    fn run_internal<C: Component>(
+        config: WindowConfig,
+        root: C,
+        sync: Option<KernelSurfaceSync>,
+    ) -> std::result::Result<(), Error> {
+        let event_loop = EventLoop::<DesktopWakeEvent>::with_user_event()
+            .build()
+            .map_err(|err| Error::PlatformError(format!("failed to create event loop: {err}")))?;
+        event_loop.set_control_flow(ControlFlow::Wait);
+
+        let _kernel_sub: Option<KernelSubscription> = sync.as_ref().map(|handle| {
+            let proxy = event_loop.create_proxy();
+            handle.bind_wakeup(move |_change| {
+                let _ = proxy.send_event(DesktopWakeEvent::KernelChanged);
+            })
+        });
+
+        let mut runner = WinitRunner {
+            config,
+            pending_root: Some(Box::new(root)),
+            sync,
+            window: None,
+            renderer: None,
+            app: None,
+            cursor_pos: (0.0, 0.0),
+            modifiers: KeyModifiers::default(),
+            startup_error: None,
+        };
+
+        event_loop
+            .run_app(&mut runner)
+            .map_err(|err| Error::PlatformError(format!("event loop error: {err}")))?;
+
+        if let Some(err) = runner.startup_error {
+            return Err(err);
+        }
+        Ok(())
+    }
+}
+
+struct WinitRunner {
+    config: WindowConfig,
+    pending_root: Option<Box<dyn Component>>,
+    sync: Option<KernelSurfaceSync>,
+    window: Option<Arc<Window>>,
+    renderer: Option<GpuRenderer>,
+    app: Option<DesktopApp>,
+    cursor_pos: (f64, f64),
+    modifiers: KeyModifiers,
+    startup_error: Option<Error>,
+}
+
+struct BoxedRoot(Box<dyn Component>);
+
+impl Component for BoxedRoot {
+    fn build(
+        &self,
+        ctx: &mut ironside_core::component::BuildContext,
+    ) -> ironside_core::component::WidgetNode {
+        self.0.build(ctx)
+    }
+
+    fn on_mount(&mut self) {
+        self.0.on_mount();
+    }
+
+    fn on_unmount(&mut self) {
+        self.0.on_unmount();
+    }
+}
+
+impl ApplicationHandler<DesktopWakeEvent> for WinitRunner {
+    fn resumed(&mut self, event_loop: &ActiveEventLoop) {
+        if self.window.is_some() {
+            return;
+        }
+        let attrs = Window::default_attributes()
+            .with_title(self.config.title.clone())
+            .with_inner_size(LogicalSize::new(
+                f64::from(self.config.width),
+                f64::from(self.config.height),
+            ))
+            .with_resizable(self.config.resizable);
+
+        let window = match event_loop.create_window(attrs) {
+            Ok(w) => Arc::new(w),
+            Err(err) => {
+                self.startup_error = Some(Error::PlatformError(format!(
+                    "failed to create window: {err}"
+                )));
+                event_loop.exit();
+                return;
+            }
+        };
+
+        let scale = window.scale_factor() as f32;
+        let phys = window.inner_size();
+        let logical = Size::new(
+            (phys.width as f32) / sanitize_scale(scale),
+            (phys.height as f32) / sanitize_scale(scale),
+        );
+
+        let renderer = match GpuRenderer::new_with_surface(Arc::clone(&window), logical, scale) {
+            Ok(r) => r,
+            Err(err) => {
+                self.startup_error = Some(err);
+                event_loop.exit();
+                return;
+            }
+        };
+
+        if let Some(root) = self.pending_root.take() {
+            let mut app = DesktopApp::new(BoxedRoot(root), logical, scale);
+            app.focus_next();
+            self.app = Some(app);
+        }
+        window.request_redraw();
+        self.renderer = Some(renderer);
+        self.window = Some(window);
+    }
+
+    fn user_event(&mut self, _event_loop: &ActiveEventLoop, event: DesktopWakeEvent) {
+        if event == DesktopWakeEvent::KernelChanged
+            && let (Some(sync), Some(app), Some(window)) =
+                (self.sync.as_ref(), self.app.as_mut(), self.window.as_ref())
+            && sync.sync_if_dirty()
+            && app.flush_external_updates()
+        {
+            window.request_redraw();
+        }
+    }
+
+    fn window_event(
+        &mut self,
+        event_loop: &ActiveEventLoop,
+        _window_id: WindowId,
+        event: WindowEvent,
+    ) {
+        match event {
+            WindowEvent::CloseRequested => {
+                event_loop.exit();
+            }
+            WindowEvent::ModifiersChanged(mods) => {
+                let mapped = map_winit_modifiers(mods.state());
+                self.modifiers = KeyModifiers {
+                    shift: mapped.shift,
+                    ctrl: mapped.ctrl,
+                    alt: mapped.alt,
+                    meta: mapped.meta,
+                };
+            }
+            WindowEvent::CursorMoved { position, .. } => {
+                self.cursor_pos = (position.x, position.y);
+            }
+            WindowEvent::MouseInput {
+                state: ElementState::Pressed,
+                button,
+                ..
+            } => {
+                if let (Some(btn), Some(app), Some(window)) = (
+                    map_winit_mouse_button(button),
+                    self.app.as_mut(),
+                    self.window.as_ref(),
+                ) {
+                    let rt_btn = match btn {
+                        ironside_platform::PointerButton::Left => PointerButton::Left,
+                        ironside_platform::PointerButton::Middle => PointerButton::Middle,
+                        ironside_platform::PointerButton::Right => PointerButton::Right,
+                    };
+                    if app.handle_physical_click(self.cursor_pos.0, self.cursor_pos.1, rt_btn) {
+                        window.request_redraw();
+                    }
+                }
+            }
+            WindowEvent::KeyboardInput { event, .. } => {
+                if let (Some(key), Some(app), Some(window)) = (
+                    map_winit_key_event(&event),
+                    self.app.as_mut(),
+                    self.window.as_ref(),
+                ) {
+                    if app.handle_keyboard(key, self.modifiers) {
+                        window.request_redraw();
+                    }
+                }
+            }
+            WindowEvent::Resized(new_size) => {
+                if let (Some(app), Some(renderer), Some(window)) = (
+                    self.app.as_mut(),
+                    self.renderer.as_mut(),
+                    self.window.as_ref(),
+                ) {
+                    let scale = window.scale_factor() as f32;
+                    app.handle_resize(new_size.width, new_size.height, scale);
+                    renderer.resize(app.logical_size(), scale);
+                    window.request_redraw();
+                }
+            }
+            WindowEvent::ScaleFactorChanged { scale_factor, .. } => {
+                if let (Some(app), Some(renderer), Some(window)) = (
+                    self.app.as_mut(),
+                    self.renderer.as_mut(),
+                    self.window.as_ref(),
+                ) {
+                    let phys = window.inner_size();
+                    let scale = scale_factor as f32;
+                    app.handle_resize(phys.width, phys.height, scale);
+                    renderer.resize(app.logical_size(), scale);
+                    window.request_redraw();
+                }
+            }
+            WindowEvent::RedrawRequested => {
+                if let (Some(app), Some(renderer)) = (self.app.as_mut(), self.renderer.as_mut()) {
+                    if renderer.surface_lifecycle().needs_full_redraw() {
+                        app.request_redraw();
+                    }
+                    if let Some(scene) = app.take_scene_if_needed() {
+                        let _ = renderer.render_to_surface(&scene);
+                    }
+                }
+            }
+            _ => {}
+        }
+    }
+}

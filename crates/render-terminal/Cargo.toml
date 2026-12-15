@@ -1,6 +1,6 @@
 [package]
 name = "ironside-render-terminal"
-description = "Ironside 独立 Terminal Cell Renderer"
+description = "First-class terminal cell rendering backend for Ironside powered by crossterm"
 version.workspace = true
 edition.workspace = true
 license.workspace = true

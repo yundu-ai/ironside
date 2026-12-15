@@ -1,8 +1,10 @@
-use std::collections::{HashMap, HashSet};
+use std::collections::HashSet;
 
 use ironside_core::component::{Component, Event, FocusEvent, Key, KeyboardEvent, Modifiers};
 use ironside_core::types::{Error, IdGenerator, WidgetId};
 use ironside_core::widget::{Widget, WidgetTree};
+
+use crate::WidgetMap;
 
 use super::adapter::ReactiveAdapter;
 use super::change::{ChangeNotifier, ChangeSubscription, WidgetChanges};
@@ -16,7 +18,7 @@ pub struct Runtime {
     change_notifier: ChangeNotifier,
     pending_changes: WidgetChanges,
     widget_tree: Option<WidgetTree>,
-    mounted: HashMap<WidgetId, MountedEntry>,
+    mounted: WidgetMap<MountedEntry>,
     focused_widget: Option<WidgetId>,
 }
 
@@ -29,7 +31,7 @@ impl Runtime {
             change_notifier: ChangeNotifier::new(),
             pending_changes: WidgetChanges::default(),
             widget_tree: None,
-            mounted: HashMap::new(),
+            mounted: WidgetMap::default(),
             focused_widget: None,
         }
     }
@@ -124,6 +126,8 @@ impl Runtime {
     }
 
     fn register_mounted(&mut self, built: Vec<BuiltComponent>) -> Vec<WidgetId> {
+        self.mounted.reserve(built.len());
+        self.adapter.reserve(built.len());
         let mut mount_order = Vec::with_capacity(built.len());
         for entry in built {
             mount_order.push(self.upsert_mounted(entry));
@@ -287,15 +291,24 @@ impl Runtime {
         }
     }
 
-    /// 刷新并重建所有受 Signal 变化影响的 Widget
+    /// 刷新并重建所有受 Signal 变化影响的 Widget（包含单轮内由钩子触发的级联更新，并设上限防环）
     pub fn update(&mut self) {
-        let Some(tree) = self.widget_tree.as_ref() else {
+        const MAX_UPDATE_PASSES: usize = 64;
+
+        if self.widget_tree.is_none() {
             self.adapter.clear();
             return;
-        };
+        }
 
-        let mut dirty_ids = self.adapter.dirty_snapshot();
-        if !dirty_ids.is_empty() {
+        for _ in 0..MAX_UPDATE_PASSES {
+            let mut dirty_ids = self.adapter.dirty_snapshot();
+            if dirty_ids.is_empty() {
+                break;
+            }
+            let Some(tree) = self.widget_tree.as_ref() else {
+                self.adapter.clear();
+                return;
+            };
             // 按树深度自顶向下排序，保证祖先先于后代重建，避免同一轮刷新中重复构建已被对齐更新或移除的子树。
             dirty_ids.sort_by_key(|&id| (tree.depth(id), id.as_u64()));
 
