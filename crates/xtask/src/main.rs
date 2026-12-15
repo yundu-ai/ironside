@@ -8,6 +8,9 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::{Command, ExitCode};
 
+/// 发版前需额外执行 clippy 的交叉目标（覆盖 `cfg(target_os)` 门控的 Linux / Win32 宿主代码）。
+const CROSS_CLIPPY_TARGETS: &[&str] = &["x86_64-unknown-linux-gnu", "x86_64-pc-windows-msvc"];
+
 #[derive(Debug, PartialEq, Eq)]
 struct ReleaseArgs {
     version: String,
@@ -294,6 +297,26 @@ fn run_release(args: &ReleaseArgs) -> Result<(), String> {
                 "warnings",
             ],
         )?;
+        // 交叉目标 clippy：`cfg(target_os)` 门控的宿主代码（如 Linux/Win32 Native Island）
+        // 在 macOS 本机不会参与编译，必须在发版前用目标三元组提前暴露 CI 才会触发的告警。
+        // 缺少目标时请先执行 `rustup target add <triple>`。
+        for target in CROSS_CLIPPY_TARGETS {
+            run_cmd(
+                &root,
+                "cargo",
+                &[
+                    "clippy",
+                    "--workspace",
+                    "--all-targets",
+                    "--locked",
+                    "--target",
+                    target,
+                    "--",
+                    "-D",
+                    "warnings",
+                ],
+            )?;
+        }
         run_cmd(&root, "cargo", &["test", "--workspace", "--locked"])?;
         run_cmd(
             &root,

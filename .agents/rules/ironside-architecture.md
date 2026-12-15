@@ -43,6 +43,9 @@ description: Ironside 九包扁平 Cargo Workspace 的五层单向依赖架构�
 ```bash
 cargo fmt --all -- --check
 cargo clippy --workspace --all-targets --locked -- -D warnings
+# 平台门控代码（Linux/Win32 Native Island 等）在 macOS 本机不参与编译，必须交叉检查：
+cargo clippy --workspace --all-targets --locked --target x86_64-unknown-linux-gnu -- -D warnings
+cargo clippy --workspace --all-targets --locked --target x86_64-pc-windows-msvc -- -D warnings
 cargo test --workspace --locked
 cargo build -p ironside-ui --examples --locked
 ```

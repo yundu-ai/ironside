@@ -26,6 +26,8 @@ git push origin main && git push origin v0.3.0
 ```
 
 > 预发布测试版直接传带 `-` 的版本号即可（例如 `cargo release 0.3.0-alpha.1 --push`），GitHub Actions 会自动为它勾选 **Pre-release**。
+>
+> 门禁中的 clippy 除本机目标外，还会对 `x86_64-unknown-linux-gnu` 与 `x86_64-pc-windows-msvc` 做交叉检查，提前暴露只在 Linux CI 才会触发的告警（如 `cfg(target_os)` 门控宿主代码里的 dead-code）。首次使用请先执行 `rustup target add x86_64-unknown-linux-gnu x86_64-pc-windows-msvc`。
 
 ---
 
