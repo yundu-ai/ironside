@@ -12,20 +12,20 @@
 
 ```bash
 # 推荐第 1 步（先演练，不会提交也不会推送，结束后自动还原 Cargo.toml / Cargo.lock）：
-cargo release 0.3.0 --dry-run
+cargo release 0.3.2 --dry-run
 
-# 正式发布（一条命令完成改版本 + 全量门禁 + commit + 打 Tag v0.3.0 + 推送触发自动发版）：
-cargo release 0.3.0 --push
+# 正式发布（一条命令完成改版本 + 全量门禁 + commit + 打 Tag v0.3.2 + 推送触发自动发版）：
+cargo release 0.3.2 --push
 ```
 
 如果你习惯推送前自己先看一眼提交，也可以拆成两条命令（不加 `--push`）：
 
 ```bash
-cargo release 0.3.0
-git push origin main && git push origin v0.3.0
+cargo release 0.3.2
+git push origin main && git push origin v0.3.2
 ```
 
-> 预发布测试版直接传带 `-` 的版本号即可（例如 `cargo release 0.3.0-alpha.1 --push`），GitHub Actions 会自动为它勾选 **Pre-release**。
+> 预发布测试版直接传带 `-` 的版本号即可（例如 `cargo release 0.3.2-alpha.1 --push`），GitHub Actions 会自动为它勾选 **Pre-release**。
 >
 > 门禁中的 clippy 除本机目标外，还会对 `x86_64-unknown-linux-gnu` 与 `x86_64-pc-windows-msvc` 做交叉检查，提前暴露只在 Linux CI 才会触发的告警（如 `cfg(target_os)` 门控宿主代码里的 dead-code）。首次使用请先执行 `rustup target add x86_64-unknown-linux-gnu x86_64-pc-windows-msvc`。
 
@@ -73,13 +73,13 @@ git push origin main && git push origin v0.3.0
 在 GitHub 仓库 → **Actions** → **Release** → **Run workflow**，保持 `dry_run = true` 运行即可。
 
 ### 2. `--dry-run` 提示 `already exists on crates.io index` 或找不到新 API
-- `0.2.0` 已经发布过，必须传一个未发布的新版本号（例如 `cargo release 0.3.0 --dry-run`），不要重复使用已发布的版本号。
+- 已发布过的版本号（例如 `0.3.1` 及更早版本）不能重复验证同号新改动，必须传入一个尚未发布的新版本号（例如 `cargo release 0.3.2 --dry-run`）。
 
 ### 3. Linux CI Runner 上 `ironside-render-gpu` 提示 `no compatible wgpu adapter found`
-- GitHub Actions 默认 `ubuntu-latest` 无物理显卡；若缺少软件 Vulkan 驱动，可在 `.github/workflows/ci.yml` / `release.yml` 中安装 `mesa-vulkan-drivers`，或将无头 GPU 测试安排在 `macos-latest` runner。
+- GitHub Actions 的 `ubuntu-latest` 无物理显卡；`.github/workflows/ci.yml` 与 `release.yml` 已内置安装 Mesa Lavapipe 软件 Vulkan 驱动（`mesa-vulkan-drivers libvulkan1`）。若在自定义 Linux 环境或容器中复现此报错，请确认已安装相同驱动包，或在具备 GPU 的平台（如 `macos-latest`）执行无头 GPU 测试。
 
 ### 4. 发错版本如何补救？
-- crates.io **不能覆盖或删除已发版本**；发现严重问题时执行撤回并发布下一个补丁版本（如 `0.3.1`）：
+- crates.io **不能覆盖或删除已发版本**；发现严重问题时执行撤回并发布下一个补丁版本（如 `0.3.3`）：
   ```bash
-  cargo yank --vers 0.3.0 ironside-engine
+  cargo yank --vers 0.3.2 ironside-engine
   ```

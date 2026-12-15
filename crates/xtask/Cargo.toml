@@ -1,6 +1,6 @@
 [package]
 name = "ironside-xtask"
-description = "Ironside 仓库工程自动化 CLI（发版版本号升级、门禁校验与打 Tag）"
+description = "Internal workspace release orchestrator and quality-gate CLI for Ironside"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
