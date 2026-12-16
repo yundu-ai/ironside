@@ -12,7 +12,6 @@
 
 Guidance for agents working in this repository.
 
-
 ## AI agent 行为准则
 
 # [CLAUDE.md](https://github.com/forrestchang/andrej-karpathy-skills/blob/main/CLAUDE.md)

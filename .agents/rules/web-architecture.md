@@ -31,7 +31,7 @@ apps/web/src/
 1. **页面主入口统一为 `page.tsx`**：
    - 每个 `src/pages/<domain>/` 下的页面入口组件统一命名为 `page.tsx`（如 `pages/home/page.tsx`、`pages/docs/page.tsx`）。
 2. **领域子模块去父目录前缀，伴生测试同级放置**：
-   - 子文件只描述当前目录上下文中的角色（如 `pages/docs/catalog/{types,en-core,en-reference,zh-core,zh-reference,en,zh,index}.ts`、`lib/i18n/{types,en-site,en-sections,zh-site,zh-sections,en,zh,index}.ts`）。
+   - 子文件只描述当前目录上下文中的角色（如 `pages/docs/catalog/{types,en-core,en-reference,zh-core,zh-reference,en,zh,index}.ts`、`lib/i18n/locales/{en,zh-CN}/{common,home,docs}.json`）。
    - 单元测试与实现文件同级伴生（`<name>.test.ts`），校验中英文结构长度、文档 slug 与章节 ID 一致性以及状态存储行为。
 3. **单文件行数硬红线（严格 ≤ 500 行）**：
    - `apps/web/src/**/*.{ts,tsx}` 中任意手写源文件严禁超过 500 行；当 `i18n` 文案或 `docs/catalog` 内容接近上限时，必须按功能域拆分为子模块再在汇总文件中导出。
@@ -40,7 +40,7 @@ apps/web/src/
 
 1. **单一真相源同步**：
    - 官网与文档站中的所有架构分层、Crate 清单、可发布包数量、示例命令、术语定义与 ADR 索引必须与仓库根目录 `.agents/rules/ironside-architecture.md`、`GLOSSARY.md` 及 `docs/adr/` 保持一致。
-   - 中英文资源（`lib/i18n/{en,zh}.ts` 与 `pages/docs/catalog/{en,zh}.ts`）保持严格结构对称，任何新增页面、段落或列表项必须双语同步并由单元测试守卫。
+   - 中英文资源（`lib/i18n/locales/{en,zh-CN}/*.json` 与 `pages/docs/catalog/{en,zh}.ts`）保持严格结构对称，任何新增页面、段落或列表项必须双语同步并由单元测试守卫。
 2. **SSR 与客户端水合边界**：
    - 仅浏览器可用状态（如 `localStorage` 中的主题/语言偏好、`matchMedia`、WebGL 上下文）在客户端挂载后通过 `useEffect` 与持久化 store 水合同步，配合 `routes/__root.tsx` 的首屏脚本消除闪烁，避免在 SSR 阶段访问 `window` 或 `document`。
    - 高密度目录/列表检索使用 `useDeferredValue` 保持输入流畅；表格行/列使用基于数据内容的稳定 React `key`，避免以数组下标作 `key`。

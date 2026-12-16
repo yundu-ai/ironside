@@ -57,6 +57,81 @@ jobs:
       - name: Verify crates.io packaging
         run: cargo publish --workspace --dry-run --locked
 
+  coverage:
+    name: Rust Code Coverage (cargo-llvm-cov)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install toolchain and llvm-tools-preview
+        run: |
+          rustup show
+          rustup component add llvm-tools-preview
+
+      - name: Install cargo-llvm-cov
+        uses: taiki-e/install-action@cargo-llvm-cov
+
+      - name: Cache Cargo dependencies
+        uses: Swatinem/rust-cache@v2
+
+      # Headless GPU tests require a wgpu adapter; install Mesa's software Vulkan driver so GPU crates are covered.
+      - name: Install software Vulkan driver (lavapipe)
+        run: sudo apt-get update && sudo apt-get install -y mesa-vulkan-drivers libvulkan1
+
+      - name: Collect workspace coverage (LCOV + JSON summary)
+        run: |
+          cargo llvm-cov --workspace --locked --no-report
+          cargo llvm-cov report --lcov --output-path lcov.info
+          cargo llvm-cov report --json --summary-only --output-path coverage-summary.json
+          cargo llvm-cov report --summary-only | tee coverage-summary.txt
+
+      - name: Publish coverage summary and enforce baseline threshold
+        run: |
+          python3 - <<'PY'
+          import json, os, sys
+
+          HARD_FLOOR = 60.0
+          TARGET_WARN = 75.0
+
+          data = json.load(open("coverage-summary.json"))
+          totals = data["data"][0]["totals"]
+          line_pct = totals["lines"]["percent"]
+          line_cov = totals["lines"]["covered"]
+          line_cnt = totals["lines"]["count"]
+          fn_pct = totals["functions"]["percent"]
+          reg_pct = totals["regions"]["percent"]
+
+          summary_txt = open("coverage-summary.txt").read()
+          summary_path = os.environ.get("GITHUB_STEP_SUMMARY")
+          if summary_path:
+              with open(summary_path, "a", encoding="utf-8") as out:
+                  out.write("## Rust Workspace Coverage (`cargo-llvm-cov`)\n\n")
+                  out.write(f"- **Lines**: `{line_pct:.2f}%` ({line_cov}/{line_cnt})\n")
+                  out.write(f"- **Functions**: `{fn_pct:.2f}%`\n")
+                  out.write(f"- **Regions**: `{reg_pct:.2f}%`\n")
+                  out.write(f"- **Baseline floor**: `{HARD_FLOOR:.0f}%` (target warning threshold: `{TARGET_WARN:.0f}%`)\n\n")
+                  out.write("<details><summary>Per-file summary</summary>\n\n```text\n")
+                  out.write(summary_txt)
+                  out.write("\n```\n</details>\n")
+
+          print(f"Workspace line coverage: {line_pct:.2f}% ({line_cov}/{line_cnt})")
+          if line_pct < HARD_FLOOR:
+              print(f"::error::Workspace line coverage {line_pct:.2f}% fell below hard floor {HARD_FLOOR:.0f}%")
+              sys.exit(1)
+          if line_pct < TARGET_WARN:
+              print(f"::warning::Workspace line coverage {line_pct:.2f}% is below target baseline {TARGET_WARN:.0f}%")
+          PY
+
+      - name: Upload LCOV coverage artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: rust-coverage-lcov
+          path: |
+            lcov.info
+            coverage-summary.json
+          retention-days: 14
+
   web:
     name: Web Typecheck, Test, Build, Lint
     runs-on: ubuntu-latest
