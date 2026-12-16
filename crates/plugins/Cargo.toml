@@ -6,13 +6,31 @@ edition.workspace = true
 license.workspace = true
 repository.workspace = true
 rust-version.workspace = true
+readme = "README.md"
 publish = false
+
+[features]
+default = []
+wasm-sandbox = ["dep:wasmtime"]
 
 [dependencies]
 ironside-core.workspace = true
+semver = "1.0"
 serde.workspace = true
 serde_json.workspace = true
+spdx = "0.10"
 toml = "1.2"
+wasmtime = { version = "34.0", default-features = false, features = [
+  "component-model",
+  "cranelift",
+  "runtime",
+  "std",
+], optional = true }
+
+[dev-dependencies]
+wat = "1.233"
+wit-component = "0.233"
+wit-parser = "0.233"
 
 [lints]
 workspace = true

@@ -1,35 +1,31 @@
-//! Ironside 平台抽象层
+//! Platform abstraction layer for OS windows, surfaces, and input events.
 //!
-//! 隔离操作系统窗口、Surface 与输入事件系统（遵守 ADR-0010：窗口与 Surface 归属 Platform Host）。
+//! Window and surface ownership stay inside the platform host (ADR-0010).
 
 pub mod native_island;
 
 use ironside_core::types::Error;
 
 pub use native_island::{
-    MockNativeViewHost, NativeHostCall, NativeIslandManager, NativeTextInputState, NativeViewHost,
+    DesktopNativeViewHost, FallbackNativeViewHost, LinuxDisplayServer, MockNativeViewHost,
+    NativeHostCall, NativeIslandCapability, NativeIslandError, NativeIslandEvent,
+    NativeIslandManager, NativeIslandUnsupportedReason, NativeTextInputState, NativeViewHost,
 };
 
 pub type Result<T> = std::result::Result<T, Error>;
 
-/// 平台宿主 trait
 pub trait PlatformHost {
-    /// 显示窗口
     fn show_window(&mut self) -> Result<()>;
 
-    /// 运行事件循环
     fn run_event_loop<F>(&mut self, callback: F) -> Result<()>
     where
         F: FnMut(Event) -> bool;
 
-    /// 获取窗口尺寸
     fn window_size(&self) -> (u32, u32);
 
-    /// 请求重绘
     fn request_redraw(&self);
 }
 
-/// 窗口配置
 #[derive(Debug, Clone)]
 pub struct WindowConfig {
     pub title: String,
@@ -49,11 +45,9 @@ impl Default for WindowConfig {
     }
 }
 
-/// 窗口句柄
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct WindowHandle(pub u64);
 
-/// 平台事件
 #[derive(Debug, Clone)]
 pub enum Event {
     Window(WindowEvent),
@@ -61,7 +55,6 @@ pub enum Event {
     Lifecycle(LifecycleEvent),
 }
 
-/// 窗口事件
 #[derive(Debug, Clone)]
 pub enum WindowEvent {
     Resize(u32, u32),
@@ -70,14 +63,12 @@ pub enum WindowEvent {
     Moved(i32, i32),
 }
 
-/// 输入事件
 #[derive(Debug, Clone)]
 pub enum InputEvent {
     Pointer(PointerEvent),
     Keyboard(KeyboardEvent),
 }
 
-/// 指针事件
 #[derive(Debug, Clone)]
 pub struct PointerEvent {
     pub x: f32,
@@ -85,7 +76,6 @@ pub struct PointerEvent {
     pub kind: PointerKind,
 }
 
-/// 指针事件类型
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum PointerKind {
     Down(PointerButton),
@@ -94,7 +84,6 @@ pub enum PointerKind {
     Scroll(i32, i32),
 }
 
-/// 鼠标按钮
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum PointerButton {
     Left,
@@ -102,7 +91,6 @@ pub enum PointerButton {
     Right,
 }
 
-/// 键盘事件
 #[derive(Debug, Clone)]
 pub struct KeyboardEvent {
     pub key: String,
@@ -110,7 +98,6 @@ pub struct KeyboardEvent {
     pub modifiers: Modifiers,
 }
 
-/// 修饰键
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct Modifiers {
     pub shift: bool,
@@ -119,7 +106,6 @@ pub struct Modifiers {
     pub meta: bool,
 }
 
-/// 生命周期事件
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum LifecycleEvent {
     Resumed,
@@ -127,7 +113,6 @@ pub enum LifecycleEvent {
     MemoryWarning,
 }
 
-/// 将 `winit 0.30` 鼠标按钮映射为平台层 [`PointerButton`]。
 pub fn map_winit_mouse_button(button: winit::event::MouseButton) -> Option<PointerButton> {
     match button {
         winit::event::MouseButton::Left => Some(PointerButton::Left),
@@ -137,7 +122,6 @@ pub fn map_winit_mouse_button(button: winit::event::MouseButton) -> Option<Point
     }
 }
 
-/// 将 `winit 0.30` 修饰键状态映射为平台层 [`Modifiers`]。
 pub fn map_winit_modifiers(state: winit::keyboard::ModifiersState) -> Modifiers {
     Modifiers {
         shift: state.shift_key(),

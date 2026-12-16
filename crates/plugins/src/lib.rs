@@ -1,5 +1,8 @@
-//! Ironside 插件协议、清单解析与运行时宿主。
+//! Plugin extension API, manifest validation, capability-gated extension registry, and host runtime.
 
 pub mod api;
+pub mod error;
 pub mod manifest;
 pub mod runtime;
+#[cfg(feature = "wasm-sandbox")]
+pub mod wasm;

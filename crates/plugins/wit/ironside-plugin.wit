@@ -1,0 +1,145 @@
+package ironside:plugin@0.1.0;
+
+interface types {
+    enum log-level {
+        trace,
+        debug,
+        info,
+        warn,
+        error,
+    }
+
+    enum host-error-code {
+        permission-denied,
+        invalid-argument,
+        not-found,
+        revision-conflict,
+        lease-conflict,
+        payload-too-large,
+        extension-point-not-found,
+        host-unavailable,
+        internal,
+    }
+
+    record host-error {
+        code: host-error-code,
+        message: string,
+    }
+
+    record plugin-context {
+        plugin-id: string,
+        host-api-version: string,
+        granted-capabilities: list<string>,
+    }
+
+    record semantic-summary-view {
+        revision: u64,
+        total-nodes: u32,
+        pending-approvals: u32,
+        summary-json: string,
+    }
+
+    record semantic-node-view {
+        key: string,
+        role: string,
+        label: option<string>,
+        value: option<string>,
+        description: option<string>,
+        fallback-summary: option<string>,
+        actions: list<string>,
+        child-keys: list<string>,
+    }
+
+    record action-call {
+        action: string,
+        target: option<string>,
+        params-json: string,
+        expected-revision: option<u64>,
+    }
+
+    record action-applied {
+        revision: u64,
+        output-json: string,
+    }
+
+    record pending-approval-info {
+        approval-id: u64,
+        impact-summary: string,
+    }
+
+    variant action-result {
+        applied(action-applied),
+        pending-approval(pending-approval-info),
+    }
+
+    record contribution-spec {
+        extension-point: string,
+        data-json: string,
+    }
+
+    record native-island-spec {
+        key: string,
+        host-kind: string,
+        title: option<string>,
+        interactive: bool,
+    }
+}
+
+interface semantic-read {
+    use types.{host-error, semantic-node-view, semantic-summary-view};
+
+    observe-summary: func() -> result<semantic-summary-view, host-error>;
+    get-node: func(key: string) -> result<option<semantic-node-view>, host-error>;
+    query-subtree: func(
+        root-key: option<string>,
+        roles: option<list<string>>,
+        offset: u32,
+        limit: option<u32>,
+    ) -> result<string, host-error>;
+}
+
+interface action-dispatch {
+    use types.{action-call, action-result, host-error};
+
+    dispatch: func(call: action-call) -> result<action-result, host-error>;
+}
+
+interface extension-registry {
+    use types.{contribution-spec, host-error};
+
+    register-contribution: func(spec: contribution-spec) -> result<string, host-error>;
+    unregister-contribution: func(contribution-id: string) -> result<_, host-error>;
+    list-extension-points: func() -> result<list<string>, host-error>;
+}
+
+interface native-island {
+    use types.{host-error, native-island-spec};
+
+    declare-island: func(spec: native-island-spec) -> result<_, host-error>;
+    revoke-island: func(key: string) -> result<_, host-error>;
+}
+
+interface diagnostics {
+    use types.{log-level};
+
+    log: func(level: log-level, message: string);
+}
+
+interface lifecycle {
+    use types.{plugin-context};
+
+    on-init: func(ctx: plugin-context) -> result<_, string>;
+    on-activate: func() -> result<_, string>;
+    on-deactivate: func() -> result<_, string>;
+    on-unload: func();
+}
+
+world ironside-plugin {
+    import semantic-read;
+    import action-dispatch;
+    import extension-registry;
+    import native-island;
+    import diagnostics;
+
+    export lifecycle;
+}
