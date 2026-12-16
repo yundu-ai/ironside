@@ -6,7 +6,7 @@ use ironside_core::style::Style;
 use ironside_core::types::{IdGenerator, WidgetId};
 use ironside_core::widget::{Widget, WidgetKind, WidgetTree};
 
-use crate::WidgetMap;
+use crate::{WidgetMap, WidgetSet};
 
 use super::adapter::{ReactiveAdapter, TrackedDependencies};
 
@@ -301,7 +301,7 @@ impl<'a> Reconciler<'a> {
             }
         }
 
-        let mut claimed = HashSet::new();
+        let mut claimed = WidgetSet::default();
         let mut result_ids = Vec::with_capacity(new_children.len());
 
         for (idx, child_node) in new_children.into_iter().enumerate() {

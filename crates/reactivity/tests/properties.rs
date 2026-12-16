@@ -203,4 +203,129 @@ proptest! {
         prop_assert_eq!(outer_hits.get(), outer_after);
         prop_assert_eq!(inner_hits.get(), inner_after);
     }
+
+    /// Multi-subscription observers share a single `SubscriberNode` across all tracked signals;
+    /// cancelling or dropping them across arbitrary interleaved subscribe/cancel cycles must
+    /// unlink every signal slot cleanly while preserving strict FIFO order and slot reuse safety.
+    #[test]
+    fn prop_multi_subscription_shared_node_cancellation_and_slot_reuse(
+        signal_subsets in prop::collection::vec(prop::collection::vec(0usize..5, 2..6), 1..20),
+        cancel_order in prop::collection::vec(0usize..20, 1..20),
+    ) {
+        let signals: Vec<_> = (0i32..5).map(signal).collect();
+        let fired: Rc<RefCell<Vec<usize>>> = Rc::new(RefCell::new(Vec::new()));
+        let mut live: Vec<(usize, std::collections::HashSet<usize>, Subscription)> = Vec::new();
+
+        for (id, subset) in signal_subsets.into_iter().enumerate() {
+            let fired_cb = Rc::clone(&fired);
+            let (_, sub) = with_observer(
+                move || fired_cb.borrow_mut().push(id),
+                || {
+                    for &sig_idx in &subset {
+                        let _ = signals[sig_idx].get();
+                    }
+                },
+            );
+            let unique: std::collections::HashSet<usize> = subset.into_iter().collect();
+            live.push((id, unique, sub));
+        }
+
+        for raw in cancel_order {
+            if !live.is_empty() {
+                let idx = raw % live.len();
+                let (_, _, sub) = live.remove(idx);
+                if raw % 2 == 0 {
+                    sub.unsubscribe();
+                } else {
+                    drop(sub);
+                }
+            }
+            for (sig_idx, sig) in signals.iter().enumerate() {
+                fired.borrow_mut().clear();
+                sig.set(raw as i32 + sig_idx as i32);
+                let expected: Vec<usize> = live
+                    .iter()
+                    .filter(|(_, deps, _)| deps.contains(&sig_idx))
+                    .map(|(id, _, _)| *id)
+                    .collect();
+                let actual = fired.borrow().clone();
+                prop_assert_eq!(actual, expected);
+            }
+        }
+    }
+}
+
+/// Verifies `Subscription::Multi` (shared `SubscriberNode`) under re-entrant self-cancellation,
+/// cross-cancellation during a notification snapshot, and dropping a captured `Subscription`
+/// inside the cancelled callback without `RefCell` borrow conflicts.
+#[test]
+fn multi_subscription_reentrant_self_and_cross_cancel_with_captured_drop() {
+    let sig_a = signal(0i32);
+    let sig_b = signal(0i32);
+    let sig_c = signal(0i32);
+
+    let self_hits = Rc::new(Cell::new(0usize));
+    let victim_hits = Rc::new(Cell::new(0usize));
+    let captured_hits = Rc::new(Cell::new(0usize));
+
+    let self_sub_slot: Rc<RefCell<Option<Subscription>>> = Rc::new(RefCell::new(None));
+    let victim_sub_slot: Rc<RefCell<Option<Subscription>>> = Rc::new(RefCell::new(None));
+
+    // Subscription captured inside victim's callback; dropped when victim's SubscriberNode drops.
+    let captured_hits_cb = Rc::clone(&captured_hits);
+    let captured_sub = sig_a.subscribe(move || {
+        captured_hits_cb.set(captured_hits_cb.get() + 1);
+    });
+
+    // First multi-subscription: cancels itself AND cancels victim during sig_a notification.
+    let self_hits_cb = Rc::clone(&self_hits);
+    let self_sub_cb = Rc::clone(&self_sub_slot);
+    let victim_sub_cb = Rc::clone(&victim_sub_slot);
+    let (_, self_sub) = with_observer(
+        move || {
+            self_hits_cb.set(self_hits_cb.get() + 1);
+            if let Some(sub) = self_sub_cb.borrow_mut().take() {
+                sub.unsubscribe();
+            }
+            if let Some(victim) = victim_sub_cb.borrow_mut().take() {
+                drop(victim);
+            }
+        },
+        || {
+            let _ = sig_a.get();
+            let _ = sig_b.get();
+        },
+    );
+    *self_sub_slot.borrow_mut() = Some(self_sub);
+
+    // Second multi-subscription: also subscribed to sig_a, sig_b, sig_c and owns `captured_sub`.
+    let victim_hits_cb = Rc::clone(&victim_hits);
+    let (_, victim_sub) = with_observer(
+        move || {
+            let _keep_alive = &captured_sub;
+            victim_hits_cb.set(victim_hits_cb.get() + 1);
+        },
+        || {
+            let _ = sig_a.get();
+            let _ = sig_b.get();
+            let _ = sig_c.get();
+        },
+    );
+    *victim_sub_slot.borrow_mut() = Some(victim_sub);
+
+    // Triggering sig_a runs `self_sub` once, which cancels both itself and `victim_sub`
+    // (dropping `captured_sub` cleanly). `victim_sub` must be skipped in this snapshot.
+    sig_a.set(1);
+    assert_eq!(self_hits.get(), 1);
+    assert_eq!(victim_hits.get(), 0);
+    // `captured_sub` was subscribed BEFORE `self_sub`, so it ran once before being dropped.
+    assert_eq!(captured_hits.get(), 1);
+
+    // Subsequent updates on all signals must not fire any cancelled subscriptions.
+    sig_a.set(2);
+    sig_b.set(2);
+    sig_c.set(2);
+    assert_eq!(self_hits.get(), 1);
+    assert_eq!(victim_hits.get(), 0);
+    assert_eq!(captured_hits.get(), 1);
 }

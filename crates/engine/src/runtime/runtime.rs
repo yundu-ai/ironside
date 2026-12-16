@@ -4,7 +4,7 @@ use ironside_core::component::{Component, Event, FocusEvent, Key, KeyboardEvent,
 use ironside_core::types::{Error, IdGenerator, WidgetId};
 use ironside_core::widget::{Widget, WidgetTree};
 
-use crate::WidgetMap;
+use crate::{WidgetMap, WidgetSet};
 
 use super::adapter::ReactiveAdapter;
 use super::change::{ChangeNotifier, ChangeSubscription, WidgetChanges};
@@ -312,7 +312,7 @@ impl Runtime {
             // 按树深度自顶向下排序，保证祖先先于后代重建，避免同一轮刷新中重复构建已被对齐更新或移除的子树。
             dirty_ids.sort_by_key(|&id| (tree.depth(id), id.as_u64()));
 
-            let mut rebuilt_in_pass = HashSet::new();
+            let mut rebuilt_in_pass = WidgetSet::default();
             for id in dirty_ids {
                 if rebuilt_in_pass.contains(&id) {
                     continue;
@@ -325,7 +325,7 @@ impl Runtime {
         self.change_notifier.notify(&changes);
     }
 
-    fn rebuild_widget(&mut self, id: WidgetId, rebuilt_in_pass: &mut HashSet<WidgetId>) {
+    fn rebuild_widget(&mut self, id: WidgetId, rebuilt_in_pass: &mut WidgetSet) {
         self.adapter.unmark_dirty(id);
         let Some(rebuild) = Reconciler::new(
             &self.id_generator,

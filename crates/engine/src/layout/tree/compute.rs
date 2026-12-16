@@ -76,33 +76,50 @@ impl LayoutTree {
         self.constrained_root = Some(root_id);
 
         let available_space = constraints_to_available_space(constraints);
+        let available_space_changed = self.last_available_space != Some(available_space);
 
         let _ = self.taffy.compute_layout_with_measure(
             root_taffy,
             available_space,
             |inputs, _node_id, node_context, taffy_style| {
+                let sizing_mode = inputs.sizing_mode;
+                let input_known = inputs.known_dimensions;
                 taffy::compute_leaf_layout(
                     inputs,
                     taffy_style,
                     |_, _| 0.0,
                     |known_dimensions, available_space| {
-                        // 显式宽高均已确定时无需测量文本内容
-                        if let (Some(w), Some(h)) =
-                            (known_dimensions.width, known_dimensions.height)
-                        {
+                        let Some(ctx) = node_context.as_deref() else {
+                            return taffy::Size::ZERO;
+                        };
+                        let explicit_width = match taffy_style.size.width.expand() {
+                            taffy::ExpandedDimension::Length(w) => Some(w.max(0.0)),
+                            _ => None,
+                        };
+                        let explicit_height = match taffy_style.size.height.expand() {
+                            taffy::ExpandedDimension::Length(h) => Some(h.max(0.0)),
+                            _ => None,
+                        };
+                        // 若当前 sizing_mode 下双轴尺寸均已确定，Taffy 不会用测量结果覆盖最终尺寸，
+                        // 直接跳过文本测量（涵盖 PerformLayout 时 Taffy 传给回调 Size::NONE 的路径，
+                        // 同时在 ContentSize 探测缺失轴时保留真实文本测量以遵守 CSS Flex 自动最小尺寸语义）。
+                        let resolved_w = match sizing_mode {
+                            taffy::SizingMode::InherentSize => input_known.width.or(explicit_width),
+                            taffy::SizingMode::ContentSize => input_known.width,
+                        };
+                        let resolved_h = match sizing_mode {
+                            taffy::SizingMode::InherentSize => {
+                                input_known.height.or(explicit_height)
+                            }
+                            taffy::SizingMode::ContentSize => input_known.height,
+                        };
+                        if let (Some(w), Some(h)) = (resolved_w, resolved_h) {
                             return taffy::Size {
                                 width: w,
                                 height: h,
                             };
                         }
-                        let Some(ctx) = node_context.as_deref() else {
-                            return taffy::Size::ZERO;
-                        };
 
-                        let explicit_width = match taffy_style.size.width.expand() {
-                            taffy::ExpandedDimension::Length(w) => Some(w.max(0.0)),
-                            _ => None,
-                        };
                         let max_width = match (
                             known_dimensions.width,
                             explicit_width,
@@ -125,8 +142,11 @@ impl LayoutTree {
             },
         );
 
-        let force_full =
-            !self.has_computed || self.structure_changed || measurer_changed || style_changed;
+        let force_full = !self.has_computed
+            || self.structure_changed
+            || measurer_changed
+            || style_changed
+            || available_space_changed;
         let ctx = CollectContext {
             taffy: &self.taffy,
             nodes: &self.nodes,
@@ -140,6 +160,7 @@ impl LayoutTree {
             Point::new(0.0, 0.0),
             self.nodes.len(),
         );
+        self.last_available_space = Some(available_space);
         self.has_computed = true;
         self.structure_changed = false;
         self.dirty_subtrees.clear();

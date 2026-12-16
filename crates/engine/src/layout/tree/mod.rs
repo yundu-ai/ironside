@@ -1,6 +1,5 @@
 mod compute;
 
-use std::collections::HashMap;
 use std::hash::BuildHasherDefault;
 
 use ironside_core::geometry::Rect;
@@ -78,10 +77,11 @@ pub struct LayoutTree {
     pub(super) nodes: WidgetMap<NodeEntry>,
     pub(super) text_nodes: WidgetSet,
     pub(super) computed: WidgetMap<ComputedEntry>,
-    pub(crate) transparent_aliases: HashMap<WidgetId, WidgetId>,
+    pub(crate) transparent_aliases: WidgetMap<WidgetId>,
     pub(super) root: Option<WidgetId>,
     pub(super) constrained_root: Option<WidgetId>,
     pub(super) last_measurer_fingerprint: Option<u64>,
+    pub(super) last_available_space: Option<taffy::Size<taffy::AvailableSpace>>,
     pub(super) has_computed: bool,
     pub(super) structure_changed: bool,
     pub(super) dirty_subtrees: WidgetSet,
@@ -98,10 +98,11 @@ impl LayoutTree {
             nodes: WidgetMap::default(),
             text_nodes: WidgetSet::default(),
             computed: WidgetMap::default(),
-            transparent_aliases: HashMap::new(),
+            transparent_aliases: WidgetMap::default(),
             root: None,
             constrained_root: None,
             last_measurer_fingerprint: None,
+            last_available_space: None,
             has_computed: false,
             structure_changed: true,
             dirty_subtrees: WidgetSet::default(),
@@ -208,20 +209,22 @@ impl LayoutTree {
         }
         let children = sanitized_children.as_slice();
 
-        if let Some(existing) = self.nodes.get(&id).cloned() {
-            if existing.children != children {
+        let removed_children = if let Some(existing) = self.nodes.get(&id) {
+            if existing.children.as_slice() != children {
                 self.structure_changed = true;
             }
-            let removed_children: Vec<WidgetId> = existing
+            existing
                 .children
-                .into_iter()
+                .iter()
+                .copied()
                 .filter(|old_child| !seen_children.contains(old_child))
-                .collect();
-            if !removed_children.is_empty() {
-                self.detach_children(&removed_children);
-            }
+                .collect::<Vec<_>>()
         } else {
             self.structure_changed = true;
+            Vec::new()
+        };
+        if !removed_children.is_empty() {
+            self.detach_children(&removed_children);
         }
 
         let mut child_taffy_nodes = Vec::with_capacity(children.len());
@@ -237,17 +240,20 @@ impl LayoutTree {
             }
         }
 
-        if let Some(existing) = self.nodes.get(&id).cloned() {
-            let taffy_style = to_taffy_style(style.as_ref(), existing.parent_is_stack);
-            let _ = self.taffy.set_style(existing.taffy_node, taffy_style);
-            let _ = self.taffy.set_node_context(existing.taffy_node, None);
-            let _ = self
-                .taffy
-                .set_children(existing.taffy_node, &child_taffy_nodes);
+        if let Some((taffy_node, parent_is_stack)) = self
+            .nodes
+            .get(&id)
+            .map(|entry| (entry.taffy_node, entry.parent_is_stack))
+        {
+            let taffy_style = to_taffy_style(style.as_ref(), parent_is_stack);
+            let _ = self.taffy.set_style(taffy_node, taffy_style);
+            let _ = self.taffy.set_node_context(taffy_node, None);
+            let _ = self.taffy.set_children(taffy_node, &child_taffy_nodes);
 
             if let Some(entry) = self.nodes.get_mut(&id) {
                 entry.style = style;
-                entry.children = children.to_vec();
+                entry.children.clear();
+                entry.children.extend_from_slice(children);
             }
             if self.constrained_root == Some(id) {
                 self.constrained_root = None;

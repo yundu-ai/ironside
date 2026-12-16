@@ -1,16 +1,17 @@
 use std::cmp::Reverse;
-use std::collections::{HashMap, HashSet};
 
 use ironside_core::types::WidgetId;
 use ironside_core::widget::{Widget, WidgetChanges, WidgetKind, WidgetTree};
+
+use crate::{WidgetMap, WidgetSet};
 
 use super::tree::LayoutTree;
 
 impl LayoutTree {
     /// 从 `WidgetTree` 全量同步布局节点结构、样式与透明 `Component` 映射，并清理所有过期节点。
     pub fn sync_widget_tree(&mut self, tree: &WidgetTree) {
-        let mut active_concrete = HashSet::new();
-        let mut new_aliases = HashMap::new();
+        let mut active_concrete = WidgetSet::default();
+        let mut new_aliases = WidgetMap::default();
         let mut postorder_concrete = Vec::new();
 
         collect_widget_tree(
@@ -50,8 +51,8 @@ impl LayoutTree {
             return;
         }
 
-        let mut wrappers_to_refresh = HashSet::new();
-        let mut containers_to_refresh = HashSet::new();
+        let mut wrappers_to_refresh = WidgetSet::default();
+        let mut containers_to_refresh = WidgetSet::default();
 
         // 1. 彻底移除所有已卸载节点，同时识别失去布局目标但仍存活的透明包装节点。
         if !changes.removed.is_empty() {
@@ -245,8 +246,8 @@ fn nearest_concrete_ancestor(tree: &WidgetTree, id: WidgetId) -> Option<WidgetId
 fn collect_ancestors_to_refresh(
     tree: &WidgetTree,
     id: WidgetId,
-    wrappers_to_refresh: &mut HashSet<WidgetId>,
-    containers_to_refresh: &mut HashSet<WidgetId>,
+    wrappers_to_refresh: &mut WidgetSet,
+    containers_to_refresh: &mut WidgetSet,
 ) {
     let Some(mut current) = tree.get(id).and_then(Widget::parent) else {
         return;
@@ -277,8 +278,8 @@ fn collect_widget_tree(
     tree: &WidgetTree,
     id: WidgetId,
     remaining_steps: usize,
-    active_concrete: &mut HashSet<WidgetId>,
-    aliases: &mut HashMap<WidgetId, WidgetId>,
+    active_concrete: &mut WidgetSet,
+    aliases: &mut WidgetMap<WidgetId>,
     postorder_concrete: &mut Vec<WidgetId>,
 ) {
     if remaining_steps == 0 {

@@ -79,7 +79,10 @@ impl SubscriberList {
             self.slots[idx] = Slot::Occupied(entry);
             idx as u32
         } else {
-            let idx = u32::try_from(self.slots.len()).expect("subscriber count exceeds u32::MAX");
+            let idx = u32::try_from(self.slots.len())
+                .ok()
+                .filter(|&i| i != NONE)
+                .expect("subscriber count exceeds u32::MAX - 1");
             self.slots.push(Slot::Occupied(entry));
             idx
         };
