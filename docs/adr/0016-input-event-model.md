@@ -15,7 +15,7 @@
 - **指针**：`PointerEvent` 增加 `kind: PointerEventKind`（`Down`、`Up`、`Move`、`Enter`、`Leave`、`Cancel`）、`pointer_type`（`Mouse`、`Touch`、`Pen`）、`pointer_id`、`click_count`（双击即 `Down` 且 `click_count == 2`）和 `modifiers`。保留 `button`。坐标统一为逻辑坐标（ADR-0009）。
 - **滚轮**：新增 `Event::Wheel(WheelEvent)`，携带 `delta: ScrollDelta`（`Lines(x, y)` 或 `Pixels(x, y)`）、`position`、`modifiers`。
 - **IME**：新增 `Event::Ime(ImeEvent)`，变体对齐 winit 0.30 的 `Ime`：`Enabled`、`Preedit { text, cursor }`、`Commit(String)`、`Disabled`。终端的 bracketed paste 和移动端软键盘提交的文本也统一映射为 `Commit`，文本控件只需要处理一种「外部提交文本」。
-- **操作系统拖放**：新增 `Event::ExternalDrop(ExternalDropEvent)`，变体为 `Hover { payload, position }`、`Drop { payload, position }`、`Cancel`。`payload` 是 `DropPayload::Files(Vec<PathBuf>)`，预留 `Text`、`Url` 变体（见已定事项 1）。
+- **操作系统拖放**：新增 `Event::ExternalDrop(ExternalDropEvent)`，变体为 `Hover { payload, position }`、`Drop { payload, position }`、`Cancel`。`payload` 是 `DropPayload::Files(Vec<DroppedFile>)`（`DroppedFile` 含 `name`、可选 `path`、可选 `size` 与宿主分配的 `handle`，浏览器里拖入的文件没有路径，见 ADR-0018 决策 5），预留 `Text`、`Url` 变体（见已定事项 1）。
 - **键**：`Key` 增加 `Delete`、`Home`、`End`、`PageUp`、`PageDown`、`Insert`、`Space`、`F(u8)`（1–24）。
 
 ### 2. 快捷键语义（`ironside-engine`）
@@ -24,7 +24,7 @@
 
 ### 3. 剪贴板 seam
 
-在 `ironside-core` 定义纯 trait `Clipboard { fn read_text(&self) -> Option<String>; fn write_text(&self, text: &str); }`。`ironside-engine` 提供内存实现，供离线测试使用。运行时通过上下文把剪贴板交给控件。应用在示例中用 `arboard` 实现这个 trait（`arboard` 只作为示例的 dev-dependency）。
+在 `ironside-core` 定义纯 trait `Clipboard { fn read_text(&self) -> ClipboardText; fn write_text(&self, text: &str); }`。`ClipboardText` 为 `Ready(Option<String>)` 或 `Deferred`；返回 `Deferred` 时，宿主稍后用 `Ime::Commit` 送来粘贴文本（浏览器读取剪贴板是异步的，见 ADR-0018 决策 5）。`ironside-engine` 提供内存实现，供离线测试使用。运行时通过上下文把剪贴板交给控件。应用在示例中用 `arboard` 实现这个 trait（`arboard` 只作为示例的 dev-dependency）。
 
 ### 4. 分发规则（`ironside-engine` runtime）
 

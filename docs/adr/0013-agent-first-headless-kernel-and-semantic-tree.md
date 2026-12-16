@@ -11,7 +11,7 @@
 5. **统一 `Capability` 与原生 `Approval`**：AI Agent 与 **Plugin** 共用一套 Default-Deny **Capability** 策略引擎；触发确认策略的高风险 **Action** 在内核原生挂起为 **Approval** 单，可由任意附着的人类渲染面裁决，无头环境下按预设策略处理。
 6. **Sans-I/O 核与 OS 主线程渲染投影**：**Agent Kernel** 核心状态机零线程、零系统 I/O、零 `tokio` 绑定，仅通过可选 feature 暴露轻量异步 `KernelHandle`。桌面/终端渲染面作为响应式投影客户端运行在各自宿主主线程，通过 `EventLoopProxy` 或多路事件循环异步唤醒重绘；`ironside-reactivity` 继续服务本地视图状态并保持零依赖。
 7. **语义优先编程范式（`KernelApp`）与持久化抽象**：应用以零 UI 依赖的 **KernelApp** 为一等入口，附着渲染面时提供开箱即用的默认视图映射，并允许按 **SemanticKey** 注册自定义 **Component** 覆盖视觉呈现。事件日志与快照通过可插拔存储 Trait 抽象，内置内存窗口与 NDJSON 导入/导出，支持基于 `last_revision` 的断线补丁追赶。
-8. **修订第三方插件技术边界**：Ironside 官方核心、官方 **Renderer** 与标准 Plugin API 坚守零 HTML/CSS/DOM/WebView 红线；同时明确允许用户侧第三方 **Plugin** 按自身需求通过 **Native View Island** 等受控宿主边界接入外部技术栈，不再对用户私有插件做一刀切禁止。
+8. **修订第三方插件技术边界**：Ironside 官方核心、官方 **Renderer** 与标准 Plugin API 坚守零 HTML/CSS/DOM/WebView 红线；同时明确允许用户侧第三方 **Plugin** 按自身需求通过 **Native View Island** 等受控宿主边界接入外部技术栈，不再对用户私有插件做一刀切禁止。浏览器 **Platform Host**（ADR-0018）可以把 `<canvas>` 与 DOM 输入事件当作宿主管道，但界面不使用 HTML 元素、CSS 或 DOM 布局渲染，不构成对本红线的例外。
 
 ## Considered Options
 

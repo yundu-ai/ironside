@@ -265,3 +265,41 @@ adownloadmanager（下称 ADM，路径 `/Users/cyrus/codes/hubs/adownloadmanager
 **ironside 官网图标**（`apps/web/public/icons/`，12 个品牌图标）：`Strict` 下 5 / 12 通过。缺失：`<defs>`/`<use>`/`<symbol>`（cargo）、渐变 `fill="url(#...)"`（file-rust、linux-tux，硬错误）、`<filter>`（linux-tux）、`fill-rule`、`opacity`、`stroke-miterlimit`，以及 `data-*` 属性。这些是官网用的多色品牌图标，不在 ADM 界面需求范围内，列出来仅供参考。
 
 **结论**：要让 ADM 图标全部通过，至少需要：`currentColor`（导入时保留为「继承文字颜色」，绘制时由 **Widget** 的 `color` 决定）、`stroke-linecap`/`stroke-linejoin`、`polyline`/`polygon`/`ellipse`、`rect` 的 `rx`/`ry`。这些放进阶段 5 的图标工单。`currentColor` 需要改动 `ironside-core` 的 `VectorPrimitive` 颜色类型（`Option<Color>` 改为能表达「继承」的枚举），属于破坏性变更，跟 0.5.0 一起做。
+
+### 2026-12-16 新增需求：WebAssembly 支持（用户要求）
+
+用户要求 ironside 支持 wasm，范围是三档全部要做：无头层可编译可运行、浏览器界面、WASI 组件。已安装 `wasm32-unknown-unknown` 目标并实测了全部 crate，结论与方案见 `docs/adr/0018-webassembly-support.md`（状态：提议，待确认）。要点：
+
+- 第 1–3 层、`ironside-protocol`、`ironside-plugins`、`ironside-render-gpu` 在两个 wasm 目标上都能编译；`ironside-render-terminal`（crossterm）和 `ironside-ui` 两个目标都编译失败，`ironside-platform` 在 `wasm32-wasip2` 上编译失败。
+- 能编译不等于能运行：`KernelHandle::spawn` 会创建线程，`.wait()` 会阻塞；GPU 初始化用 `pollster::block_on`；浏览器没有系统字体。这三处在浏览器里都会 panic 或卡死。
+- 会修订 ADR-0016 的剪贴板（读取改为可延迟）和拖放（文件不再假设有路径）。
+
+### 2026-12-16 ADR-0018 评审结论与交接：实施顺序
+
+**ADR-0018 已批准**，6 个待决问题全部按推荐方案执行。用户补充了定位：**ironside 只负责跨端跨平台，不负责 web 端**；浏览器只是 wasm 必需的一个 **Platform Host**，浏览器相关依赖只在 wasm 目标下、只在必需的模块中引入（ADR-0018 决策 0）。ADR-0013 第 8 条和 ADR-0016 的剪贴板、拖放类型已按 ADR-0018 决策 5 修订。
+
+**阶段 0 完成**：ADR-0015、0016、0017、0018 均已批准并加入 `apps/web` 中英双语 ADR 索引。工单 01–05 为 `done`。按用户要求，本会话只记录工单，实现交给后续 agent。
+
+**工单清单**：`issues/06`–`issues/45`，共 40 个，均为 `ready-for-agent`。06–40 对应 spec 阶段 1–5，41–45 对应 wasm 支持。
+
+**按依赖分层的实施顺序**（同一层内的工单彼此没有依赖，可以并行；每个工单的 `Blocked by:` 是准确的依赖）：
+
+| 层 | 工单 |
+| --- | --- |
+| 0 | 41 wasm 无头层与门禁（**建议最先做**，之后每个工单都能跑 wasm 门禁）、06 输入事件类型、07 新建 `ironside-widget` 并迁入 `semantic_surface`、18 不审计 Action、42 GPU 异步初始化 |
+| 1 | 08 指针生命周期与悬停、09 运行时时钟、11 剪贴板与快捷键表、15 绝对定位与锚定、19 组件语义投影、36 SVG 图标子集、45 WASI 命令组件 |
+| 2 | 10 宿主输入映射、20 声明式宏、22 进度控件、30 盒模型视觉与 Grid |
+| 3 | 12 文本控件、13 滚动、26 多窗口、31 文本样式与光标、32 过渡动画、40 外部 URL/文本拖放、43 浏览器宿主 |
+| 4 | 14 虚拟列表、16 覆盖层栈、27 宿主扩展点、28 跨线程更新、34 富文本与可选中文本、35 GPU 文本一致性、39 移动端输入 |
+| 5 | 17 原生控件岛隐藏、21 表单控件、29 桌面集成示例、44 浏览器示例 |
+| 6 | 23 选项卡与树、24 数据表格、37 界面测试 Seam 文档 |
+| 7 | 25 默认映射改用控件库、38 性能基准 |
+| 8 | 33 运行时主题切换 |
+
+阶段 6 验收示例和阶段 7 发布还没有拆工单。前面的工单完成后，再按本 spec 和 ADR-0018 已定事项 5（浏览器上去掉托盘、多窗口、`rfd`、关闭隐藏）拆分。
+
+**给实现者的注意事项**：
+- 工单 06、19、36 以及 ADR-0016、0017 中的类型变更都是破坏性的，统一在 0.5.0 中发布。按约束，**修改发布流程或发版前要先问用户**。
+- 工单 07 新增 2 个 crate，Workspace 从 11 包变为 13 包。要同步 `.agents/rules/ironside-architecture.md`、ADR-0014 包清单、GLOSSARY、`README*.md`、`apps/web` 双语 crate 清单与可发布包数量，以及 `crates/xtask` 的发版拓扑。
+- 只能读取 ADM 的图标（用户已允许），不得读写或依赖 ADM 的其他代码；验收示例只用虚构数据。阶段 0 的图标核对脚本在 `/tmp/adm-icon-check/`，这是临时目录，可能已经被清理。
+- `apps/web` 的 `oxlint` 在 HEAD 上就有 4 个 warning（`src/lib/mesh-renderer.ts`、`src/lib/mesh3d.ts`、`src/components/site/cursor.tsx`），不是本次引入的。要不要修，由用户决定。

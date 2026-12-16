@@ -25,10 +25,10 @@ describe("bilingual docs catalog", () => {
     expect(getDocBySlug("missing", "zh-CN")).toBeUndefined()
   })
 
-  it("includes ADR-013 through ADR-017 in both languages", () => {
+  it("includes ADR-013 through ADR-018 in both languages", () => {
     const enAdrRows = getDocBySlug("adrs", "en")?.sections[0]?.table?.rows ?? []
     const zhAdrRows = getDocBySlug("adrs", "zh-CN")?.sections[0]?.table?.rows ?? []
-    for (const id of ["ADR-013", "ADR-014", "ADR-015", "ADR-016", "ADR-017"]) {
+    for (const id of ["ADR-013", "ADR-014", "ADR-015", "ADR-016", "ADR-017", "ADR-018"]) {
       expect(enAdrRows.some((row) => row[0] === id)).toBe(true)
       expect(zhAdrRows.some((row) => row[0] === id)).toBe(true)
     }

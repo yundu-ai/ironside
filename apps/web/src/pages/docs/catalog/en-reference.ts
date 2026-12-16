@@ -212,11 +212,11 @@ export const DOC_PAGES_EN_REFERENCE: DocPage[] = [
     order: 8,
     tag: "08 // DECISIONS",
     title: "Architecture Decision Records",
-    summary: "Complete index of ADR-001 through ADR-017 stored under docs/adr/ in the repository.",
+    summary: "Complete index of ADR-001 through ADR-018 stored under docs/adr/ in the repository.",
     sections: [
       {
         id: "adr-catalog",
-        heading: "ADR-001 to ADR-017 index",
+        heading: "ADR-001 to ADR-018 index",
         paragraphs: [
           "Every major architectural boundary in Ironside is recorded in docs/adr/ with rationale, options considered and consequences.",
         ],
@@ -279,6 +279,11 @@ export const DOC_PAGES_EN_REFERENCE: DocPage[] = [
               "ADR-017",
               "Overlay stack, absolute positioning, and anchored placement",
               "docs/adr/0017-overlay-stack-and-layering.md",
+            ],
+            [
+              "ADR-018",
+              "WebAssembly support: headless layers, browser host, and WASI components",
+              "docs/adr/0018-webassembly-support.md",
             ],
           ],
         },

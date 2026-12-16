@@ -184,11 +184,11 @@ export const DOC_PAGES_ZH_REFERENCE: DocPage[] = [
     order: 8,
     tag: "08 // 架构决策",
     title: "架构决策记录（ADR）",
-    summary: "仓库 docs/adr/ 目录下 ADR-001 至 ADR-017 完整架构决策索引。",
+    summary: "仓库 docs/adr/ 目录下 ADR-001 至 ADR-018 完整架构决策索引。",
     sections: [
       {
         id: "adr-catalog",
-        heading: "ADR-001 至 ADR-017 索引",
+        heading: "ADR-001 至 ADR-018 索引",
         paragraphs: ["Ironside 的每一项核心架构边界均在 docs/adr/ 中记录了背景、候选方案取舍与决策影响。"],
         table: {
           headers: ["编号", "决策主题", "源文件"],
@@ -242,6 +242,7 @@ export const DOC_PAGES_ZH_REFERENCE: DocPage[] = [
               "docs/adr/0016-input-event-model.md",
             ],
             ["ADR-017", "覆盖层栈、绝对定位与锚定定位", "docs/adr/0017-overlay-stack-and-layering.md"],
+            ["ADR-018", "WebAssembly 支持：无头层、浏览器宿主与 WASI 组件", "docs/adr/0018-webassembly-support.md"],
           ],
         },
       },
