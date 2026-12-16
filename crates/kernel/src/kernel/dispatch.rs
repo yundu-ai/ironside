@@ -1,368 +1,411 @@
 use ironside_core::agent::{
-    ActionDescriptor, ActionError, ActionLogEntry, ActionLogOutcome, ActionOutcome, ActionRequest,
-    ActionRisk, ApprovalId, ApprovalRecord, CapabilityEffect, DispatchOutcome, EditLease,
-    HeadlessApprovalPolicy, LeaseConflictPolicy, Revision, RevisionPatch,
+    ActionDescriptor, ActionError, ActionLogOutcome, ActionRequest, ActionRisk, ApprovalId,
+    CapabilityEffect, DispatchOutcome, LeaseConflictPolicy,
 };
-use ironside_core::semantic::SemanticKey;
 
 use crate::app::KernelApp;
-use crate::observe::compute_rfc6902_patch;
-use crate::store::{EventStore, SnapshotStore};
+use crate::store::KernelStore;
+use crate::trace::{
+    ActionFinishContext, ActionFinishOutcome, ActionStage, ActionStageOutcome, ActionStartContext,
+    KernelTraceObserver, KernelTraceSpanToken, ParamsMetadata, TraceDiagnostic, action_error_code,
+};
 
 use super::AgentKernel;
 
-impl<A: KernelApp, E: EventStore, S: SnapshotStore> AgentKernel<A, E, S> {
-    /// 固定 6 步单写者确定性管线，所有成功、挂起与拒绝均记入 `ActionLog`。
-    pub fn dispatch(&mut self, request: ActionRequest) -> Result<DispatchOutcome, ActionError> {
+#[derive(Default)]
+struct DispatchTraceState {
+    risk: Option<ActionRisk>,
+    capability_effect: Option<CapabilityEffect>,
+    lease_conflict: bool,
+    lease_escalated: bool,
+    approval_id: Option<ApprovalId>,
+    patch_op_count: Option<usize>,
+}
+
+impl<A: KernelApp, St: KernelStore> AgentKernel<A, St> {
+    /// Fixed 6-step single-writer deterministic pipeline; every applied, pending, or rejected
+    /// request is normalized for W3C Trace Context and atomically recorded in `ActionLog`.
+    pub fn dispatch(&mut self, mut request: ActionRequest) -> Result<DispatchOutcome, ActionError> {
         self.leases.purge_expired(self.clock);
         self.approvals.expire_due(self.clock);
 
-        match self.dispatch_inner(&request) {
-            Ok(outcome) => Ok(outcome),
+        let observer = self.trace_observer.clone();
+        let rev_before = self.revision;
+
+        // Enforce W3C Trace Context Level 1 normalization at kernel entry so invalid inputs
+        // never block business execution and never pollute ActionLog.
+        let (normalized_trace, parsed_parent) = match request.trace.take() {
+            Some(raw) => {
+                let out = raw.normalize();
+                if let Some(obs) = observer.as_ref() {
+                    for err in &out.diagnostics {
+                        obs.on_invalid_trace(&TraceDiagnostic::from_error(*err));
+                    }
+                }
+                (out.normalized, out.parsed_parent)
+            }
+            None => (None, None),
+        };
+        request.trace = normalized_trace;
+
+        let descriptor = self
+            .app
+            .actions()
+            .into_iter()
+            .find(|desc| desc.name == request.action);
+
+        let mut trace_state = DispatchTraceState {
+            risk: descriptor.as_ref().map(|d| d.risk),
+            ..DispatchTraceState::default()
+        };
+
+        let span_token = observer.as_ref().and_then(|obs| {
+            let start_ctx = ActionStartContext {
+                app: &self.metadata,
+                action: &request.action,
+                risk: trace_state.risk,
+                actor: &request.actor,
+                target: request.target.as_ref(),
+                expected_revision: request.expected_revision,
+                revision_before: rev_before,
+                params: ParamsMetadata::from_value(&request.params),
+                parent_trace: request.trace.as_ref(),
+                parsed_parent,
+            };
+            obs.start_action_span(&start_ctx)
+        });
+
+        if let Some(eff_trace) = span_token
+            .as_ref()
+            .and_then(|tok| tok.effective_trace.as_ref())
+            && let Some(canon) = eff_trace.normalize().normalized
+        {
+            request.trace = Some(canon);
+        }
+
+        let mut result = self.dispatch_inner(
+            &request,
+            descriptor,
+            observer.as_deref(),
+            span_token.as_ref(),
+            &mut trace_state,
+        );
+
+        if let Err(err) = &result
+            && !matches!(err, ActionError::StorageFailed { .. })
+            && let Err(store_err) = self.persist_non_mutating_entry(
+                &request,
+                ActionLogOutcome::Rejected { error: err.clone() },
+            )
+        {
+            result = Err(store_err);
+        }
+
+        if let (Some(obs), Some(token)) = (observer.as_ref(), span_token) {
+            let (finish_outcome, error_code) = match &result {
+                Ok(DispatchOutcome::Applied(_)) => (ActionFinishOutcome::Applied, None),
+                Ok(DispatchOutcome::PendingApproval(_)) => {
+                    (ActionFinishOutcome::PendingApproval, None)
+                }
+                Err(err) => (ActionFinishOutcome::Rejected, Some(action_error_code(err))),
+            };
+            let finish_ctx = ActionFinishContext {
+                app: &self.metadata,
+                action: &request.action,
+                risk: trace_state.risk,
+                actor: &request.actor,
+                target: request.target.as_ref(),
+                expected_revision: request.expected_revision,
+                revision_before: rev_before,
+                revision_after: self.revision,
+                outcome: finish_outcome,
+                capability_effect: trace_state.capability_effect,
+                lease_conflict: trace_state.lease_conflict,
+                lease_escalated: trace_state.lease_escalated,
+                approval_id: trace_state.approval_id,
+                patch_op_count: trace_state.patch_op_count,
+                error_code,
+            };
+            obs.finish_action_span(token, &finish_ctx);
+        }
+
+        result
+    }
+
+    fn dispatch_inner(
+        &mut self,
+        request: &ActionRequest,
+        descriptor: Option<ActionDescriptor>,
+        observer: Option<&dyn KernelTraceObserver>,
+        token: Option<&KernelTraceSpanToken>,
+        trace_state: &mut DispatchTraceState,
+    ) -> Result<DispatchOutcome, ActionError> {
+        let descriptor = match self.validate_stage(request, descriptor) {
+            Ok(desc) => {
+                emit_stage(
+                    observer,
+                    token,
+                    ActionStage::Validate,
+                    ActionStageOutcome::status("ok"),
+                );
+                desc
+            }
             Err(err) => {
-                self.record_log(
-                    &request,
-                    self.revision,
-                    self.revision,
-                    ActionLogOutcome::Rejected { error: err.clone() },
-                    None,
+                emit_rejected(observer, token, ActionStage::Validate, &err);
+                return Err(err);
+            }
+        };
+
+        let effect = self.config.policy.evaluate(
+            &request.actor,
+            &descriptor.name,
+            descriptor.risk,
+            request.target.as_ref(),
+        );
+        trace_state.capability_effect = Some(effect);
+        if effect == CapabilityEffect::Deny {
+            let err = ActionError::PermissionDenied {
+                actor: request.actor.clone(),
+                action: descriptor.name,
+                reason: "blocked by Default-Deny capability policy".to_string(),
+            };
+            emit_stage(
+                observer,
+                token,
+                ActionStage::Capability,
+                ActionStageOutcome {
+                    capability_effect: Some(effect),
+                    error_code: Some(action_error_code(&err)),
+                    ..ActionStageOutcome::status("rejected")
+                },
+            );
+            return Err(err);
+        }
+        emit_stage(
+            observer,
+            token,
+            ActionStage::Capability,
+            ActionStageOutcome {
+                capability_effect: Some(effect),
+                ..ActionStageOutcome::status("ok")
+            },
+        );
+
+        match request.expected_revision {
+            Some(expected) if expected != self.revision => {
+                let err = ActionError::RevisionConflict {
+                    expected,
+                    current: self.revision,
+                };
+                emit_stage(
+                    observer,
+                    token,
+                    ActionStage::Concurrency,
+                    ActionStageOutcome {
+                        expected_revision: Some(expected),
+                        revision_before: Some(self.revision),
+                        error_code: Some(action_error_code(&err)),
+                        ..ActionStageOutcome::status("conflict")
+                    },
+                );
+                return Err(err);
+            }
+            Some(expected) => emit_stage(
+                observer,
+                token,
+                ActionStage::Concurrency,
+                ActionStageOutcome {
+                    expected_revision: Some(expected),
+                    revision_before: Some(self.revision),
+                    ..ActionStageOutcome::status("ok")
+                },
+            ),
+            None => emit_stage(
+                observer,
+                token,
+                ActionStage::Concurrency,
+                ActionStageOutcome {
+                    revision_before: Some(self.revision),
+                    ..ActionStageOutcome::status("skipped")
+                },
+            ),
+        }
+
+        let mut lease_escalation_reason: Option<String> = None;
+        if let Some(conflict) = self.find_lease_conflict(request, descriptor.risk) {
+            trace_state.lease_conflict = true;
+            match self.config.lease_conflict_policy {
+                LeaseConflictPolicy::Reject => {
+                    let err = ActionError::LeaseConflict {
+                        target: conflict.target,
+                        held_by: conflict.holder,
+                        expires_at: conflict.expires_at,
+                    };
+                    emit_stage(
+                        observer,
+                        token,
+                        ActionStage::EditLease,
+                        ActionStageOutcome {
+                            lease_conflict: Some(true),
+                            error_code: Some(action_error_code(&err)),
+                            ..ActionStageOutcome::status("rejected")
+                        },
+                    );
+                    return Err(err);
+                }
+                LeaseConflictPolicy::EscalateToApproval => {
+                    trace_state.lease_escalated = true;
+                    lease_escalation_reason = Some(format!(
+                        "conflicts with active edit lease on `{}` held by `{}`",
+                        conflict.target, conflict.holder.id
+                    ));
+                    emit_stage(
+                        observer,
+                        token,
+                        ActionStage::EditLease,
+                        ActionStageOutcome {
+                            lease_conflict: Some(true),
+                            ..ActionStageOutcome::status("escalated")
+                        },
+                    );
+                }
+            }
+        } else {
+            emit_stage(
+                observer,
+                token,
+                ActionStage::EditLease,
+                ActionStageOutcome {
+                    lease_conflict: Some(false),
+                    ..ActionStageOutcome::status("ok")
+                },
+            );
+        }
+
+        if effect == CapabilityEffect::RequireApproval || lease_escalation_reason.is_some() {
+            match self.handle_approval_gate(request, &descriptor, lease_escalation_reason) {
+                Ok(Some(pending)) => {
+                    if let Err(err) = self.persist_non_mutating_entry(
+                        request,
+                        ActionLogOutcome::PendingApproval {
+                            approval_id: pending.id,
+                        },
+                    ) {
+                        self.approvals.rollback_pending(pending.id);
+                        emit_rejected(observer, token, ActionStage::ApprovalGate, &err);
+                        return Err(err);
+                    }
+                    trace_state.approval_id = Some(pending.id);
+                    emit_stage(
+                        observer,
+                        token,
+                        ActionStage::ApprovalGate,
+                        ActionStageOutcome {
+                            approval_id: Some(pending.id),
+                            ..ActionStageOutcome::status("pending")
+                        },
+                    );
+                    return Ok(DispatchOutcome::PendingApproval(Box::new(pending)));
+                }
+                Ok(None) => emit_stage(
+                    observer,
+                    token,
+                    ActionStage::ApprovalGate,
+                    ActionStageOutcome::status("whitelisted"),
+                ),
+                Err(err) => {
+                    emit_rejected(observer, token, ActionStage::ApprovalGate, &err);
+                    return Err(err);
+                }
+            }
+        } else {
+            emit_stage(
+                observer,
+                token,
+                ActionStage::ApprovalGate,
+                ActionStageOutcome::status("skipped"),
+            );
+        }
+
+        let rev_before = self.revision;
+        match self.commit_action_and_persist(request, |output| ActionLogOutcome::Applied { output })
+        {
+            Ok((outcome, patch)) => {
+                trace_state.patch_op_count = Some(patch.operations.len());
+                emit_stage(
+                    observer,
+                    token,
+                    ActionStage::Commit,
+                    ActionStageOutcome {
+                        revision_before: Some(rev_before),
+                        revision_after: Some(outcome.revision),
+                        patch_op_count: Some(patch.operations.len()),
+                        ..ActionStageOutcome::status("ok")
+                    },
+                );
+                Ok(DispatchOutcome::Applied(outcome))
+            }
+            Err(err) => {
+                emit_stage(
+                    observer,
+                    token,
+                    ActionStage::Commit,
+                    ActionStageOutcome {
+                        revision_before: Some(rev_before),
+                        revision_after: Some(self.revision),
+                        error_code: Some(action_error_code(&err)),
+                        ..ActionStageOutcome::status("rejected")
+                    },
                 );
                 Err(err)
             }
         }
     }
 
-    fn dispatch_inner(&mut self, request: &ActionRequest) -> Result<DispatchOutcome, ActionError> {
-        // 1. 动作目录、目标存在性与前置参数校验
-        let descriptor = self
-            .app
-            .actions()
-            .into_iter()
-            .find(|desc| desc.name == request.action)
-            .ok_or_else(|| ActionError::UnknownAction {
-                action: request.action.clone(),
-            })?;
-
-        if let Some(target) = &request.target
-            && self.semantic_tree.get_by_key(target).is_none()
-        {
-            return Err(ActionError::TargetNotFound {
-                target: target.clone(),
-            });
-        }
-        self.app.validate_params(request)?;
-
-        // 2. 统一 Capability 权限拦截（先挡掉未授权动作，防止越权探测并发版本或活动 EditLease）
-        let effect = self.config.policy.evaluate(
-            &request.actor,
-            &descriptor.name,
-            descriptor.risk,
-            request.target.as_ref(),
-        );
-        if effect == CapabilityEffect::Deny {
-            return Err(ActionError::PermissionDenied {
-                actor: request.actor.clone(),
-                action: descriptor.name,
-                reason: "blocked by Default-Deny capability policy".to_string(),
-            });
-        }
-
-        // 3. 乐观并发检查
-        if let Some(expected) = request.expected_revision
-            && expected != self.revision
-        {
-            return Err(ActionError::RevisionConflict {
-                expected,
-                current: self.revision,
-            });
-        }
-
-        // 4. EditLease 冲突检查（覆盖显式 target、应用推导的受影响节点以及无目标破坏性操作）
-        let mut lease_escalation_reason: Option<String> = None;
-        if let Some(conflict) = self.find_lease_conflict(request, descriptor.risk) {
-            match self.config.lease_conflict_policy {
-                LeaseConflictPolicy::Reject => {
-                    return Err(ActionError::LeaseConflict {
-                        target: conflict.target,
-                        held_by: conflict.holder,
-                        expires_at: conflict.expires_at,
-                    });
-                }
-                LeaseConflictPolicy::EscalateToApproval => {
-                    lease_escalation_reason = Some(format!(
-                        "conflicts with active edit lease on `{}` held by `{}`",
-                        conflict.target, conflict.holder.id
-                    ));
-                }
-            }
-        }
-
-        // 5. 按需挂起原生 Approval（或应用无头审批策略）
-        if effect == CapabilityEffect::RequireApproval || lease_escalation_reason.is_some() {
-            if let Some(pending) =
-                self.handle_approval_gate(request, &descriptor, lease_escalation_reason)?
-            {
-                self.record_log(
-                    request,
-                    self.revision,
-                    self.revision,
-                    ActionLogOutcome::PendingApproval {
-                        approval_id: pending.id,
-                    },
-                    None,
-                );
-                return Ok(DispatchOutcome::PendingApproval(Box::new(pending)));
-            }
-        }
-
-        // 6. 单写者提交、计算 RFC 6902 补丁并递增 Revision
-        let rev_before = self.revision;
-        let (outcome, patch) = self.commit_action(request)?;
-        self.record_log(
-            request,
-            rev_before,
-            outcome.revision,
-            ActionLogOutcome::Applied {
-                output: outcome.output.clone(),
-            },
-            Some(patch),
-        );
-        Ok(DispatchOutcome::Applied(outcome))
-    }
-
-    /// 在确定性重放期间复原原始日志中的 `PendingApproval` 记录（覆盖策略拦截与临时 `EditLease` 升级）。
-    pub(crate) fn replay_pending_approval(
-        &mut self,
-        request: &ActionRequest,
-        expected_id: ApprovalId,
-    ) -> Result<ApprovalRecord, ActionError> {
-        self.leases.purge_expired(self.clock);
-        self.approvals.expire_due(self.clock);
-
-        let descriptor = self
-            .app
-            .actions()
-            .into_iter()
-            .find(|desc| desc.name == request.action)
-            .ok_or_else(|| ActionError::UnknownAction {
-                action: request.action.clone(),
-            })?;
-
-        if let Some(target) = &request.target
-            && self.semantic_tree.get_by_key(target).is_none()
-        {
-            return Err(ActionError::TargetNotFound {
-                target: target.clone(),
-            });
-        }
-        self.app.validate_params(request)?;
-
-        let effect = self.config.policy.evaluate(
-            &request.actor,
-            &descriptor.name,
-            descriptor.risk,
-            request.target.as_ref(),
-        );
-        if effect == CapabilityEffect::Deny {
-            return Err(ActionError::PermissionDenied {
-                actor: request.actor.clone(),
-                action: descriptor.name,
-                reason: "blocked by Default-Deny capability policy".to_string(),
-            });
-        }
-
-        if let Some(expected) = request.expected_revision
-            && expected != self.revision
-        {
-            return Err(ActionError::RevisionConflict {
-                expected,
-                current: self.revision,
-            });
-        }
-
-        let lease_reason = (effect != CapabilityEffect::RequireApproval)
-            .then(|| "replayed lease-escalated approval".to_string());
-        let pending = self
-            .handle_approval_gate(request, &descriptor, lease_reason)?
-            .ok_or_else(|| ActionError::ExecutionFailed {
-                reason: format!(
-                    "replay expected pending approval `{expected_id}`, but headless policy auto-allowed `{}`",
-                    request.action
-                ),
-            })?;
-        if pending.id != expected_id {
-            return Err(ActionError::ExecutionFailed {
-                reason: format!(
-                    "replay approval id mismatch: expected `{expected_id}`, got `{}`",
-                    pending.id
-                ),
-            });
-        }
-
-        self.record_log(
-            request,
-            self.revision,
-            self.revision,
-            ActionLogOutcome::PendingApproval {
-                approval_id: pending.id,
-            },
-            None,
-        );
-        Ok(pending)
-    }
-
-    pub(super) fn find_lease_conflict(
+    fn validate_stage(
         &self,
         request: &ActionRequest,
-        risk: ActionRisk,
-    ) -> Option<EditLease> {
-        if risk == ActionRisk::Read {
-            return None;
-        }
-        let mut affected = self.app.affected_targets(request);
-        if let Some(target) = &request.target
-            && !affected.contains(target)
-        {
-            affected.push(target.clone());
-        }
-        affected
-            .iter()
-            .find_map(|key| {
-                self.leases
-                    .find_conflict(&request.actor, key, self.clock)
-                    .cloned()
-            })
-            .or_else(|| {
-                if affected.is_empty() && risk >= ActionRisk::Destructive {
-                    self.leases
-                        .active_leases(self.clock)
-                        .into_iter()
-                        .find(|lease| lease.holder != request.actor)
-                        .cloned()
-                } else {
-                    None
-                }
-            })
-    }
-
-    fn handle_approval_gate(
-        &mut self,
-        request: &ActionRequest,
-        descriptor: &ActionDescriptor,
-        lease_reason: Option<String>,
-    ) -> Result<Option<ApprovalRecord>, ActionError> {
-        let expires_at = if self.config.human_attached {
-            self.config
-                .default_approval_ttl_ticks
-                .map(|ttl| self.clock.saturating_add(ttl.max(1)))
-        } else {
-            match &self.config.headless_approval_policy {
-                HeadlessApprovalPolicy::ImmediateReject => {
-                    return Err(ActionError::PermissionDenied {
-                        actor: request.actor.clone(),
-                        action: descriptor.name.clone(),
-                        reason: "approval required in headless mode with ImmediateReject policy"
-                            .to_string(),
-                    });
-                }
-                HeadlessApprovalPolicy::WhitelistOrTimeout {
-                    whitelisted_actions,
-                    ttl_ticks,
-                } => {
-                    if lease_reason.is_none()
-                        && whitelisted_actions
-                            .iter()
-                            .any(|allowed| allowed == &descriptor.name)
-                    {
-                        return Ok(None);
-                    }
-                    Some(self.clock.saturating_add((*ttl_ticks).max(1)))
-                }
-                HeadlessApprovalPolicy::PendingWithTimeout { ttl_ticks } => {
-                    Some(self.clock.saturating_add((*ttl_ticks).max(1)))
-                }
-            }
-        };
-
-        let target_label = request
-            .target
-            .as_ref()
-            .map(SemanticKey::as_str)
-            .unwrap_or("<app>");
-        let impact_summary = match lease_reason {
-            Some(reason) => format!(
-                "{} requests `{}` on `{target_label}` ({reason})",
-                request.actor.id, descriptor.name
-            ),
-            None => format!(
-                "{} requests {:?} action `{}` on `{target_label}`",
-                request.actor.id, descriptor.risk, descriptor.name
-            ),
-        };
-
-        Ok(Some(self.approvals.create(
-            request.clone(),
-            descriptor.risk,
-            impact_summary,
-            self.revision,
-            self.clock,
-            expires_at,
-        )))
-    }
-
-    pub(super) fn commit_action(
-        &mut self,
-        request: &ActionRequest,
-    ) -> Result<(ActionOutcome, RevisionPatch), ActionError> {
-        let output = self.app.execute(request)?;
-        let next_tree =
-            self.app
-                .project_semantic_tree()
-                .map_err(|err| ActionError::InvalidSemanticTree {
-                    reason: err.to_string(),
-                })?;
-        let next_revision = self.revision.next();
-        let patch = compute_rfc6902_patch(
-            &self.semantic_tree,
-            &next_tree,
-            self.revision,
-            next_revision,
-        );
-        self.semantic_tree = next_tree.clone();
-        self.revision = next_revision;
-        self.last_patch = Some(patch.clone());
-        self.snapshot_store.save_snapshot(next_revision, next_tree);
-        Ok((
-            ActionOutcome {
-                revision: next_revision,
-                output,
-            },
-            patch,
-        ))
-    }
-
-    pub(super) fn record_log(
-        &mut self,
-        request: &ActionRequest,
-        revision_before: Revision,
-        revision_after: Revision,
-        outcome: ActionLogOutcome,
-        patch: Option<RevisionPatch>,
-    ) {
-        let seq = self.next_log_seq;
-        self.next_log_seq += 1;
-        self.event_store.append(ActionLogEntry {
-            seq,
-            revision_before,
-            revision_after,
-            tick: self.clock,
-            actor: request.actor.clone(),
+        descriptor: Option<ActionDescriptor>,
+    ) -> Result<ActionDescriptor, ActionError> {
+        let descriptor = descriptor.ok_or_else(|| ActionError::UnknownAction {
             action: request.action.clone(),
-            target: request.target.clone(),
-            params: request.params.clone(),
-            outcome,
-            trace: request.trace.clone(),
-            patch,
-        });
+        })?;
+        if let Some(target) = &request.target
+            && self.semantic_tree.get_by_key(target).is_none()
+        {
+            return Err(ActionError::TargetNotFound {
+                target: target.clone(),
+            });
+        }
+        self.app.validate_params(request)?;
+        Ok(descriptor)
     }
+}
+
+fn emit_stage(
+    observer: Option<&dyn KernelTraceObserver>,
+    token: Option<&KernelTraceSpanToken>,
+    stage: ActionStage,
+    outcome: ActionStageOutcome,
+) {
+    if let (Some(obs), Some(tok)) = (observer, token) {
+        obs.on_action_stage(tok, stage, &outcome);
+    }
+}
+
+fn emit_rejected(
+    observer: Option<&dyn KernelTraceObserver>,
+    token: Option<&KernelTraceSpanToken>,
+    stage: ActionStage,
+    err: &ActionError,
+) {
+    emit_stage(
+        observer,
+        token,
+        stage,
+        ActionStageOutcome {
+            error_code: Some(action_error_code(err)),
+            ..ActionStageOutcome::status("rejected")
+        },
+    );
 }

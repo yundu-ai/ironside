@@ -174,14 +174,12 @@ fn summary_collapses_large_collections_while_preserving_focused_path_and_paginat
     let cursor = list_summary.pagination.as_ref().expect("pagination cursor");
     assert_eq!(cursor.parent_key, SemanticKey::new("inv/list").unwrap());
     assert_eq!(cursor.total, 8);
-    // Focused item (item:3) remains visible inside collapsed summary
     assert_eq!(list_summary.children.len(), 1);
     assert_eq!(
         list_summary.children[0].key,
         SemanticKey::new("inv/list/item:3").unwrap()
     );
 
-    // Paginated subtree query filtered by ListItem role
     let page1 = kernel
         .query_subtree(&SubtreeQuery {
             root_key: Some(SemanticKey::new("inv/list").unwrap()),
@@ -217,7 +215,6 @@ fn rfc6902_patches_catch_up_ndjson_replay_and_window_overflow_resync() {
         tracestate: None,
     };
 
-    // 1. Agent adds item
     kernel
         .dispatch(
             ActionRequest::new(
@@ -229,7 +226,6 @@ fn rfc6902_patches_catch_up_ndjson_replay_and_window_overflow_resync() {
         )
         .unwrap();
 
-    // 2. Agent requests destructive remove -> approval -> human approves
     kernel.advance_clock(4);
     let DispatchOutcome::PendingApproval(pending) = kernel
         .dispatch(
@@ -250,8 +246,9 @@ fn rfc6902_patches_catch_up_ndjson_replay_and_window_overflow_resync() {
         )
         .unwrap();
 
-    // 3. Catch up from Revision(0) -> apply RFC 6902 patches -> exact tree equality
-    let catch_up = kernel.catch_up_since(Revision::initial());
+    let catch_up = kernel
+        .catch_up_since(Revision::initial())
+        .expect("catch_up_since succeeds");
     let CatchUpResponse::Patches { from, to, patches } = catch_up else {
         panic!("expected patches, got {catch_up:?}");
     };
@@ -265,22 +262,19 @@ fn rfc6902_patches_catch_up_ndjson_replay_and_window_overflow_resync() {
     }
     assert_eq!(&reconstructed, kernel.semantic_tree());
 
-    // Verify traceparent preserved in ActionLog
-    let log = kernel.action_log();
+    let log = kernel.action_log().expect("action_log succeeds");
     assert_eq!(log.len(), 3);
     assert_eq!(
         log[0].trace.as_ref().and_then(|t| t.traceparent.as_deref()),
         trace.traceparent.as_deref()
     );
 
-    // 4. Export NDJSON & deterministically replay into a brand-new kernel instance
     let ndjson = kernel.export_action_log_ndjson().expect("export ndjson");
     let replayed = replay_action_log_ndjson(InventoryApp::with_items(2), inv_config(64), &ndjson)
         .expect("replay ndjson");
     assert_eq!(replayed.revision(), kernel.revision());
     assert_eq!(replayed.semantic_tree(), kernel.semantic_tree());
 
-    // 5. Small bounded log window overflows -> triggers ResyncRequired
     let mut small = AgentKernel::mount_with_config(InventoryApp::with_items(1), inv_config(2))
         .expect("mount small");
     for idx in 1..=4 {
@@ -292,7 +286,9 @@ fn rfc6902_patches_catch_up_ndjson_replay_and_window_overflow_resync() {
             ))
             .unwrap();
     }
-    let resync = small.catch_up_since(Revision::initial());
+    let resync = small
+        .catch_up_since(Revision::initial())
+        .expect("resync catch_up succeeds");
     assert!(matches!(
         resync,
         CatchUpResponse::ResyncRequired {
@@ -326,7 +322,6 @@ fn async_kernel_handle_supports_multithreaded_dispatch_subscriptions_and_std_fut
         notified_ref.fetch_add(1, Ordering::SeqCst);
     });
 
-    // Multi-threaded concurrent submissions
     let mut workers = Vec::new();
     for worker_idx in 0..4 {
         let h = handle.clone();
@@ -344,7 +339,6 @@ fn async_kernel_handle_supports_multithreaded_dispatch_subscriptions_and_std_fut
         worker.join().expect("worker joined");
     }
 
-    // Poll standard library Future directly without any third-party async runtime
     let mut snap_fut = handle.snapshot();
     let waker = Waker::noop();
     let mut cx = Context::from_waker(waker);
@@ -357,4 +351,164 @@ fn async_kernel_handle_supports_multithreaded_dispatch_subscriptions_and_std_fut
 
     assert_eq!(snap.revision, Revision::new(4));
     assert_eq!(notified.load(Ordering::SeqCst), 4);
+
+    use ironside_core::agent::CapabilityEffect;
+    assert_eq!(
+        handle
+            .evaluate_capability(
+                Actor::agent("worker-0"),
+                "inv.remove".into(),
+                ActionRisk::Destructive,
+                None,
+            )
+            .wait(),
+        CapabilityEffect::RequireApproval
+    );
+    assert_eq!(
+        handle
+            .evaluate_capability(
+                Actor::agent("worker-0"),
+                "unknown.op".into(),
+                ActionRisk::Read,
+                None,
+            )
+            .wait(),
+        CapabilityEffect::Deny
+    );
+
+    let DispatchOutcome::PendingApproval(pending) = handle
+        .dispatch(ActionRequest::new(
+            Actor::agent("worker-0"),
+            "inv.remove",
+            json!({ "id": 1 }),
+        ))
+        .wait()
+        .expect("pending approval created")
+    else {
+        panic!("expected pending approval");
+    };
+    handle
+        .decide_approval(
+            pending.id,
+            Actor::human("alice"),
+            ApprovalDecision::Reject {
+                reason: "keep it".into(),
+            },
+        )
+        .wait()
+        .expect("reject succeeds");
+    let all_approvals = handle.approvals().wait();
+    assert_eq!(all_approvals.len(), 1);
+    assert_eq!(all_approvals[0].id, pending.id);
+    assert!(handle.snapshot().wait().pending_approvals.is_empty());
+}
+
+#[test]
+fn failing_store_commit_returns_storage_failed_without_advancing_kernel_revision() {
+    use ironside_core::agent::ActionLogEntry;
+    use ironside_kernel::{
+        CompactionPolicy, CompactionReport, EventStore, InMemoryKernelStore, KernelStore,
+        PatchRange, SnapshotRecord, SnapshotStore, StoreError, StoreMetadata,
+    };
+
+    struct FaultyStore {
+        inner: InMemoryKernelStore,
+        fail_commits: bool,
+    }
+
+    impl EventStore for FaultyStore {
+        fn append(&mut self, entry: ActionLogEntry) -> Result<(), StoreError> {
+            self.inner.append(entry)
+        }
+        fn entries(&self) -> Result<Vec<ActionLogEntry>, StoreError> {
+            self.inner.entries()
+        }
+        fn oldest_patch_base(&self) -> Result<Option<Revision>, StoreError> {
+            self.inner.oldest_patch_base()
+        }
+        fn patches_since(
+            &self,
+            since: Revision,
+            current: Revision,
+        ) -> Result<PatchRange, StoreError> {
+            self.inner.patches_since(since, current)
+        }
+    }
+
+    impl SnapshotStore for FaultyStore {
+        fn save_snapshot(
+            &mut self,
+            revision: Revision,
+            tree: SemanticTree,
+        ) -> Result<(), StoreError> {
+            self.inner.save_snapshot(revision, tree)
+        }
+        fn latest_snapshot(&self) -> Result<Option<(Revision, SemanticTree)>, StoreError> {
+            self.inner.latest_snapshot()
+        }
+    }
+
+    impl KernelStore for FaultyStore {
+        fn load_metadata(&self) -> Result<Option<StoreMetadata>, StoreError> {
+            self.inner.load_metadata()
+        }
+        fn initialize(
+            &mut self,
+            meta: &StoreMetadata,
+            initial: SnapshotRecord,
+        ) -> Result<(), StoreError> {
+            self.inner.initialize(meta, initial)
+        }
+        fn commit_entry(
+            &mut self,
+            entry: ActionLogEntry,
+            meta: &StoreMetadata,
+            snapshot: Option<SnapshotRecord>,
+        ) -> Result<(), StoreError> {
+            if self.fail_commits {
+                return Err(StoreError::Io {
+                    path: Some("/fake/disk.db".into()),
+                    message: "simulated disk full".into(),
+                });
+            }
+            self.inner.commit_entry(entry, meta, snapshot)
+        }
+        fn latest_snapshot_record(&self) -> Result<Option<SnapshotRecord>, StoreError> {
+            self.inner.latest_snapshot_record()
+        }
+        fn latest_app_state_snapshot(&self) -> Result<Option<SnapshotRecord>, StoreError> {
+            self.inner.latest_app_state_snapshot()
+        }
+        fn compact(&mut self, policy: CompactionPolicy) -> Result<CompactionReport, StoreError> {
+            self.inner.compact(policy)
+        }
+        fn import_entries(
+            &mut self,
+            meta: &StoreMetadata,
+            entries: Vec<ActionLogEntry>,
+        ) -> Result<usize, StoreError> {
+            self.inner.import_entries(meta, entries)
+        }
+    }
+
+    let store = FaultyStore {
+        inner: InMemoryKernelStore::with_capacity(16),
+        fail_commits: true,
+    };
+    let mut kernel =
+        AgentKernel::mount_with_store(InventoryApp::with_items(1), inv_config(16), store)
+            .expect("mount succeeds");
+    let before_tree = kernel.semantic_tree().clone();
+
+    let err = kernel
+        .dispatch(ActionRequest::new(
+            Actor::human("alice"),
+            "inv.add",
+            json!({ "name": "Will Fail" }),
+        ))
+        .unwrap_err();
+    assert!(matches!(err, ActionError::StorageFailed { .. }));
+    assert_eq!(kernel.revision(), Revision::initial());
+    assert_eq!(kernel.semantic_tree(), &before_tree);
+    assert!(kernel.action_log().unwrap().is_empty());
 }

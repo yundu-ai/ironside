@@ -1,11 +1,3 @@
-//! State-machine property tests for `AgentKernel` invariants:
-//! - Monotonic `Revision` & `LogicalTick`
-//! - Exact RFC 6902 patch roundtrip (`apply_rfc6902_patch(prev, patch) == next`)
-//! - `catch_up_since` reconstruction equivalence
-//! - `EditLease` pairwise mutual exclusion and `affected_targets` enforcement on both dispatch & approve
-//! - `Approval` security (no Agent/Plugin self-approval), TTL >= 1 active-on-creation, terminal monotonicity
-//! - Deterministic `replay_action_log_ndjson` equivalence (including `EscalateToApproval` and `ApprovalStale`)
-
 use std::collections::BTreeMap;
 
 use ironside_core::agent::{
@@ -249,9 +241,6 @@ fn cmd_strategy() -> impl Strategy<Value = Cmd> {
 proptest! {
     #![proptest_config(ProptestConfig::with_cases(64))]
 
-    /// Full AgentKernel state-machine model check:
-    /// verifies RFC 6902 patch exactness, catch-up equivalence, lease mutual exclusion,
-    /// approval security & terminal-state monotonicity, and deterministic NDJSON replay.
     #[test]
     fn prop_agent_kernel_state_machine_and_deterministic_replay(
         cmds in prop::collection::vec(cmd_strategy(), 1..40),
@@ -307,7 +296,6 @@ proptest! {
                         }
                         Ok(DispatchOutcome::PendingApproval(rec)) => {
                             prop_assert_eq!(kernel.revision(), prev_rev);
-                            // Newly created approval must never be immediately expired at creation tick
                             if let Some(exp) = rec.expires_at {
                                 prop_assert!(exp > kernel.clock());
                             }
@@ -369,7 +357,6 @@ proptest! {
                         .is_some_and(|r| r.status == ApprovalStatus::Pending && r.expires_at.is_none_or(|e| kernel.clock() < e));
                     let res = kernel.decide_approval(approval_id, actor.clone(), decision.clone());
 
-                    // Security invariant: Agent/Plugin can never Approve or Reject
                     if matches!(actor.kind, ActorKind::Agent | ActorKind::Plugin)
                         && matches!(decision, ApprovalDecision::Approve { .. } | ApprovalDecision::Reject { .. })
                         && was_pending
@@ -395,12 +382,10 @@ proptest! {
                 }
             }
 
-            // Record snapshot on revision advance
             if kernel.revision() != prev_rev {
                 snapshots.insert(kernel.revision(), kernel.semantic_tree().clone());
             }
 
-            // Invariant: active leases never conflict pairwise
             let leases = kernel.active_leases();
             for i in 0..leases.len() {
                 for j in (i + 1)..leases.len() {
@@ -408,7 +393,6 @@ proptest! {
                 }
             }
 
-            // Invariant: terminal approval statuses never mutate again
             for rec in kernel.approvals() {
                 if let Some(&prev_status) = terminal_approvals.get(&rec.id) {
                     prop_assert_eq!(rec.status, prev_status);
@@ -418,9 +402,8 @@ proptest! {
             }
         }
 
-        // Invariant: catch_up_since reconstructs exact current tree from every historical revision
         for (rev, base_tree) in &snapshots {
-            match kernel.catch_up_since(*rev) {
+            match kernel.catch_up_since(*rev).expect("catch_up_since succeeds") {
                 CatchUpResponse::UpToDate { revision } => {
                     prop_assert_eq!(revision, kernel.revision());
                     prop_assert_eq!(base_tree, kernel.semantic_tree());
@@ -435,13 +418,11 @@ proptest! {
                     prop_assert_eq!(&rebuilt, kernel.semantic_tree());
                 }
                 CatchUpResponse::ResyncRequired { .. } => {
-                    // Window capacity is 512 and sequence <= 40, so resync should not trigger here
                     prop_assert!(false, "unexpected ResyncRequired within capacity");
                 }
             }
         }
 
-        // Invariant: NDJSON deterministic replay reproduces exact revision, SemanticTree, and approvals
         let ndjson = kernel.export_action_log_ndjson().expect("export ndjson");
         let replayed = replay_action_log_ndjson(ModelApp::new(), cfg, &ndjson)
             .expect("deterministic replay succeeds");
@@ -456,8 +437,6 @@ proptest! {
     }
 }
 
-/// Regression for Counterexample #8: approving a pending action whose `target` was omitted
-/// must still enforce `KernelApp::affected_targets` against active `EditLease`s.
 #[test]
 fn approval_enforces_affected_targets_edit_lease_when_target_omitted() {
     let mut kernel = AgentKernel::mount_with_config(
@@ -468,7 +447,6 @@ fn approval_enforces_affected_targets_edit_lease_when_target_omitted() {
     let human = Actor::human("alice");
     let agent = Actor::agent("bot");
 
-    // Agent requests targetless `item.delete` on id=1 -> suspended for approval
     let DispatchOutcome::PendingApproval(pending) = kernel
         .dispatch(ActionRequest::new(agent, "item.delete", json!({ "id": 1 })))
         .unwrap()
@@ -476,13 +454,11 @@ fn approval_enforces_affected_targets_edit_lease_when_target_omitted() {
         panic!("expected PendingApproval");
     };
 
-    // Human acquires EditLease on `app/list/item:1` while approval is pending
     let item_key = SemanticKey::new("app/list/item:1").unwrap();
     kernel
         .acquire_edit_lease(item_key.clone(), human.clone(), 20)
         .unwrap();
 
-    // Approving must detect conflict via `affected_targets` even though `request.target` is None
     let err = kernel
         .decide_approval(
             pending.id,

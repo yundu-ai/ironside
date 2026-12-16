@@ -13,7 +13,7 @@ use ironside_kernel::{
 };
 use serde_json::{Value, json};
 
-const ITEMS: usize = 998; // 1 root + 1 list + 998 items = 1,000 nodes
+const ITEMS: usize = 998;
 
 struct LargeListApp {
     items: Vec<String>,

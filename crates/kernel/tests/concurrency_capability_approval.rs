@@ -186,7 +186,6 @@ fn agent_policy() -> CapabilityPolicy {
 fn enforces_default_deny_for_agent_and_plugin_and_optimistic_concurrency() {
     let mut kernel = AgentKernel::mount(NotesApp::sample()).unwrap();
 
-    // Agent and Plugin are blocked by Default-Deny
     let agent_denied = kernel.dispatch(ActionRequest::new(
         Actor::agent("bot-1"),
         "notes.rename",
@@ -207,7 +206,6 @@ fn enforces_default_deny_for_agent_and_plugin_and_optimistic_concurrency() {
         Err(ActionError::PermissionDenied { .. })
     ));
 
-    // Human advances revision to 1
     let res = kernel
         .dispatch(
             ActionRequest::new(
@@ -221,7 +219,6 @@ fn enforces_default_deny_for_agent_and_plugin_and_optimistic_concurrency() {
     assert!(matches!(res, DispatchOutcome::Applied(_)));
     assert_eq!(kernel.revision(), Revision::new(1));
 
-    // Stale expected_revision fails cleanly without changing state
     let conflict = kernel.dispatch(
         ActionRequest::new(
             Actor::human("bob"),
@@ -269,7 +266,6 @@ fn edit_lease_protects_ancestors_and_expires_deterministically_on_logical_clock(
         .expect("human acquires lease");
     assert_eq!(lease.expires_at, LogicalTick::new(10));
 
-    // Same human holder can keep editing while holding the lease
     let human_edit = kernel.dispatch(
         ActionRequest::new(
             human.clone(),
@@ -280,7 +276,6 @@ fn edit_lease_protects_ancestors_and_expires_deterministically_on_logical_clock(
     );
     assert!(matches!(human_edit, Ok(DispatchOutcome::Applied(_))));
 
-    // Agent trying to overwrite the leased node or delete its ancestor is blocked
     let agent_overwrite = kernel.dispatch(
         ActionRequest::new(
             agent.clone(),
@@ -303,12 +298,10 @@ fn edit_lease_protects_ancestors_and_expires_deterministically_on_logical_clock(
         Err(ActionError::LeaseConflict { .. })
     ));
 
-    // Read actions remain unaffected by edit leases
     let agent_read = kernel
         .dispatch(ActionRequest::new(agent.clone(), "notes.read", json!({})).with_target(item_key));
     assert!(matches!(agent_read, Ok(DispatchOutcome::Applied(_))));
 
-    // Advance logical clock past TTL -> lease auto-purged -> agent write succeeds
     let report = kernel.advance_clock(10);
     assert_eq!(report.expired_leases, vec![title_key.clone()]);
     assert!(kernel.active_leases().is_empty());
@@ -326,7 +319,6 @@ fn edit_lease_protects_ancestors_and_expires_deterministically_on_logical_clock(
 
 #[test]
 fn approval_state_machine_handles_approve_reject_stale_escalation_and_headless_policies() {
-    // 1. Human attached: destructive action suspends -> approved -> executes & advances revision
     let mut kernel = AgentKernel::mount_with_config(
         NotesApp::sample(),
         KernelConfig::default()
@@ -371,7 +363,6 @@ fn approval_state_machine_handles_approve_reject_stale_escalation_and_headless_p
             .is_none()
     );
 
-    // 2. Stale approval guard: another mutation lands before approval -> Approve rejected as stale
     let DispatchOutcome::PendingApproval(stale_req) = kernel
         .dispatch(ActionRequest::new(
             agent.clone(),
@@ -407,7 +398,6 @@ fn approval_state_machine_handles_approve_reject_stale_escalation_and_headless_p
         ApprovalStatus::Cancelled
     );
 
-    // 3. Reject & EscalateToApproval on EditLease
     let mut esc_kernel = AgentKernel::mount_with_config(
         NotesApp::sample(),
         KernelConfig::default()
@@ -445,7 +435,6 @@ fn approval_state_machine_handles_approve_reject_stale_escalation_and_headless_p
     assert_eq!(rejected.approval.status, ApprovalStatus::Rejected);
     assert!(rejected.outcome.is_none());
 
-    // 4. Headless policies: PendingWithTimeout, ImmediateReject, WhitelistOrTimeout
     let mut timeout_kernel = AgentKernel::mount_with_config(
         NotesApp::sample(),
         KernelConfig::default()
@@ -540,7 +529,6 @@ fn blocks_agent_self_approval_targetless_lease_bypass_and_exposes_prefix_authori
     let agent = Actor::agent("bot-1");
     let human = Actor::human("alice");
 
-    // 1. Target-prefix-scoped rule still appears in authorized_actions_for
     let visible: Vec<String> = kernel
         .authorized_actions_for(&agent)
         .into_iter()
@@ -549,7 +537,6 @@ fn blocks_agent_self_approval_targetless_lease_bypass_and_exposes_prefix_authori
     assert!(visible.contains(&"notes.rename".to_string()));
     assert!(visible.contains(&"notes.delete".to_string()));
 
-    // 2. Omitting `target` on destructive action cannot bypass an active EditLease
     let title_key = SemanticKey::new("notes/list/item:1/title").unwrap();
     kernel
         .acquire_edit_lease(title_key.clone(), human.clone(), 20)
@@ -565,7 +552,6 @@ fn blocks_agent_self_approval_targetless_lease_bypass_and_exposes_prefix_authori
     ));
     kernel.release_edit_lease(&title_key, &human);
 
-    // 3. Agent cannot self-approve its own pending approval
     let DispatchOutcome::PendingApproval(pending) = kernel
         .dispatch(ActionRequest::new(
             agent.clone(),
@@ -592,7 +578,6 @@ fn blocks_agent_self_approval_targetless_lease_bypass_and_exposes_prefix_authori
         ApprovalStatus::Pending
     );
 
-    // Original requester may still cancel its own pending approval
     let cancelled = kernel
         .decide_approval(
             pending.id,

@@ -5,7 +5,6 @@ use ironside_core::agent::{
     LogicalTick, Revision,
 };
 
-/// 管理挂起审批单生命周期的确定性状态机表。
 #[derive(Debug, Default)]
 pub struct ApprovalManager {
     next_id: u64,
@@ -20,7 +19,6 @@ impl ApprovalManager {
         }
     }
 
-    /// 新建一条处于 `Pending` 状态的审批单。
     pub fn create(
         &mut self,
         request: ActionRequest,
@@ -50,17 +48,30 @@ impl ApprovalManager {
         record
     }
 
-    /// 读取指定审批单。
+    pub fn rollback_pending(&mut self, id: ApprovalId) {
+        self.records.remove(&id);
+        if id.value().saturating_add(1) == self.next_id {
+            self.next_id = id.value().max(1);
+        }
+    }
+
+    pub fn insert_restored(&mut self, record: ApprovalRecord) {
+        self.next_id = self.next_id.max(record.id.value().saturating_add(1));
+        self.records.insert(record.id, record);
+    }
+
+    pub fn ensure_next_id_above(&mut self, id: ApprovalId) {
+        self.next_id = self.next_id.max(id.value().saturating_add(1));
+    }
+
     pub fn get(&self, id: ApprovalId) -> Option<&ApprovalRecord> {
         self.records.get(&id)
     }
 
-    /// 返回全部审批单列表（按 `ApprovalId` 有序）。
     pub fn all(&self) -> Vec<&ApprovalRecord> {
         self.records.values().collect()
     }
 
-    /// 返回所有处于 `Pending` 状态的审批单。
     pub fn pending(&self) -> Vec<&ApprovalRecord> {
         self.records
             .values()
@@ -68,7 +79,6 @@ impl ApprovalManager {
             .collect()
     }
 
-    /// 推进逻辑时钟并将所有已到期的 `Pending` 审批单转为 `Expired`。
     pub fn expire_due(&mut self, now: LogicalTick) -> Vec<ApprovalId> {
         let mut expired = Vec::new();
         for record in self.records.values_mut() {
@@ -85,7 +95,6 @@ impl ApprovalManager {
         expired
     }
 
-    /// 校验审批单存在且仍处于 `Pending`，返回可变引用。
     pub fn get_pending_mut(&mut self, id: ApprovalId) -> Result<&mut ApprovalRecord, ActionError> {
         let record = self
             .records
@@ -100,7 +109,6 @@ impl ApprovalManager {
         Ok(record)
     }
 
-    /// 记录审批最终状态（`Approved` / `Rejected` / `Cancelled`）。
     pub fn finalize(
         &mut self,
         id: ApprovalId,

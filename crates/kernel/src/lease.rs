@@ -3,7 +3,6 @@ use std::collections::BTreeMap;
 use ironside_core::agent::{ActionError, Actor, EditLease, LogicalTick};
 use ironside_core::semantic::SemanticKey;
 
-/// 管理所有活动 `EditLease` 的确定性逻辑时钟租约表。
 #[derive(Debug, Default)]
 pub struct LeaseManager {
     leases: BTreeMap<SemanticKey, EditLease>,
@@ -16,7 +15,6 @@ impl LeaseManager {
         }
     }
 
-    /// 为指定 `SemanticKey` 申请或续约软性 `EditLease`；若其他主体已持有未过期冲突租约则拒绝。
     pub fn acquire_or_renew(
         &mut self,
         target: SemanticKey,
@@ -43,7 +41,6 @@ impl LeaseManager {
         Ok(lease)
     }
 
-    /// 由持有者显式释放指定节点的 `EditLease`。
     pub fn release(&mut self, target: &SemanticKey, holder: &Actor) -> bool {
         match self.leases.get(target) {
             Some(lease) if &lease.holder == holder => {
@@ -54,7 +51,6 @@ impl LeaseManager {
         }
     }
 
-    /// 清理所有逻辑时刻小于等于 `now` 的已过期租约，返回被清理的节点键列表。
     pub fn purge_expired(&mut self, now: LogicalTick) -> Vec<SemanticKey> {
         let expired: Vec<SemanticKey> = self
             .leases
@@ -67,7 +63,6 @@ impl LeaseManager {
         expired
     }
 
-    /// 查找与 `(actor, target)` 存在同节点/祖先/后代重叠的活动租约。
     pub fn find_conflict(
         &self,
         actor: &Actor,
@@ -79,11 +74,14 @@ impl LeaseManager {
             .find(|lease| lease.is_active_at(now) && lease.conflicts_with(actor, target))
     }
 
-    /// 返回当前全部活动租约快照。
     pub fn active_leases(&self, now: LogicalTick) -> Vec<&EditLease> {
         self.leases
             .values()
             .filter(|lease| lease.is_active_at(now))
             .collect()
+    }
+
+    pub fn clear(&mut self) {
+        self.leases.clear();
     }
 }

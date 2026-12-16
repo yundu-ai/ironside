@@ -9,8 +9,7 @@ use ironside_core::semantic::{NodeId, SemanticNode, SemanticRole, SemanticTree};
 use json_patch::{PatchOperation, patch};
 use serde_json::{Value, json};
 
-/// 生成低开销 `SemanticTree` 摘要视图：
-/// 保留地标、焦点路径与活跃浮层/通知，将超过阈值的长集合折叠为计数与分页句柄。
+/// Builds a collapsed `SemanticSummary`, preserving focus/dialog/alert ancestor paths while folding collections exceeding `collapse_threshold` into pagination cursors.
 pub fn build_summary(
     tree: &SemanticTree,
     revision: Revision,
@@ -99,7 +98,6 @@ fn summarize_node(
     }
 }
 
-/// 按 `SemanticKey` 子树根与角色过滤器执行分页局部观测。
 pub fn query_subtree(
     tree: &SemanticTree,
     revision: Revision,
@@ -155,10 +153,7 @@ fn collect_preorder(tree: &SemanticTree, current: NodeId, out: &mut Vec<Semantic
     }
 }
 
-/// 计算两棵 `SemanticTree` 之间的标准 RFC 6902（JSON Patch）增量补丁。
-///
-/// 采用 `BTreeMap<NodeId, SemanticNode>` 有序双指针归并，跳过未变化节点的 JSON 序列化与通用树 diff，
-/// 仅对发生增删或字段变更的节点生成最小 RFC 6902 操作。
+/// Computes a minimal RFC 6902 JSON Patch between `prev` and `next` via ordered merge over `BTreeMap<NodeId, SemanticNode>`, skipping serialization of unchanged nodes.
 pub fn compute_rfc6902_patch(
     prev: &SemanticTree,
     next: &SemanticTree,
@@ -326,7 +321,7 @@ fn append_node_field_patch(
     push_vec_field_patch(&prefix, "children", &prev.children, &next.children, out);
 }
 
-/// 将标准 RFC 6902 增量补丁应用到 `SemanticTree` 并重新校验索引。
+/// Applies an RFC 6902 `RevisionPatch` to `base` and re-validates and re-indexes the resulting `SemanticTree`.
 pub fn apply_rfc6902_patch(
     base: &SemanticTree,
     revision_patch: &RevisionPatch,

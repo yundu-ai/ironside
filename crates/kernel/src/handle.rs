@@ -1,4 +1,4 @@
-//! 可选跨线程异步 `KernelHandle`（零 `tokio` 依赖，运行时无关的 `std::future::Future` 封装）。
+//! Optional cross-thread async `KernelHandle` (zero `tokio` dependency, runtime-agnostic `Future`).
 
 use std::future::Future;
 use std::pin::Pin;
@@ -7,17 +7,18 @@ use std::task::{Context, Poll, Waker};
 use std::thread;
 
 use ironside_core::agent::{
-    ActionDescriptor, ActionError, ActionLogEntry, ActionRequest, Actor, ApprovalDecision,
-    ApprovalId, ApprovalRecord, CatchUpResponse, DispatchOutcome, EditLease, Revision,
-    RevisionPatch, SemanticSubtree, SemanticSummary, SubtreeQuery,
+    ActionDescriptor, ActionError, ActionLogEntry, ActionRequest, ActionRisk, Actor,
+    ApprovalDecision, ApprovalId, ApprovalRecord, CapabilityEffect, CatchUpResponse,
+    DispatchOutcome, EditLease, Revision, RevisionPatch, SemanticSubtree, SemanticSummary,
+    SubtreeQuery,
 };
 use ironside_core::semantic::{SemanticKey, SemanticTree};
 
 use crate::app::{KernelApp, KernelAppMetadata};
 use crate::kernel::{AgentKernel, ApprovalResolution, ClockAdvanceReport};
-use crate::store::{EventStore, SnapshotStore};
+use crate::store::{CompactionPolicy, CompactionReport, KernelStore, StoreError};
 
-/// 内核变更广播事件（供外部协议适配器与附着 UI 渲染面实时消费）。
+/// Kernel change broadcast event for protocol adapters and attached rendering surfaces.
 #[derive(Debug, Clone, PartialEq)]
 pub struct KernelChangeEvent {
     pub revision: Revision,
@@ -25,7 +26,7 @@ pub struct KernelChangeEvent {
     pub pending_approvals: usize,
 }
 
-/// 跨线程快照读视图。
+/// Cross-thread consistent read snapshot.
 #[derive(Debug, Clone, PartialEq)]
 pub struct KernelSnapshot {
     pub metadata: KernelAppMetadata,
@@ -69,7 +70,7 @@ impl<T> ResponseSlot<T> {
     }
 }
 
-/// 运行时无关的标准库 `Future`，可被任意异步执行器 `.await` 或通过 `.wait()` 同步等待。
+/// Runtime-agnostic standard library `Future` supporting both `.await` and blocking `.wait()`.
 pub struct KernelFuture<T> {
     slot: Arc<ResponseSlot<T>>,
 }
@@ -100,7 +101,7 @@ impl<T> Future for KernelFuture<T> {
 
 type SubscriberEntry = (u64, Box<dyn Fn(&KernelChangeEvent) + Send + Sync>);
 
-/// 取消注册监听回调的 RAII 订阅令牌。
+/// RAII token that unregisters a change subscription when dropped.
 pub struct KernelSubscription {
     id: u64,
     subscribers: Arc<Mutex<Vec<SubscriberEntry>>>,
@@ -117,6 +118,14 @@ impl Drop for KernelSubscription {
 enum KernelCommand {
     Snapshot(Arc<ResponseSlot<KernelSnapshot>>),
     Actions(Option<Actor>, Arc<ResponseSlot<Vec<ActionDescriptor>>>),
+    Approvals(Arc<ResponseSlot<Vec<ApprovalRecord>>>),
+    EvaluateCapability {
+        actor: Actor,
+        action: String,
+        risk: ActionRisk,
+        target: Option<SemanticKey>,
+        reply: Arc<ResponseSlot<CapabilityEffect>>,
+    },
     ObserveSummary(Option<usize>, Arc<ResponseSlot<SemanticSummary>>),
     QuerySubtree(
         SubtreeQuery,
@@ -139,14 +148,21 @@ enum KernelCommand {
         Arc<ResponseSlot<Result<EditLease, ActionError>>>,
     ),
     ReleaseLease(SemanticKey, Actor, Arc<ResponseSlot<bool>>),
-    CatchUp(Revision, Arc<ResponseSlot<CatchUpResponse>>),
+    CatchUp(
+        Revision,
+        Arc<ResponseSlot<Result<CatchUpResponse, StoreError>>>,
+    ),
     AdvanceClock(u64, Arc<ResponseSlot<ClockAdvanceReport>>),
     SetHumanAttached(bool, Arc<ResponseSlot<()>>),
-    ActionLog(Arc<ResponseSlot<Vec<ActionLogEntry>>>),
-    ExportNdjson(Arc<ResponseSlot<Result<String, String>>>),
+    ActionLog(Arc<ResponseSlot<Result<Vec<ActionLogEntry>, StoreError>>>),
+    ExportNdjson(Arc<ResponseSlot<Result<String, StoreError>>>),
+    CompactLog(
+        CompactionPolicy,
+        Arc<ResponseSlot<Result<CompactionReport, StoreError>>>,
+    ),
 }
 
-/// 跨线程共享的 `AgentKernel` 异步单写者句柄（`Clone + Send + Sync`，零 `tokio` 依赖）。
+/// Cross-thread cloneable single-writer handle to an `AgentKernel` (`Clone + Send + Sync`).
 #[derive(Clone)]
 pub struct KernelHandle {
     tx: mpsc::Sender<KernelCommand>,
@@ -155,12 +171,11 @@ pub struct KernelHandle {
 }
 
 impl KernelHandle {
-    /// 启动单写者专属后台循环并返回可跨线程克隆的 `KernelHandle`。
-    pub fn spawn<A, E, S>(mut kernel: AgentKernel<A, E, S>) -> Self
+    /// Spawns a dedicated single-writer worker thread and returns a cloneable `KernelHandle`.
+    pub fn spawn<A, St>(mut kernel: AgentKernel<A, St>) -> Self
     where
         A: KernelApp + Send + 'static,
-        E: EventStore + Send + 'static,
-        S: SnapshotStore + Send + 'static,
+        St: KernelStore + Send + 'static,
     {
         let (tx, rx) = mpsc::channel::<KernelCommand>();
         let subscribers: Arc<Mutex<Vec<SubscriberEntry>>> = Arc::new(Mutex::new(Vec::new()));
@@ -182,7 +197,7 @@ impl KernelHandle {
         }
     }
 
-    /// 订阅内核变更事件（用于唤醒桌面 `EventLoopProxy`、终端多路循环或推送 MCP 通知）。
+    /// Registers a change listener invoked whenever revision or pending approval count changes.
     pub fn subscribe<F>(&self, callback: F) -> KernelSubscription
     where
         F: Fn(&KernelChangeEvent) + Send + Sync + 'static,
@@ -218,6 +233,28 @@ impl KernelHandle {
 
     pub fn actions(&self, actor: Option<Actor>) -> KernelFuture<Vec<ActionDescriptor>> {
         self.send(|r| KernelCommand::Actions(actor, r))
+    }
+
+    /// Returns all approval records across all statuses (pending, approved, rejected, expired, cancelled).
+    pub fn approvals(&self) -> KernelFuture<Vec<ApprovalRecord>> {
+        self.send(KernelCommand::Approvals)
+    }
+
+    /// Evaluates the kernel's unified Default-Deny `CapabilityPolicy` for an actor/action/risk/target.
+    pub fn evaluate_capability(
+        &self,
+        actor: Actor,
+        action: String,
+        risk: ActionRisk,
+        target: Option<SemanticKey>,
+    ) -> KernelFuture<CapabilityEffect> {
+        self.send(|reply| KernelCommand::EvaluateCapability {
+            actor,
+            action,
+            risk,
+            target,
+            reply,
+        })
     }
 
     pub fn observe_summary(
@@ -263,7 +300,10 @@ impl KernelHandle {
         self.send(|r| KernelCommand::ReleaseLease(target, holder, r))
     }
 
-    pub fn catch_up_since(&self, last_revision: Revision) -> KernelFuture<CatchUpResponse> {
+    pub fn catch_up_since(
+        &self,
+        last_revision: Revision,
+    ) -> KernelFuture<Result<CatchUpResponse, StoreError>> {
         self.send(|r| KernelCommand::CatchUp(last_revision, r))
     }
 
@@ -275,17 +315,24 @@ impl KernelHandle {
         self.send(|r| KernelCommand::SetHumanAttached(attached, r))
     }
 
-    pub fn action_log(&self) -> KernelFuture<Vec<ActionLogEntry>> {
+    pub fn action_log(&self) -> KernelFuture<Result<Vec<ActionLogEntry>, StoreError>> {
         self.send(KernelCommand::ActionLog)
     }
 
-    pub fn export_action_log_ndjson(&self) -> KernelFuture<Result<String, String>> {
+    pub fn export_action_log_ndjson(&self) -> KernelFuture<Result<String, StoreError>> {
         self.send(KernelCommand::ExportNdjson)
+    }
+
+    pub fn compact_log(
+        &self,
+        policy: CompactionPolicy,
+    ) -> KernelFuture<Result<CompactionReport, StoreError>> {
+        self.send(|r| KernelCommand::CompactLog(policy, r))
     }
 }
 
-fn handle_command<A: KernelApp, E: EventStore, S: SnapshotStore>(
-    kernel: &mut AgentKernel<A, E, S>,
+fn handle_command<A: KernelApp, St: KernelStore>(
+    kernel: &mut AgentKernel<A, St>,
     cmd: KernelCommand,
     subscribers: &Arc<Mutex<Vec<SubscriberEntry>>>,
 ) {
@@ -304,6 +351,22 @@ fn handle_command<A: KernelApp, E: EventStore, S: SnapshotStore>(
             Some(a) => kernel.authorized_actions_for(&a),
             None => kernel.actions(),
         }),
+        KernelCommand::Approvals(reply) => {
+            reply.complete(kernel.approvals().into_iter().cloned().collect());
+        }
+        KernelCommand::EvaluateCapability {
+            actor,
+            action,
+            risk,
+            target,
+            reply,
+        } => {
+            reply.complete(
+                kernel
+                    .policy()
+                    .evaluate(&actor, &action, risk, target.as_ref()),
+            );
+        }
         KernelCommand::ObserveSummary(threshold, reply) => reply.complete(match threshold {
             Some(t) => kernel.observe_summary_with_threshold(t),
             None => kernel.observe_summary(),
@@ -337,11 +400,12 @@ fn handle_command<A: KernelApp, E: EventStore, S: SnapshotStore>(
         }
         KernelCommand::ActionLog(reply) => reply.complete(kernel.action_log()),
         KernelCommand::ExportNdjson(reply) => reply.complete(kernel.export_action_log_ndjson()),
+        KernelCommand::CompactLog(policy, reply) => reply.complete(kernel.compact_log(policy)),
     }
 }
 
-fn notify_if_changed<A: KernelApp, E: EventStore, S: SnapshotStore>(
-    kernel: &AgentKernel<A, E, S>,
+fn notify_if_changed<A: KernelApp, St: KernelStore>(
+    kernel: &AgentKernel<A, St>,
     prev_rev: Revision,
     prev_pending: usize,
     subscribers: &Arc<Mutex<Vec<SubscriberEntry>>>,

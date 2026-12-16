@@ -1,6 +1,5 @@
 use ironside_core::agent::{CapabilityPolicy, HeadlessApprovalPolicy, LeaseConflictPolicy};
 
-/// `AgentKernel` 运行期治理配置（策略、租约冲突处理、审批超时与人类附着状态）。
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct KernelConfig {
     pub policy: CapabilityPolicy,
