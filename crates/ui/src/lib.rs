@@ -1,13 +1,14 @@
-//! Ironside UI - 应用开发者的统一入口
-//!
-//! 这是 Ironside UI 框架的门面 crate，聚合了所有核心功能。
+//! Public facade crate re-exporting the Ironside UI runtime, layout, rendering, and agent kernel APIs.
 
 pub mod app_controller;
+pub mod application;
 pub mod desktop_host;
 pub mod mobile_bridge;
+pub mod plugin_bridge;
 pub mod todo_app;
 
-pub use app_controller::{AppController, AppLifecycleState, TouchPhase};
+pub use app_controller::{AppController, AppLifecycleState, RedrawCallback, TouchPhase};
+pub use application::{Application, ApplicationStep};
 pub use desktop_host::{DesktopApp, DesktopWakeEvent, WinitHost};
 pub use ironside_engine::semantic_surface::{
     KernelSurface, KernelSurfaceSync, SemanticRenderMetrics, SemanticViewContext,
@@ -16,6 +17,7 @@ pub use ironside_engine::semantic_surface::{
 pub use ironside_render_gpu::{
     CosmicTextMeasurer, GpuRenderer, HeadlessFrame, SurfaceLifecycle, SurfaceState,
 };
+pub use plugin_bridge::KernelPluginBridge;
 
 pub use ironside_core::a11y::{AccessibilityTree, AccessibleNode, Role, State};
 pub use ironside_core::agent::{
@@ -61,41 +63,6 @@ pub use ironside_render_terminal::{
     Cell, CellBuffer, CellRect, TerminalApp, TerminalColorMode, TerminalHost, TerminalInput,
     TerminalRenderer, TerminalTextMeasurer, map_crossterm_event,
 };
-
-/// 应用结构
-pub struct Application {
-    runtime: Runtime,
-}
-
-impl Application {
-    /// 创建新的应用
-    pub fn new() -> Self {
-        Self {
-            runtime: Runtime::new(),
-        }
-    }
-
-    /// 设置组件
-    pub fn with_component<C: Component>(mut self, component: C) -> Self {
-        self.runtime.mount(component);
-        self
-    }
-
-    /// 运行应用
-    pub fn run<H: PlatformHost>(self, host: &mut H) -> Result<(), Error> {
-        host.show_window()?;
-        host.run_event_loop(|_event| {
-            // TODO: 处理事件
-            true
-        })
-    }
-}
-
-impl Default for Application {
-    fn default() -> Self {
-        Self::new()
-    }
-}
 
 #[cfg(test)]
 mod tests {

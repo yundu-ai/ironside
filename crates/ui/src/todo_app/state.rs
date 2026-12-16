@@ -1,6 +1,5 @@
 use ironside_reactivity::{Signal, signal};
 
-/// 单条待办数据。
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct TodoItem {
     pub id: u64,
@@ -8,7 +7,6 @@ pub struct TodoItem {
     pub completed: bool,
 }
 
-/// 待办筛选条件。
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum TodoFilter {
     All,
@@ -16,7 +14,6 @@ pub enum TodoFilter {
     Done,
 }
 
-/// 响应式 Todo List 状态模型。
 #[derive(Clone)]
 pub struct TodoState {
     pub(super) items: Signal<Vec<TodoItem>>,
@@ -27,7 +24,6 @@ pub struct TodoState {
 }
 
 impl TodoState {
-    /// 创建空的待办状态。
     pub fn new() -> Self {
         Self {
             items: signal(Vec::new()),
@@ -38,7 +34,6 @@ impl TodoState {
         }
     }
 
-    /// 创建包含预设示例待办的状态，便于交互演示。
     pub fn with_sample_items() -> Self {
         let state = Self::new();
         state.items.set(vec![
@@ -57,14 +52,12 @@ impl TodoState {
         state
     }
 
-    /// 向输入框草稿追加文本。
     pub fn push_str(&self, text: &str) {
         let mut next = self.draft.get();
         next.push_str(text);
         self.draft.set(next);
     }
 
-    /// 删除输入框草稿末尾一个 Unicode 字符。
     pub fn pop_char(&self) {
         let mut next = self.draft.get();
         if next.pop().is_some() {
@@ -72,7 +65,7 @@ impl TodoState {
         }
     }
 
-    /// 提交当前草稿为新待办（自动去除首尾空白，空字符串忽略）。
+    /// Trims the current draft and appends a new todo item, ignoring blank input.
     pub fn submit_draft(&self) {
         let raw = self.draft.get();
         let trimmed = raw.trim();
@@ -92,7 +85,6 @@ impl TodoState {
         self.draft.set(String::new());
     }
 
-    /// 切换指定待办的完成状态。
     pub fn toggle(&self, id: u64) {
         let mut items = self.items.get();
         if let Some(item) = items.iter_mut().find(|item| item.id == id) {
@@ -101,7 +93,6 @@ impl TodoState {
         }
     }
 
-    /// 删除指定待办。
     pub fn remove(&self, id: u64) {
         let mut items = self.items.get();
         let before = items.len();
@@ -111,14 +102,12 @@ impl TodoState {
         }
     }
 
-    /// 切换筛选条件。
     pub fn set_filter(&self, filter: TodoFilter) {
         if self.filter.get() != filter {
             self.filter.set(filter);
         }
     }
 
-    /// 获取当前所有待办条目快照。
     pub fn items(&self) -> Vec<TodoItem> {
         self.items.get()
     }
@@ -130,7 +119,7 @@ impl Default for TodoState {
     }
 }
 
-/// 跨端尺寸度量（终端默认 `1.0` 单元格，桌面/移动 GPU 使用逻辑像素尺度）。
+/// Cross-surface layout metrics (`1.0 = 1 cell` on terminal, logical pixels on GPU).
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct TodoMetrics {
     pub padding: f32,
@@ -145,7 +134,6 @@ pub struct TodoMetrics {
 }
 
 impl TodoMetrics {
-    /// 终端单元格度量（`1.0 = 1 Cell`）。
     pub const fn terminal() -> Self {
         Self {
             padding: 1.0,
@@ -160,7 +148,6 @@ impl TodoMetrics {
         }
     }
 
-    /// 桌面/移动端逻辑像素度量。
     pub const fn desktop() -> Self {
         Self {
             padding: 12.0,

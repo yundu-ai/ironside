@@ -182,7 +182,6 @@ fn find_text_cell(buffer: &CellBuffer, needle: &str) -> Option<(u16, u16)> {
 fn semantic_surface_renders_overrides_manages_leases_and_approves_across_terminal_and_gpu() {
     let handle = spawn_board();
 
-    // Register a SemanticKey view override for the heading
     let mut overrides = ViewOverrideRegistry::new();
     overrides.register(SemanticKey::new("demo/heading").unwrap(), |node, ctx| {
         WidgetNode::text(format!(
@@ -197,7 +196,6 @@ fn semantic_surface_renders_overrides_manages_leases_and_approves_across_termina
         })
     });
 
-    // Attach Terminal surface + wakeup counter
     let (term_surface, term_sync) = KernelSurface::attach(
         handle.clone(),
         Actor::human("alice").with_session("term"),
@@ -211,12 +209,10 @@ fn semantic_surface_renders_overrides_manages_leases_and_approves_across_termina
     });
     let mut term = TerminalApp::new(term_surface, 80, 20, TerminalColorMode::TrueColor);
 
-    // Verify custom override + default mapped list item appear in CellBuffer
     let initial_plain = term.renderer().buffer().to_plain_text();
     assert!(initial_plain.contains("定制视图: 语义默认映射演示"));
     assert!(initial_plain.contains("首条任务"));
 
-    // Focus TextInput -> acquires EditLease automatically
     term.focus_next();
     let active_leases = handle.snapshot().wait().active_leases;
     assert_eq!(active_leases.len(), 1);
@@ -225,7 +221,6 @@ fn semantic_surface_renders_overrides_manages_leases_and_approves_across_termina
         SemanticKey::new("demo/input").unwrap()
     );
 
-    // Agent attempting to write to leased demo/input is blocked
     let blocked = handle
         .dispatch(
             ActionRequest::new(
@@ -238,7 +233,6 @@ fn semantic_surface_renders_overrides_manages_leases_and_approves_across_termina
         .wait();
     assert!(matches!(blocked, Err(ActionError::LeaseConflict { .. })));
 
-    // Human types & presses Enter in terminal -> submits board.add Action
     for ch in ["新", "增"] {
         term.handle_input(TerminalInput::Key {
             key: Key::Character(ch.into()),
@@ -252,7 +246,6 @@ fn semantic_surface_renders_overrides_manages_leases_and_approves_across_termina
     assert!(term.renderer().buffer().to_plain_text().contains("新增"));
     assert_eq!(handle.snapshot().wait().revision, Revision::new(1));
 
-    // Attach Desktop GPU surface (offline headless pixel seam) to the exact same kernel
     let (gpu_surface, gpu_sync) = KernelSurface::attach(
         handle.clone(),
         Actor::human("alice").with_session("desktop"),
@@ -275,7 +268,6 @@ fn semantic_surface_renders_overrides_manages_leases_and_approves_across_termina
         )
         .expect("headless frame before");
 
-    // External Agent triggers high-risk destructive remove -> suspends as Approval + wakes both surfaces
     let outcome = handle
         .dispatch(
             ActionRequest::new(Actor::agent("bot-1"), "board.remove", json!({ "id": 1 }))
@@ -287,7 +279,6 @@ fn semantic_surface_renders_overrides_manages_leases_and_approves_across_termina
     assert!(term_wakes.load(Ordering::SeqCst) >= 1);
     assert!(gpu_wakes.load(Ordering::SeqCst) >= 1);
 
-    // Sync both surfaces -> Approval panel renders in Terminal & alters GPU pixels
     assert!(term_sync.sync_if_dirty());
     assert!(term.flush_frame());
     let plain_with_approval = term.renderer().buffer().to_plain_text();
@@ -307,7 +298,6 @@ fn semantic_surface_renders_overrides_manages_leases_and_approves_across_termina
         .expect("headless frame with approval");
     assert_ne!(frame_before.pixels, frame_with_approval.pixels);
 
-    // Human clicks [批准] button in Terminal CellBuffer -> executes destructive removal & syncs all surfaces
     let (approve_col, approve_row) =
         find_text_cell(term.renderer().buffer(), "[批准]").expect("locate approve button");
     term.handle_input(TerminalInput::Click {

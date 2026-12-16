@@ -1,21 +1,68 @@
 import ironsideNative from 'libironside_ui.so';
 
-/**
- * Ironside HarmonyOS ArkUI XComponent 最小薄壳模板（ADR-0011）。
- * 仅向 Rust AppController（经 N-API）转发 OHNativeWindow、尺寸倍率、单指触摸与前后台生命周期。
- */
 @Entry
 @Component
 struct IronsidePage {
   private xComponentController: XComponentController = new XComponentController();
+  private alive: boolean = false;
+
+  aboutToAppear(): void {
+    this.alive = true;
+    ironsideNative.createTodoKernel();
+    // N-API bridge delivers worker wakeups via `napi_call_threadsafe_function(..., napi_tsfn_nonblocking)`.
+    // Never synchronously block the ArkUI main thread inside the native callback.
+    ironsideNative.registerRedrawCallback(() => {
+      if (!this.alive) {
+        return;
+      }
+      ironsideNative.syncAndRender();
+    });
+  }
 
   onPageShow(): void {
     ironsideNative.resumeSurface();
-    ironsideNative.renderFrame();
+    ironsideNative.syncAndRender();
   }
 
   onPageHide(): void {
-    ironsideNative.detachSurface();
+    // Clears focus, releases active EditLeases, and drops GPU surface while keeping KernelHandle alive.
+    ironsideNative.onBackground();
+  }
+
+  aboutToDisappear(): void {
+    this.alive = false;
+    ironsideNative.clearRedrawCallback();
+    ironsideNative.destroy();
+  }
+
+  commitImeText(text: string): void {
+    ironsideNative.onTextInput(text);
+    ironsideNative.syncAndRender();
+  }
+
+  dispatchBackspace(): void {
+    ironsideNative.onBackspace();
+    ironsideNative.syncAndRender();
+  }
+
+  dispatchSubmit(): void {
+    ironsideNative.onSubmit();
+    ironsideNative.syncAndRender();
+  }
+
+  dispatchSpecialKey(keyCode: number): void {
+    ironsideNative.onKeySpecial(keyCode);
+    ironsideNative.syncAndRender();
+  }
+
+  queryPendingApprovalsJson(): string {
+    return ironsideNative.pendingApprovalsJson();
+  }
+
+  submitApprovalDecision(approvalId: number, approve: boolean, reason: string = ''): number {
+    const rc = ironsideNative.decideApproval(approvalId, approve, reason);
+    ironsideNative.syncAndRender();
+    return rc;
   }
 
   build() {
@@ -32,7 +79,7 @@ struct IronsidePage {
           const touch = event.touches[0];
           if (touch) {
             ironsideNative.onTouch(touch.type, touch.x, touch.y);
-            ironsideNative.renderFrame();
+            ironsideNative.syncAndRender();
           }
         })
     }

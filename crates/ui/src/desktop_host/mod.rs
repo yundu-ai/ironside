@@ -1,6 +1,7 @@
-//! 桌面 GPU 宿主（`WinitHost`）与离线可测的按需重绘协调器（`DesktopApp`）。
+//! Desktop GPU host (`WinitHost`) and windowless on-demand redraw coordinator (`DesktopApp`).
 //!
-//! 遵守 ADR-0010：由平台宿主管理 `winit 0.30` 窗口与 `Surface`，`GpuRenderer` 仅负责消费 `RenderScene` 提交绘制。
+//! Per ADR-0010, the host owns the `winit` window and surface while `GpuRenderer` only consumes
+//! `RenderScene`.
 
 mod winit_host;
 
@@ -22,10 +23,9 @@ use winit::keyboard::{Key as WinitKey, NamedKey};
 
 pub use winit_host::{DesktopWakeEvent, WinitHost};
 
-/// 零窗口依赖的桌面端按需重绘应用协调器。
+/// Windowless on-demand redraw coordinator bridging `Runtime`, `LayoutTree`, and `SceneBuilder`.
 ///
-/// 串联 `Runtime`、`LayoutTree(CosmicTextMeasurer)` 与 `SceneBuilder`，
-/// 负责物理像素到逻辑像素的 `scale_factor` 换算、坐标 `Hit Test` 派发与按需重绘标记。
+/// Handles physical-to-logical coordinate scaling, hit testing, and dirty-redraw tracking.
 pub struct DesktopApp {
     runtime: Runtime,
     layout: LayoutTree,
@@ -38,7 +38,7 @@ pub struct DesktopApp {
 }
 
 impl DesktopApp {
-    /// 挂载根组件并计算首帧布局（标记首帧需要重绘）。
+    /// Mounts `root`, computes the initial layout, and marks the first frame for redraw.
     pub fn new<C: Component>(root: C, logical_size: Size<f32>, scale_factor: f32) -> Self {
         let mut runtime = Runtime::new();
         let pending_changes = Rc::new(RefCell::new(WidgetChanges::default()));
@@ -73,19 +73,20 @@ impl DesktopApp {
         }
     }
 
-    /// 移动焦点至下一个可聚焦节点并在产生状态变更时标记重绘。
     pub fn focus_next(&mut self) -> Option<WidgetId> {
         let next = self.runtime.focus_next();
         self.flush_changes();
         next
     }
 
-    /// 刷新由外部异步变更（如后台 AI Agent 更新 `AgentKernel` 快照信号）触发的重绘。
+    /// Flushes runtime changes triggered outside input handlers (such as background `AgentKernel`
+    /// updates).
     pub fn flush_external_updates(&mut self) -> bool {
         self.flush_changes()
     }
 
-    /// 处理物理像素坐标的鼠标点击：换算逻辑坐标 → `Hit Test` → 切焦点 → 派发 `PointerEvent` → 按需标脏。
+    /// Dispatches a pointer click at physical pixel coordinates and returns whether a redraw is
+    /// needed.
     pub fn handle_physical_click(
         &mut self,
         physical_x: f64,
@@ -118,13 +119,11 @@ impl DesktopApp {
         self.flush_changes()
     }
 
-    /// 处理键盘按键按下事件并按需标记重绘。
     pub fn handle_keyboard(&mut self, key: Key, modifiers: KeyModifiers) -> bool {
         let _ = self.runtime.dispatch_keyboard(key, modifiers);
         self.flush_changes()
     }
 
-    /// 处理窗口物理尺寸或高分屏倍率变化，重算布局并标记重绘。
     pub fn handle_resize(
         &mut self,
         physical_width: u32,
@@ -151,12 +150,12 @@ impl DesktopApp {
         true
     }
 
-    /// 显式标记需要全量重绘（例如 Surface Lost 恢复后）。
     pub fn request_redraw(&mut self) {
         self.needs_redraw = true;
     }
 
-    /// 按需构建 `RenderScene`：无待重绘变化时返回 `None`，避免空转重绘。
+    /// Builds a `RenderScene` and clears the redraw flag, returning `None` when no redraw is
+    /// pending.
     pub fn take_scene_if_needed(&mut self) -> Option<RenderScene> {
         if !self.needs_redraw {
             return None;
@@ -186,6 +185,15 @@ impl DesktopApp {
         &self.layout
     }
 
+    /// Clears the runtime's currently focused widget (if any) and flushes resulting updates.
+    pub fn clear_focus(&mut self) -> bool {
+        if self.runtime.focused_widget().is_none() {
+            return false;
+        }
+        let _ = self.runtime.set_focus(None);
+        self.flush_changes()
+    }
+
     fn flush_changes(&mut self) -> bool {
         self.runtime.update();
         let changes = std::mem::take(&mut *self.pending_changes.borrow_mut());
@@ -201,7 +209,8 @@ impl DesktopApp {
     }
 }
 
-/// 将 `winit 0.30` 按键事件映射为 `ironside_engine::runtime::Key`。
+/// Maps pressed `winit` key events to engine [`Key`] values, ignoring releases and control-only
+/// text.
 pub fn map_winit_key_event(event: &KeyEvent) -> Option<Key> {
     if event.state != ElementState::Pressed {
         return None;

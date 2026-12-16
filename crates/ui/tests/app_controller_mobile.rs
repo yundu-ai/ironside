@@ -1,15 +1,25 @@
-//! POC-5 集成测试：`AppController` 7 动作生命周期、单指触摸共享 `TodoApp` 闭环、后台释放与恢复、
-//! 乱序回调防御、以及 iOS C-FFI 与 Android / HarmonyOS 动作码契约测试。
+use std::ffi::{CStr, c_void};
+use std::ptr;
+use std::sync::{
+    Arc,
+    atomic::{AtomicUsize, Ordering},
+};
 
+use ironside_core::agent::{ActionRequest, Actor, DispatchOutcome};
+use ironside_core::semantic::SemanticKey;
 use ironside_ui::mobile_bridge::{
     decode_special_key, decode_touch_phase, ironside_app_attach_headless, ironside_app_create_todo,
-    ironside_app_destroy, ironside_app_detach_surface, ironside_app_on_key_special,
-    ironside_app_on_key_utf8, ironside_app_on_touch, ironside_app_render_frame,
-    ironside_app_resize, ironside_app_resume_headless, ironside_app_state,
+    ironside_app_create_todo_kernel, ironside_app_decide_approval, ironside_app_destroy,
+    ironside_app_detach_surface, ironside_app_on_background, ironside_app_on_key_special,
+    ironside_app_on_key_utf8, ironside_app_on_touch, ironside_app_pending_approval_count,
+    ironside_app_pending_approvals_json, ironside_app_render_frame, ironside_app_resize,
+    ironside_app_resume_headless, ironside_app_revision, ironside_app_set_redraw_callback,
+    ironside_app_state, ironside_app_sync_if_dirty, ironside_app_sync_kernel, ironside_string_free,
     map_android_motion_action, map_harmony_touch_type,
 };
 use ironside_ui::todo_app::{TodoApp, TodoMetrics, TodoState};
 use ironside_ui::{AppController, AppLifecycleState, Key, KeyModifiers, TouchPhase, WidgetKind};
+use serde_json::{Value, json};
 
 fn find_widget_center_physical(controller: &AppController, needle: &str) -> Option<(f32, f32)> {
     let app = controller.app()?;
@@ -39,20 +49,17 @@ fn app_controller_handles_out_of_order_calls_and_mobile_todo_background_resume_l
     let mut ctrl = AppController::new();
     assert_eq!(ctrl.state(), AppLifecycleState::Uninitialized);
 
-    // 乱序调用防御：未 start 前 render/touch/key/detach 均安全返回不 panic
     assert!(ctrl.render_frame().expect("safe uninit render").is_none());
     assert!(!ctrl.on_touch(TouchPhase::Down, 10.0, 10.0));
     assert!(!ctrl.on_key(Key::Enter, KeyModifiers::default()));
     ctrl.detach_surface();
     assert!(ctrl.attach_headless_surface(390, 844, 3.0).is_err());
 
-    // 1. start 挂载零改动共享 TodoApp（进入 StartedNoSurface）
     let state = TodoState::new();
     ctrl.start(TodoApp::with_state(state.clone()).with_metrics(TodoMetrics::desktop()));
     assert_eq!(ctrl.state(), AppLifecycleState::StartedNoSurface);
     assert!(ctrl.render_frame().expect("no surface yet").is_none());
 
-    // 2. 绑定 3x 手机竖屏无头画布并完成首帧渲染
     ctrl.attach_headless_surface(1170, 2532, 3.0)
         .expect("attach 3x portrait headless surface");
     assert_eq!(ctrl.state(), AppLifecycleState::Active);
@@ -62,7 +69,6 @@ fn app_controller_handles_out_of_order_calls_and_mobile_todo_background_resume_l
         .expect("initial frame produced");
     assert_eq!((first_frame.width, first_frame.height), (1170, 2532));
 
-    // 3. 软键盘输入中文待办并按 Enter 添加
     for ch in "手机买牛奶".chars() {
         assert!(ctrl.on_key(Key::Character(ch.to_string()), KeyModifiers::default()));
     }
@@ -76,7 +82,6 @@ fn app_controller_handles_out_of_order_calls_and_mobile_todo_background_resume_l
         .expect("updated pixels");
     assert_ne!(first_frame.pixels, after_add.pixels);
 
-    // 4. 单指触摸（3x 物理坐标）勾选待办，并测试 Cancel 安全收尾
     let (item_x, item_y) =
         find_widget_center_physical(&ctrl, "手机买牛奶").expect("todo item coords");
     assert!(ctrl.on_touch(TouchPhase::Down, item_x, item_y));
@@ -85,7 +90,6 @@ fn app_controller_handles_out_of_order_calls_and_mobile_todo_background_resume_l
     assert!(state.items()[0].completed);
     assert!(!ctrl.on_touch(TouchPhase::Cancel, 0.0, 0.0));
 
-    // 5. 横屏旋转 resize 重算布局
     ctrl.resize(1200, 600, 2.0);
     let landscape = ctrl
         .render_frame()
@@ -93,7 +97,6 @@ fn app_controller_handles_out_of_order_calls_and_mobile_todo_background_resume_l
         .expect("landscape pixels");
     assert_eq!((landscape.width, landscape.height), (1200, 600));
 
-    // 6. 切后台释放 Surface：进入 Paused，render_frame 安全跳过，Signal 状态完整保留
     ctrl.detach_surface();
     assert_eq!(ctrl.state(), AppLifecycleState::Paused);
     assert!(ctrl.render_frame().expect("paused render skip").is_none());
@@ -101,7 +104,6 @@ fn app_controller_handles_out_of_order_calls_and_mobile_todo_background_resume_l
     assert_eq!(state.items().len(), 1);
     assert!(state.items()[0].completed);
 
-    // 7. 切前台恢复新 Surface：立即全量重绘且业务状态毫发无损
     ctrl.resume_headless_surface(800, 1200, 2.0)
         .expect("resume surface");
     assert_eq!(ctrl.state(), AppLifecycleState::Active);
@@ -118,7 +120,6 @@ fn app_controller_handles_out_of_order_calls_and_mobile_todo_background_resume_l
 #[allow(unsafe_code)]
 fn ios_cffi_handle_and_android_harmony_touch_mappers_satisfy_contract() {
     unsafe {
-        // 空指针防御
         assert_eq!(ironside_app_state(std::ptr::null()), -1);
         assert_eq!(
             ironside_app_attach_headless(std::ptr::null_mut(), 100, 100, 1.0),
@@ -127,41 +128,39 @@ fn ios_cffi_handle_and_android_harmony_touch_mappers_satisfy_contract() {
         assert_eq!(ironside_app_render_frame(std::ptr::null_mut()), -1);
         ironside_app_destroy(std::ptr::null_mut());
 
-        // 完整 C-FFI 生命周期闭环
         let handle = ironside_app_create_todo();
         assert!(!handle.is_null());
-        assert_eq!(ironside_app_state(handle), 1); // StartedNoSurface
+        assert_eq!(ironside_app_state(handle), 1);
 
         assert_eq!(ironside_app_attach_headless(handle, 750, 1334, 2.0), 0);
-        assert_eq!(ironside_app_state(handle), 2); // Active
+        assert_eq!(ironside_app_state(handle), 2);
         assert_eq!(ironside_app_render_frame(handle), 1);
-        assert_eq!(ironside_app_render_frame(handle), 0); // 无变化跳过重绘
+        assert_eq!(ironside_app_render_frame(handle), 0);
 
         let text = "FFI任务";
         assert_eq!(
             ironside_app_on_key_utf8(handle, text.as_ptr(), text.len()),
             1
         );
-        assert_eq!(ironside_app_on_key_special(handle, 1), 1); // Enter
-        assert_eq!(ironside_app_on_touch(handle, 99, 0.0, 0.0), -1); // 非法阶段码
-        assert_eq!(ironside_app_on_touch(handle, 3, 0.0, 0.0), 0); // Cancel
+        assert_eq!(ironside_app_on_key_special(handle, 1), 1);
+        assert_eq!(ironside_app_on_touch(handle, 99, 0.0, 0.0), -1);
+        assert_eq!(ironside_app_on_touch(handle, 3, 0.0, 0.0), 0);
         assert_eq!(ironside_app_render_frame(handle), 1);
 
         assert_eq!(ironside_app_resize(handle, 1334, 750, 2.0), 0);
         assert_eq!(ironside_app_render_frame(handle), 1);
 
         assert_eq!(ironside_app_detach_surface(handle), 0);
-        assert_eq!(ironside_app_state(handle), 3); // Paused
+        assert_eq!(ironside_app_state(handle), 3);
         assert_eq!(ironside_app_render_frame(handle), 0);
 
         assert_eq!(ironside_app_resume_headless(handle, 750, 1334, 2.0), 0);
-        assert_eq!(ironside_app_state(handle), 2); // Active
+        assert_eq!(ironside_app_state(handle), 2);
         assert_eq!(ironside_app_render_frame(handle), 1);
 
         ironside_app_destroy(handle);
     }
 
-    // Android MotionEvent 与 HarmonyOS TouchType 动作码映射契约
     assert_eq!(map_android_motion_action(0), Some(TouchPhase::Down));
     assert_eq!(map_android_motion_action(2), Some(TouchPhase::Move));
     assert_eq!(map_android_motion_action(1), Some(TouchPhase::Up));
@@ -177,4 +176,118 @@ fn ios_cffi_handle_and_android_harmony_touch_mappers_satisfy_contract() {
     assert_eq!(decode_touch_phase(0), Some(TouchPhase::Down));
     assert_eq!(decode_special_key(1), Some(Key::Enter));
     assert_eq!(decode_special_key(99), None);
+}
+
+struct KernelFfiCallbackState {
+    wakes: AtomicUsize,
+    releases: AtomicUsize,
+}
+
+#[allow(unsafe_code)]
+extern "C" fn on_kernel_ffi_redraw(user_data: *mut c_void) {
+    let state = unsafe { &*(user_data as *const KernelFfiCallbackState) };
+    state.wakes.fetch_add(1, Ordering::SeqCst);
+}
+
+#[allow(unsafe_code)]
+extern "C" fn release_kernel_ffi_state(user_data: *mut c_void) {
+    let state = unsafe { Arc::from_raw(user_data as *const KernelFfiCallbackState) };
+    state.releases.fetch_add(1, Ordering::SeqCst);
+}
+
+#[test]
+#[allow(unsafe_code)]
+fn ios_cffi_kernel_handle_wakeup_approvals_background_and_exact_release() {
+    let cb_state = Arc::new(KernelFfiCallbackState {
+        wakes: AtomicUsize::new(0),
+        releases: AtomicUsize::new(0),
+    });
+
+    unsafe {
+        let handle = ironside_app_create_todo_kernel();
+        assert!(!handle.is_null());
+        assert_eq!(ironside_app_state(handle), 1);
+        assert_eq!(ironside_app_revision(handle), 0);
+
+        assert_eq!(ironside_app_attach_headless(handle, 1170, 2532, 3.0), 0);
+        assert_eq!(ironside_app_state(handle), 2);
+        assert_eq!(ironside_app_render_frame(handle), 1);
+        assert_eq!(ironside_app_render_frame(handle), 0);
+
+        assert_eq!(
+            ironside_app_set_redraw_callback(
+                handle,
+                Some(on_kernel_ffi_redraw),
+                Arc::into_raw(Arc::clone(&cb_state)) as *mut c_void,
+                Some(release_kernel_ffi_state),
+            ),
+            0
+        );
+
+        let kernel = (&*handle).kernel_handle().expect("attached kernel");
+        let agent = Actor::agent("mobile-ffi-agent").with_session("ffi-e2e");
+
+        kernel
+            .dispatch(ActionRequest::new(
+                agent.clone(),
+                "todo.add",
+                json!({ "title": "后台代理任务" }),
+            ))
+            .wait()
+            .expect("agent todo.add");
+        assert_eq!(cb_state.wakes.load(Ordering::SeqCst), 1);
+        assert_eq!(ironside_app_sync_kernel(handle), 1);
+        assert_eq!(ironside_app_revision(handle), 1);
+        assert_eq!(ironside_app_render_frame(handle), 1);
+
+        let pending = kernel
+            .dispatch(
+                ActionRequest::new(agent, "todo.delete", json!({ "id": 1 }))
+                    .with_target(SemanticKey::new("todo/list/item:1").unwrap()),
+            )
+            .wait()
+            .expect("agent delete queued for approval");
+        let approval_id = match pending {
+            DispatchOutcome::PendingApproval(record) => record.id.value(),
+            other => panic!("expected PendingApproval, got {other:?}"),
+        };
+        assert_eq!(cb_state.wakes.load(Ordering::SeqCst), 2);
+        assert_eq!(ironside_app_sync_if_dirty(handle), 1);
+        assert_eq!(ironside_app_pending_approval_count(handle), 1);
+
+        let raw_json = ironside_app_pending_approvals_json(handle);
+        assert!(!raw_json.is_null());
+        let parsed: Vec<Value> = serde_json::from_str(
+            CStr::from_ptr(raw_json)
+                .to_str()
+                .expect("valid approvals UTF-8"),
+        )
+        .expect("valid approvals JSON");
+        ironside_string_free(raw_json);
+        assert_eq!(parsed.len(), 1);
+        assert_eq!(parsed[0]["id"].as_u64(), Some(approval_id));
+
+        assert_eq!(
+            ironside_app_decide_approval(handle, approval_id, 1, ptr::null(), 0),
+            0
+        );
+        assert_eq!(ironside_app_pending_approval_count(handle), 0);
+        assert_eq!(ironside_app_revision(handle), 2);
+        assert_eq!(ironside_app_render_frame(handle), 1);
+
+        // Acquire an EditLease via focus, then verify on_background releases it immediately.
+        (&mut *handle).controller_mut().focus_next();
+        assert_eq!(kernel.snapshot().wait().active_leases.len(), 1);
+        assert_eq!(ironside_app_on_background(handle), 0);
+        assert_eq!(ironside_app_state(handle), 3);
+        assert!(kernel.snapshot().wait().active_leases.is_empty());
+
+        assert_eq!(ironside_app_resume_headless(handle, 1170, 2532, 3.0), 0);
+        assert_eq!(ironside_app_state(handle), 2);
+        assert_eq!(ironside_app_render_frame(handle), 1);
+
+        ironside_app_destroy(handle);
+    }
+
+    assert_eq!(cb_state.releases.load(Ordering::SeqCst), 1);
 }

@@ -1,4 +1,4 @@
-//! 零界面依赖的 Agent-First 标杆 Todo `KernelApp` 实现。
+//! Headless Agent-First Todo `KernelApp` implementation.
 
 use ironside_core::agent::{
     ActionDescriptor, ActionError, ActionRequest, ActionRisk, ActorKind, ActorSelector,
@@ -15,7 +15,7 @@ use super::state::{TodoFilter, TodoItem};
 
 const SCHEMA_DRAFT_2020_12: &str = "https://json-schema.org/draft/2020-12/schema";
 
-/// 标杆 Todo `KernelApp`：单一状态真相源，同时服务无头 MCP/CLI Agent 与桌面/终端渲染面。
+/// Single-source-of-truth Todo `KernelApp` shared by headless MCP/CLI agents and UI surfaces.
 #[derive(Debug, Clone)]
 pub struct TodoKernelApp {
     items: Vec<TodoItem>,
@@ -75,10 +75,10 @@ impl Default for TodoKernelApp {
     }
 }
 
-/// 标杆 Todo 应用的默认治理配置：
-/// - 人类与系统默认放行；
-/// - AI Agent 获授权执行 `todo.*` 读与普通写（新增、勾选、改名、筛选）；
-/// - AI Agent 发起破坏性操作（`todo.delete` / `todo.clear_completed`）强制挂起原生 `Approval`。
+/// Default governance policy for the Todo app:
+/// - Humans and system actors are allowed by default.
+/// - Agents may execute `todo.*` actions up to [`ActionRisk::Write`].
+/// - Destructive agent actions (`todo.delete`, `todo.clear_completed`) require native approval.
 pub fn todo_default_kernel_config() -> KernelConfig {
     let agent = ActorSelector::Kind {
         kind: ActorKind::Agent,

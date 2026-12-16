@@ -1,7 +1,3 @@
-//! Ironside Hello World 示例
-//!
-//! 演示基本的组件定义和挂载。
-
 use ironside_ui::*;
 
 struct HelloWorld {

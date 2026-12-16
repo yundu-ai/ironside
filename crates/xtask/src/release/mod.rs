@@ -9,7 +9,8 @@ use std::process::Command;
 
 use version::{ReleaseArgs, bump_workspace_cargo_toml};
 
-/// 发版前需额外执行 clippy 的交叉目标（覆盖 `cfg(target_os)` 门控的 Linux / Win32 宿主代码）。
+// Cross-checked before release so `cfg(target_os)`-gated Linux/Win32 host code does not silently
+// rot on macOS.
 const CROSS_CLIPPY_TARGETS: &[&str] = &["x86_64-unknown-linux-gnu", "x86_64-pc-windows-msvc"];
 
 pub(crate) fn print_help() {

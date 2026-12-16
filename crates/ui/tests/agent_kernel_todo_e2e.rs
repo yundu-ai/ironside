@@ -1,11 +1,3 @@
-//! 阶段 1 总验收端到端集成测试（联合全部 3 层已确认测试 Seam）：
-//! 同一无头 `AgentKernel(TodoKernelApp)` 实例同时附着：
-//! 1. 内存双工 JSON-RPC 2.0 / MCP 协议适配与标准化无头 `--json` CLI；
-//! 2. 离线 Terminal `CellBuffer` 渲染面；
-//! 3. 离线 Desktop GPU 无头离屏 RGBA 像素渲染面；
-//!
-//! 并验证 EditLease 防护、Approval 跨端审批、三端 Revision 与画面同步一致以及 NDJSON 确定性回放。
-
 use std::io::Cursor;
 use std::sync::{
     Arc, Mutex,
@@ -112,7 +104,6 @@ fn find_desktop_widget_center_physical(
 
 #[test]
 fn multi_surface_todo_agent_kernel_end_to_end_collaboration_and_replay() {
-    // 0. 启动单个无头 TodoKernelApp 内核实例
     let kernel = AgentKernel::mount_with_config(
         TodoKernelApp::with_sample_items(),
         todo_default_kernel_config(),
@@ -120,7 +111,6 @@ fn multi_surface_todo_agent_kernel_end_to_end_collaboration_and_replay() {
     .expect("mount TodoKernelApp");
     let handle = KernelHandle::spawn(kernel);
 
-    // 附着 Terminal 渲染面（带 SemanticKey 定制标题覆写与外部唤醒计数）
     let (term_surface, term_sync) = KernelSurface::attach(
         handle.clone(),
         Actor::human("alice").with_session("terminal-1"),
@@ -134,7 +124,6 @@ fn multi_surface_todo_agent_kernel_end_to_end_collaboration_and_replay() {
     });
     let mut term = TerminalApp::new(term_surface, 88, 24, TerminalColorMode::TrueColor);
 
-    // 附着 Desktop GPU 渲染面（2x HiDPI 无头离屏像素 Seam）
     let (gpu_surface, gpu_sync) = KernelSurface::attach(
         handle.clone(),
         Actor::human("alice").with_session("desktop-1"),
@@ -158,13 +147,11 @@ fn multi_surface_todo_agent_kernel_end_to_end_collaboration_and_replay() {
         )
         .expect("render initial GPU frame");
 
-    // 附着 MCP Agent 适配器（同一内核实例）
     let mut mcp = McpServerAdapter::new(
         handle.clone(),
         Actor::agent("coding-agent").with_session("mcp-session-1"),
     );
 
-    // 1. 验证 MCP 握手、全部 Todo Action InputSchema 通过 Draft 2020-12 Meta-Schema 校验并订阅变更
     let init_frames = run_mcp_batch(
         &mut mcp,
         &[
@@ -183,7 +170,6 @@ fn multi_surface_todo_agent_kernel_end_to_end_collaboration_and_replay() {
         validate_meta_schema(&tool["inputSchema"]).expect("todo tool schema valid Draft 2020-12");
     }
 
-    // 2. 人类在 Terminal 聚焦 todo/input -> 自动持有 EditLease -> MCP Agent 冲突写入被阻断 (-32003)
     term.focus_next();
     let conflict_frames = run_mcp_batch(
         &mut mcp,
@@ -197,7 +183,6 @@ fn multi_surface_todo_agent_kernel_end_to_end_collaboration_and_replay() {
     );
     assert_eq!(handle.snapshot().wait().revision, Revision::initial());
 
-    // 3. 人类在 Terminal 输入中文待办并按 Enter -> 提交 todo.add (Revision -> 1)
     for ch in "完成内核验收".chars() {
         term.handle_input(TerminalInput::Key {
             key: Key::Character(ch.to_string()),
@@ -213,7 +198,6 @@ fn multi_surface_todo_agent_kernel_end_to_end_collaboration_and_replay() {
     assert!(term_text.contains("Ironside Agent Todo · 协同待办"));
     assert!(term_text.contains("完成内核验收"));
 
-    // 4. 标准化无头 CLI (--json) 校验 Schema 错误 (2)、乐观并发冲突 (4) 与正常勾选 todo.toggle (0, Revision -> 2)
     let (bad_code, _, _) = run_todo_cli(
         &handle,
         &[
@@ -261,7 +245,6 @@ fn multi_surface_todo_agent_kernel_end_to_end_collaboration_and_replay() {
     assert!(err_str.is_empty());
     assert_eq!(toggle_env["data"]["revision"], json!(2));
 
-    // 5. MCP Agent 发起高风险破坏性删除 todo.delete { id: 1 } -> 挂起为原生 Approval + 唤醒双端 UI
     let del_frames = run_mcp_batch(
         &mut mcp,
         &[
@@ -288,7 +271,6 @@ fn multi_surface_todo_agent_kernel_end_to_end_collaboration_and_replay() {
     assert!(term_wakes.load(Ordering::SeqCst) >= 1);
     assert!(gpu_wakes.load(Ordering::SeqCst) >= 1);
 
-    // 同步 Terminal 与 Desktop GPU，确认双端均呈现出待审批面板
     assert!(term_sync.sync_if_dirty());
     assert!(term.flush_frame());
     assert!(
@@ -311,7 +293,6 @@ fn multi_surface_todo_agent_kernel_end_to_end_collaboration_and_replay() {
         .expect("render GPU approval frame");
     assert_ne!(frame_initial.pixels, frame_with_approval.pixels);
 
-    // 6. 人类在 Desktop GPU 端以 2x HiDPI 物理坐标点击「[批准]」按钮 -> 批准执行 (Revision -> 3)
     let (approve_x, approve_y) =
         find_desktop_widget_center_physical(&desktop, "[批准]").expect("locate GPU approve button");
     assert!(desktop.handle_physical_click(approve_x, approve_y, PointerButton::Left));
@@ -328,7 +309,6 @@ fn multi_surface_todo_agent_kernel_end_to_end_collaboration_and_replay() {
         .expect("render GPU after approve");
     assert_ne!(frame_with_approval.pixels, frame_after_approve.pixels);
 
-    // 7. 同步 Terminal 与读取 MCP Resource，验证三端 Revision 与数据内容完全一致
     assert!(term_sync.sync_if_dirty());
     assert!(term.flush_frame());
     let final_term = term.renderer().buffer().to_plain_text();
@@ -368,7 +348,6 @@ fn multi_surface_todo_agent_kernel_end_to_end_collaboration_and_replay() {
             .is_some()
     );
 
-    // 8. CLI 导出标准 NDJSON Action Log 并离线确定性重放至全新 TodoKernelApp 实例
     let (exp_code, exported, _) = run_todo_cli(&handle, &["todo-agent", "--json", "log", "export"]);
     assert_eq!(exp_code, EXIT_OK);
     let ndjson = exported["data"]["ndjson"].as_str().unwrap();

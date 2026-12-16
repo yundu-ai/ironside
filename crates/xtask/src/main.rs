@@ -1,7 +1,7 @@
-//! Ironside 工程自动化 CLI（`cargo release <version> [--dry-run] [--push]`）。
+//! Zero-dependency release CLI (`cargo release <version> [--dry-run] [--push]`).
 //!
-//! 零外部依赖纯标准库实现，将版本号同步、锁文件刷新、全量 CI 门禁校验、
-//! crates.io 打包干跑、提交、打 Tag 与可选推送收口为一条命令。
+//! Syncs workspace versions, refreshes `Cargo.lock`, runs all CI quality gates and
+//! `cargo publish --dry-run`, and creates the release commit, tag, and optional push.
 
 mod release;
 

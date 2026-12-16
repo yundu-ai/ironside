@@ -1,6 +1,6 @@
-//! POC-4 #03：macOS 真机 GPU + 原生 `NSView` / `NSTextField` 混合渲染示例。
+//! macOS GPU + native `NSView` / `NSTextField` hybrid rendering example.
 //!
-//! 运行：`cargo run -p ironside-ui --example native-island-macos --locked`
+//! Run: `cargo run -p ironside-ui --example native-island-macos --locked`
 
 #[cfg(target_os = "macos")]
 fn main() -> Result<(), ironside_ui::Error> {
@@ -95,10 +95,11 @@ fn main() -> Result<(), ironside_ui::Error> {
 
     struct Runner {
         text: Signal<String>,
-        window: Option<Arc<Window>>,
+        // Drop native subviews before the GPU surface and parent window.
+        islands: Option<NativeIslandManager<MacOsNativeViewHost>>,
         gpu: Option<GpuRenderer>,
         app: Option<DesktopApp>,
-        islands: Option<NativeIslandManager<MacOsNativeViewHost>>,
+        window: Option<Arc<Window>>,
         cursor: (f64, f64),
     }
 
@@ -176,7 +177,10 @@ fn main() -> Result<(), ironside_ui::Error> {
 
         fn window_event(&mut self, event_loop: &ActiveEventLoop, _: WindowId, event: WindowEvent) {
             match event {
-                WindowEvent::CloseRequested => event_loop.exit(),
+                WindowEvent::CloseRequested => {
+                    self.islands = None;
+                    event_loop.exit();
+                }
                 WindowEvent::CursorMoved { position, .. } => {
                     self.cursor = (position.x, position.y);
                 }

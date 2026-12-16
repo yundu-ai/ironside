@@ -1,7 +1,6 @@
-//! Ironside 桌面 GPU 交互式 Todo List 示例（macOS / Linux / Win11）
+//! Desktop GPU interactive Todo List example reusing the shared `TodoApp` component.
 //!
-//! 直接复用与终端示例完全相同的平台无关 `TodoApp` 组件：
-//! `cargo run -p ironside-ui --example todo-list-gpu --locked`
+//! Run: `cargo run -p ironside-ui --example todo-list-gpu --locked`
 
 use ironside_ui::todo_app::{TodoApp, TodoMetrics};
 use ironside_ui::{WindowConfig, WinitHost};

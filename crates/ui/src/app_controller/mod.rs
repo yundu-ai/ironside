@@ -1,27 +1,39 @@
-//! POC-5：面向 Android / iOS / HarmonyOS 等外部原生应用壳的统一生命周期控制器（ADR-0011）。
+//! Unified lifecycle controller for external native mobile shells (Android, iOS, HarmonyOS; ADR-0011).
+
+mod input;
+mod kernel;
+#[cfg(test)]
+mod tests;
+
+use std::sync::{
+    Arc,
+    atomic::{AtomicBool, Ordering},
+};
 
 use ironside_core::component::Component;
 use ironside_core::geometry::Size;
 use ironside_core::types::Error;
-use ironside_engine::runtime::{Key, Modifiers as KeyModifiers, PointerButton};
 use ironside_render_gpu::{GpuRenderer, HeadlessFrame, SurfaceTarget};
 
 use crate::desktop_host::DesktopApp;
 
-/// `AppController` 生命周期状态。
+pub use kernel::RedrawCallback;
+
+use kernel::KernelAttachment;
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum AppLifecycleState {
-    /// 尚未调用 `start` 挂载根组件。
+    /// Before [`AppController::start`] or [`AppController::start_with_kernel`] mounts the root.
     Uninitialized,
-    /// 已挂载根组件与状态，等待宿主授予屏幕 `Surface`。
+    /// Root component mounted; awaiting a host rendering surface.
     StartedNoSurface,
-    /// 已绑定 `Surface`，处于可渲染活跃态。
+    /// Rendering surface attached and ready to draw frames.
     Active,
-    /// 应用切入后台并已释放 `Surface`，内存中的 `WidgetTree` 与 `Signal` 状态完整保留。
+    /// Backgrounded with the GPU surface released while retaining state and `KernelHandle`.
     Paused,
 }
 
-/// 平台无关的单指触摸阶段（映射为 POC-1 `PointerEvent`）。
+/// Platform-independent single-touch phase mapped into engine pointer events.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum TouchPhase {
     Down,
@@ -35,46 +47,55 @@ enum RenderBackend {
     LiveSurface(GpuRenderer),
 }
 
-/// 面向移动端与鸿蒙宿主暴露的 7 动作受控生命周期边界。
+/// Controlled lifecycle boundary for external mobile and HarmonyOS native hosts.
 pub struct AppController {
     state: AppLifecycleState,
     app: Option<DesktopApp>,
     backend: Option<RenderBackend>,
     touch_active: bool,
+    kernel: Option<KernelAttachment>,
+    redraw_callback: Option<RedrawCallback>,
+    is_paused: Arc<AtomicBool>,
+    wake_pending: Arc<AtomicBool>,
 }
 
 impl AppController {
-    /// 创建未初始化的控制器。
     pub fn new() -> Self {
         Self {
             state: AppLifecycleState::Uninitialized,
             app: None,
             backend: None,
             touch_active: false,
+            kernel: None,
+            redraw_callback: None,
+            is_paused: Arc::new(AtomicBool::new(false)),
+            wake_pending: Arc::new(AtomicBool::new(false)),
         }
     }
 
-    /// 返回当前生命周期状态。
     pub fn state(&self) -> AppLifecycleState {
         self.state
     }
 
-    /// 只读访问内部 `DesktopApp`（用于状态检查与集成测试）。
     pub fn app(&self) -> Option<&DesktopApp> {
         self.app.as_ref()
     }
 
-    /// 动作 1：初始化并挂载根 `Component`（尚未绑定画布）。
+    /// Mounts a standalone `Component` and transitions to [`AppLifecycleState::StartedNoSurface`].
     pub fn start<C: Component>(&mut self, root: C) {
+        self.cleanup_kernel_attachment();
         let mut app = DesktopApp::new(root, Size::new(360.0, 640.0), 1.0);
         app.focus_next();
         self.app = Some(app);
         self.backend = None;
         self.touch_active = false;
+        self.is_paused.store(false, Ordering::SeqCst);
+        self.wake_pending.store(false, Ordering::SeqCst);
         self.state = AppLifecycleState::StartedNoSurface;
     }
 
-    /// 动作 2（无头离屏画布）：绑定无头 GPU 画布并完成首帧布局。
+    /// Attaches an offscreen headless GPU renderer and transitions to [`AppLifecycleState::Active`].
+    /// Fails if called before [`Self::start`] or [`Self::start_with_kernel`].
     pub fn attach_headless_surface(
         &mut self,
         physical_width: u32,
@@ -89,11 +110,13 @@ impl AppController {
         app.handle_resize(physical_width, physical_height, scale_factor);
         let gpu = GpuRenderer::new_headless()?;
         self.backend = Some(RenderBackend::Headless(gpu));
-        self.state = AppLifecycleState::Active;
+        self.activate_and_sync();
         Ok(())
     }
 
-    /// 动作 2（原生屏幕画布）：绑定 `CAMetalLayer` / `ANativeWindow` / `OHNativeWindow` 提供的 `SurfaceTarget`。
+    /// Attaches a native surface (`CAMetalLayer`, `ANativeWindow`, or `OHNativeWindow`) and
+    /// transitions to [`AppLifecycleState::Active`]. Fails if called before [`Self::start`] or
+    /// [`Self::start_with_kernel`].
     pub fn attach_surface(
         &mut self,
         target: impl Into<SurfaceTarget<'static>>,
@@ -109,11 +132,10 @@ impl AppController {
         app.handle_resize(physical_width, physical_height, scale_factor);
         let gpu = GpuRenderer::new_with_surface(target, app.logical_size(), app.scale_factor())?;
         self.backend = Some(RenderBackend::LiveSurface(gpu));
-        self.state = AppLifecycleState::Active;
+        self.activate_and_sync();
         Ok(())
     }
 
-    /// 动作 3：通知屏幕物理尺寸或高分屏倍率变化（如横竖屏旋转、折叠屏展开）。
     pub fn resize(&mut self, physical_width: u32, physical_height: u32, scale_factor: f32) {
         let Some(app) = self.app.as_mut() else {
             return;
@@ -124,49 +146,13 @@ impl AppController {
         }
     }
 
-    /// 动作 4：注入单指触摸（物理坐标自动换算逻辑坐标并经 `Hit Test` 映射为 `PointerEvent`）。
-    pub fn on_touch(&mut self, phase: TouchPhase, physical_x: f32, physical_y: f32) -> bool {
-        if self.state != AppLifecycleState::Active {
-            return false;
-        }
-        let Some(app) = self.app.as_mut() else {
-            return false;
-        };
-        match phase {
-            TouchPhase::Down => {
-                self.touch_active = true;
-                app.handle_physical_click(
-                    f64::from(physical_x),
-                    f64::from(physical_y),
-                    PointerButton::Left,
-                )
-            }
-            TouchPhase::Move => false,
-            TouchPhase::Up | TouchPhase::Cancel => {
-                self.touch_active = false;
-                false
-            }
-        }
-    }
-
-    /// 动作 5：注入软键盘或外接键盘按键事件至当前聚焦 `Widget`。
-    pub fn on_key(&mut self, key: Key, modifiers: KeyModifiers) -> bool {
-        if !matches!(
-            self.state,
-            AppLifecycleState::Active | AppLifecycleState::StartedNoSurface
-        ) {
-            return false;
-        }
-        self.app
-            .as_mut()
-            .is_some_and(|app| app.handle_keyboard(key, modifiers))
-    }
-
-    /// 动作 6：刷新并渲染一帧；未绑定画布或后台暂停时安全返回 `Ok(None)` 不 panic。
+    /// Syncs pending kernel updates and renders a frame when dirty; returns `Ok(None)` when
+    /// inactive, idle, or presenting to a live surface, and `Ok(Some(_))` for headless renders.
     pub fn render_frame(&mut self) -> Result<Option<HeadlessFrame>, Error> {
         if self.state != AppLifecycleState::Active {
             return Ok(None);
         }
+        let _ = self.sync_if_dirty();
         let (Some(app), Some(backend)) = (self.app.as_mut(), self.backend.as_mut()) else {
             return Ok(None);
         };
@@ -185,17 +171,36 @@ impl AppController {
         }
     }
 
-    /// 动作 7a：应用切入后台时释放 GPU `Surface` 与渲染器，保留 `WidgetTree` 与 `Signal` 状态。
+    /// Executes the deterministic 5-step background teardown:
+    /// 1. Suppresses redraw wakeups (`is_paused = true`).
+    /// 2. Clears runtime focus so focused inputs receive blur events.
+    /// 3. Releases all active `EditLease` entries held by the attached human actor while keeping
+    ///    `human_attached = true` so high-risk agent actions queue for foreground approval.
+    /// 4. Drops the GPU `Surface` and touch state while keeping `KernelHandle` alive.
+    /// 5. Transitions to [`AppLifecycleState::Paused`].
     pub fn detach_surface(&mut self) {
         if self.app.is_none() {
             return;
+        }
+        self.is_paused.store(true, Ordering::SeqCst);
+        if let Some(app) = self.app.as_mut() {
+            let _ = app.clear_focus();
+        }
+        if let Some(attachment) = self.kernel.as_ref() {
+            let _ = attachment.sync.release_active_leases();
         }
         self.backend = None;
         self.touch_active = false;
         self.state = AppLifecycleState::Paused;
     }
 
-    /// 动作 7b（无头恢复）：应用切回前台时重建无头画布并标记全量重绘。
+    /// Semantic alias for [`Self::detach_surface`] when the host enters the background.
+    pub fn on_background(&mut self) {
+        self.detach_surface();
+    }
+
+    /// Recreates the headless surface after backgrounding, force-syncs the kernel snapshot, and
+    /// schedules a full redraw.
     pub fn resume_headless_surface(
         &mut self,
         physical_width: u32,
@@ -205,7 +210,8 @@ impl AppController {
         self.attach_headless_surface(physical_width, physical_height, scale_factor)
     }
 
-    /// 动作 7b（原生恢复）：应用切回前台时绑定新原生 `Surface` 并标记全量重绘。
+    /// Reattaches a native surface after backgrounding, force-syncs the kernel snapshot, and
+    /// schedules a full redraw.
     pub fn resume_surface(
         &mut self,
         target: impl Into<SurfaceTarget<'static>>,
@@ -214,6 +220,45 @@ impl AppController {
         scale_factor: f32,
     ) -> Result<(), Error> {
         self.attach_surface(target, physical_width, physical_height, scale_factor)
+    }
+
+    fn activate_and_sync(&mut self) {
+        self.is_paused.store(false, Ordering::SeqCst);
+        self.wake_pending.store(false, Ordering::SeqCst);
+        self.state = AppLifecycleState::Active;
+        if self.kernel.is_some() {
+            let _ = self.sync_now();
+            if let Some(app) = self.app.as_mut() {
+                app.request_redraw();
+            }
+        }
+    }
+
+    fn cleanup_kernel_attachment(&mut self) {
+        if let Some(app) = self.app.as_mut() {
+            let _ = app.clear_focus();
+        }
+        if let Some(mut attachment) = self.kernel.take() {
+            attachment.shutdown();
+        }
+    }
+}
+
+impl Drop for AppController {
+    fn drop(&mut self) {
+        self.is_paused.store(true, Ordering::SeqCst);
+        // Drop `KernelSubscription` first so any in-flight worker callback returns before
+        // releasing leases or running callback drop hooks (such as FFI `release_fn`).
+        if let Some(attachment) = self.kernel.as_mut() {
+            attachment.subscription = None;
+        }
+        if let Some(attachment) = self.kernel.as_ref() {
+            let _ = attachment.sync.release_active_leases();
+        }
+        self.redraw_callback = None;
+        self.backend = None;
+        self.kernel = None;
+        self.app = None;
     }
 }
 

@@ -50,7 +50,6 @@ pub(crate) fn parse_args(args: &[String]) -> Result<CliCommand, String> {
     }))
 }
 
-/// 校验基础 SemVer 格式（如 `0.3.0` 或 `0.3.0-alpha.1`），并友好拦截误写 `v` 前缀。
 pub(crate) fn validate_semver(version: &str) -> Result<(), String> {
     if version.starts_with(['v', 'V']) {
         let stripped = version.trim_start_matches(['v', 'V']);
@@ -85,7 +84,6 @@ pub(crate) fn validate_semver(version: &str) -> Result<(), String> {
     Ok(())
 }
 
-/// 在保留全部注释与格式的前提下，同步更新根 `Cargo.toml` 的 workspace 版本号与所有 `ironside-*` 内部依赖版本。
 pub(crate) fn bump_workspace_cargo_toml(
     content: &str,
     new_version: &str,

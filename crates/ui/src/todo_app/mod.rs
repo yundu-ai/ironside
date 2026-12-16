@@ -1,7 +1,4 @@
-//! 平台无关的共享 Todo List 示例组件。
-//!
-//! 仅依赖 `ironside-core` 与 `ironside-reactivity`，
-//! 零终端或图形平台依赖，供终端示例、桌面 GPU 示例与移动端宿主直接复用。
+//! Platform-independent shared Todo List example component and `AgentKernel` app.
 
 mod kernel_app;
 mod state;
@@ -20,7 +17,7 @@ use ironside_engine::semantic_surface::ViewOverrideRegistry;
 
 use widgets::{AddButton, FilterButton, TodoInput, TodoRow};
 
-/// 标杆 Todo 应用的按 `SemanticKey` 自定义视图覆写表（位于 UI 视图层，与零界面依赖的 `TodoKernelApp` 解耦）。
+/// `SemanticKey` view overrides for the Todo app, decoupled from the headless `TodoKernelApp`.
 pub fn todo_view_overrides() -> ViewOverrideRegistry {
     let mut registry = ViewOverrideRegistry::new();
     registry.register(
@@ -42,14 +39,13 @@ pub fn todo_view_overrides() -> ViewOverrideRegistry {
     registry
 }
 
-/// 平台无关的共享 Todo List 根组件。
 pub struct TodoApp {
     state: TodoState,
     metrics: TodoMetrics,
 }
 
 impl TodoApp {
-    /// 创建空白 Todo List 应用组件（默认终端度量）。
+    /// Creates an empty Todo app defaulting to [`TodoMetrics::terminal`].
     pub fn new() -> Self {
         Self {
             state: TodoState::new(),
@@ -57,7 +53,7 @@ impl TodoApp {
         }
     }
 
-    /// 创建含预设示例待办的应用组件（默认终端度量）。
+    /// Creates a Todo app seeded with sample items, defaulting to [`TodoMetrics::terminal`].
     pub fn with_sample_items() -> Self {
         Self {
             state: TodoState::with_sample_items(),
@@ -65,7 +61,6 @@ impl TodoApp {
         }
     }
 
-    /// 使用外部传入的共享 [`TodoState`] 构造应用组件。
     pub fn with_state(state: TodoState) -> Self {
         Self {
             state,
@@ -73,7 +68,6 @@ impl TodoApp {
         }
     }
 
-    /// 指定桌面/移动端或自定义逻辑尺度度量（不改变组件业务逻辑）。
     pub fn with_metrics(mut self, metrics: TodoMetrics) -> Self {
         self.metrics = metrics;
         self

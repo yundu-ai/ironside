@@ -16,22 +16,21 @@ use winit::window::{Window, WindowId};
 
 use super::{DesktopApp, map_winit_key_event, sanitize_scale};
 
-/// 跨线程唤醒桌面事件循环的用户事件类型。
+/// User event used to wake the desktop event loop from background threads.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum DesktopWakeEvent {
     KernelChanged,
 }
 
-/// 基于 `winit 0.30` 的桌面窗口宿主（macOS / Linux / Windows）。
 pub struct WinitHost;
 
 impl WinitHost {
-    /// 启动桌面 GPU 窗口并按需驱动指定根 `Component`。
     pub fn run<C: Component>(config: WindowConfig, root: C) -> std::result::Result<(), Error> {
         Self::run_internal(config, root, None)
     }
 
-    /// 启动支持 `AgentKernel` 外部变更异步唤醒（`EventLoopProxy`）的桌面 GPU 窗口。
+    /// Runs the desktop GPU window with `EventLoopProxy` wakeups bound to external `AgentKernel`
+    /// updates.
     pub fn run_with_kernel_sync<C: Component>(
         config: WindowConfig,
         root: C,
