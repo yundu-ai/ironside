@@ -50,10 +50,7 @@ fn stable_a11y_node_ids_survive_builder_reorder_and_head_deletion() {
         let list = b
             .add_child(
                 root,
-                SemanticNodeDraft::new(
-                    SemanticKey::new("todo/list").unwrap(),
-                    SemanticRole::List,
-                ),
+                SemanticNodeDraft::new(SemanticKey::new("todo/list").unwrap(), SemanticRole::List),
             )
             .unwrap();
         for (key, label) in items {
@@ -73,7 +70,10 @@ fn stable_a11y_node_ids_survive_builder_reorder_and_head_deletion() {
         ("todo/list/item:3", "Third"),
     ]);
     // Delete head item and reverse remaining insertion order; transient NodeIds shift completely.
-    let t2 = build(&[("todo/list/item:3", "Third"), ("todo/list/item:2", "Second")]);
+    let t2 = build(&[
+        ("todo/list/item:3", "Third"),
+        ("todo/list/item:2", "Second"),
+    ]);
 
     let a1 = AccessibilityTree::from_semantic_tree(&t1);
     let a2 = AccessibilityTree::from_semantic_tree(&t2);
@@ -290,9 +290,17 @@ fn diff_emits_minimal_orphan_free_updates_and_short_circuits_empty_frames() {
     let removed_set: BTreeSet<A11yNodeId> = delta.removed_nodes.iter().copied().collect();
     let updated_set: BTreeSet<A11yNodeId> = delta.updated_nodes.iter().map(|n| n.id).collect();
     assert!(removed_set.is_disjoint(&updated_set));
-    assert!(removed_set.contains(&t1.id_for_key(&SemanticKey::new("todo/list/item:1").unwrap()).unwrap()));
+    assert!(
+        removed_set.contains(
+            &t1.id_for_key(&SemanticKey::new("todo/list/item:1").unwrap())
+                .unwrap()
+        )
+    );
     assert_eq!(delta.live_announcements.len(), 1);
-    assert_eq!(delta.live_announcements[0].politeness, LiveRegionPoliteness::Polite);
+    assert_eq!(
+        delta.live_announcements[0].politeness,
+        LiveRegionPoliteness::Polite
+    );
 
     // DTO roundtrip check.
     let snap_dto = A11ySnapshotDto::from(&t2);

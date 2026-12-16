@@ -32,7 +32,10 @@ pub fn approval_action_key(id: ApprovalId, verb: &str) -> SemanticKey {
 
 /// Parses `_ironside/approvals/approval:{id}/{approve|reject}` into `(ApprovalId, is_approve)`.
 pub fn parse_approval_action_key(key: &SemanticKey) -> Option<(ApprovalId, bool)> {
-    let rest = key.as_str().strip_prefix(APPROVALS_ROOT_KEY)?.strip_prefix('/')?;
+    let rest = key
+        .as_str()
+        .strip_prefix(APPROVALS_ROOT_KEY)?
+        .strip_prefix('/')?;
     let (item_seg, verb) = rest.split_once('/')?;
     let raw_id = item_seg.strip_prefix("approval:")?;
     let id = raw_id.parse::<u64>().ok()?;
@@ -363,7 +366,10 @@ fn append_approvals_subtree(
             state: State::default(),
             children: vec![WidgetId(approve_id.0), WidgetId(reject_id.0)],
             child_ids: vec![approve_id, reject_id],
-            bounds: bounds_by_key.get(&item_key).copied().unwrap_or_else(Rect::zero),
+            bounds: bounds_by_key
+                .get(&item_key)
+                .copied()
+                .unwrap_or_else(Rect::zero),
             supported_actions: Vec::new(),
         });
         item_nodes.push(AccessibleNode {
@@ -474,7 +480,9 @@ fn resolve_label_and_description(node: &SemanticNode) -> (Option<String>, Option
                     | crate::semantic::VectorPrimitive::Circle { label, .. }
                     | crate::semantic::VectorPrimitive::Line { label, .. }
                     | crate::semantic::VectorPrimitive::Path { label, .. } => label.as_deref(),
-                    crate::semantic::VectorPrimitive::Text { content, .. } => Some(content.as_str()),
+                    crate::semantic::VectorPrimitive::Text { content, .. } => {
+                        Some(content.as_str())
+                    }
                 })
                 .filter(|s| !s.is_empty())
                 .collect();

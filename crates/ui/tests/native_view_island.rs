@@ -256,7 +256,9 @@ fn native_view_island_lifecycle_sync_loop_free_binding_and_focus_exclusivity() {
     );
 }
 
-fn build_demo_app(initial: &str) -> (DesktopApp, Signal<String>, Rc<Cell<usize>>, Rc<Cell<usize>>) {
+type DemoAppHarness = (DesktopApp, Signal<String>, Rc<Cell<usize>>, Rc<Cell<usize>>);
+
+fn build_demo_app(initial: &str) -> DemoAppHarness {
     let text = signal(initial.to_string());
     let show_input = signal(true);
     let shortcut_hits = Rc::new(Cell::new(0));

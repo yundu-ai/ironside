@@ -108,7 +108,10 @@ impl AccessibilityTree {
     }
 }
 
-fn full_update(next: &AccessibilityTree, prev: Option<&AccessibilityTree>) -> AccessibilityTreeUpdate {
+fn full_update(
+    next: &AccessibilityTree,
+    prev: Option<&AccessibilityTree>,
+) -> AccessibilityTreeUpdate {
     let mut live_announcements = Vec::new();
     for node in &next.nodes {
         if let Some(announcement) = live_announcement_for(node, None) {
