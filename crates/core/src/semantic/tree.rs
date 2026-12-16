@@ -6,7 +6,6 @@ use serde::{Deserialize, Serialize};
 use super::key::{NodeId, SemanticKey, SemanticKeyError};
 use super::node::{SemanticNode, SemanticNodeDraft};
 
-/// 构造或校验 `SemanticTree` 时的错误类型。
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum SemanticTreeError {
     EmptyTree,
@@ -94,7 +93,8 @@ impl From<SemanticKeyError> for SemanticTreeError {
     }
 }
 
-/// 与布局和具体 `Renderer` 解耦的统一语义真相源。
+/// Validated, renderer-independent semantic tree enforcing unique keys, single parentage,
+/// reachability, and acyclicity.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(deny_unknown_fields)]
@@ -133,7 +133,8 @@ impl<'de> Deserialize<'de> for SemanticTree {
 }
 
 impl SemanticTree {
-    /// 从根节点与节点集合校验并构造 `SemanticTree`。
+    /// Validates structural invariants (unique IDs/keys, single parent, full reachability,
+    /// acyclicity) and builds a `SemanticTree`.
     pub fn from_nodes(
         root: NodeId,
         nodes_iter: impl IntoIterator<Item = SemanticNode>,
@@ -218,17 +219,14 @@ impl SemanticTree {
         })
     }
 
-    /// 返回根节点 `NodeId`。
     pub const fn root_id(&self) -> NodeId {
         self.root
     }
 
-    /// 按内部 `NodeId` 读取节点。
     pub fn get(&self, id: NodeId) -> Option<&SemanticNode> {
         self.nodes.get(&id)
     }
 
-    /// 按稳定 `SemanticKey` 查找节点。
     pub fn get_by_key(&self, key: &SemanticKey) -> Option<&SemanticNode> {
         let id = self.key_index.get(key).copied().or_else(|| {
             self.nodes
@@ -239,22 +237,18 @@ impl SemanticTree {
         self.nodes.get(&id)
     }
 
-    /// 按 `NodeId` 有序遍历全部节点。
     pub fn nodes(&self) -> &BTreeMap<NodeId, SemanticNode> {
         &self.nodes
     }
 
-    /// 返回节点总数。
     pub fn len(&self) -> usize {
         self.nodes.len()
     }
 
-    /// 判断树是否为空。
     pub fn is_empty(&self) -> bool {
         self.nodes.is_empty()
     }
 
-    /// 重建反序列化后的 `SemanticKey` 索引并校验完整性。
     pub fn validate_and_reindex(&mut self) -> Result<(), SemanticTreeError> {
         let rebuilt = Self::from_nodes(self.root, self.nodes.values().cloned())?;
         *self = rebuilt;
@@ -282,7 +276,7 @@ fn detect_cycle(
     Ok(())
 }
 
-/// 声明式 `SemanticTree` 构建器，自动分配有序 `NodeId` 并实时拒绝重复 `SemanticKey`。
+/// Builder that allocates sequential `NodeId`s and eagerly rejects duplicate `SemanticKey`s.
 #[derive(Debug, Default)]
 pub struct SemanticTreeBuilder {
     next_id: u64,
@@ -301,14 +295,12 @@ impl SemanticTreeBuilder {
         }
     }
 
-    /// 添加根节点并返回其 `NodeId`。
     pub fn set_root(&mut self, draft: SemanticNodeDraft) -> Result<NodeId, SemanticTreeError> {
         let id = self.insert_node(None, draft)?;
         self.root = Some(id);
         Ok(id)
     }
 
-    /// 在指定父节点下追加子节点并返回其 `NodeId`。
     pub fn add_child(
         &mut self,
         parent: NodeId,
@@ -324,7 +316,6 @@ impl SemanticTreeBuilder {
         Ok(id)
     }
 
-    /// 完成构建并校验整棵树。
     pub fn build(self) -> Result<SemanticTree, SemanticTreeError> {
         let root = self.root.ok_or(SemanticTreeError::EmptyTree)?;
         SemanticTree::from_nodes(root, self.nodes.into_values())

@@ -1,5 +1,8 @@
 use std::fmt;
+use std::sync::Arc;
 
+use crate::scene::ImageId;
+use crate::semantic::VectorGraphicData;
 use crate::style::Style;
 
 use super::component::Component;
@@ -8,18 +11,28 @@ use super::component::Component;
 ///
 /// `WidgetNode` does not carry a `WidgetId`; IDs are allocated by `Runtime`.
 pub enum WidgetNode {
-    /// Empty node.
     Empty,
-    /// Text leaf node.
-    Text { text: String, style: Option<Style> },
-    /// Container node holding child nodes.
+    Text {
+        text: String,
+        style: Option<Style>,
+    },
     Container {
         children: Vec<WidgetNode>,
         style: Option<Style>,
     },
-    /// Keyed placeholder node.
-    Placeholder { key: String, style: Option<Style> },
-    /// Embedded child component to be instantiated by `Runtime`.
+    Placeholder {
+        key: String,
+        style: Option<Style>,
+    },
+    Image {
+        image_id: ImageId,
+        alt_text: Option<String>,
+        style: Option<Style>,
+    },
+    VectorGraphic {
+        data: Arc<VectorGraphicData>,
+        style: Option<Style>,
+    },
     Component {
         component: Box<dyn Component>,
         key: Option<String>,
@@ -28,12 +41,10 @@ pub enum WidgetNode {
 }
 
 impl WidgetNode {
-    /// Creates an empty node.
     pub fn empty() -> Self {
         Self::Empty
     }
 
-    /// Creates a text node.
     pub fn text(text: impl Into<String>) -> Self {
         Self::Text {
             text: text.into(),
@@ -41,7 +52,6 @@ impl WidgetNode {
         }
     }
 
-    /// Creates a container node with the given children.
     pub fn container(children: Vec<WidgetNode>) -> Self {
         Self::Container {
             children,
@@ -49,7 +59,6 @@ impl WidgetNode {
         }
     }
 
-    /// Creates a keyed placeholder node.
     pub fn placeholder(key: impl Into<String>) -> Self {
         Self::Placeholder {
             key: key.into(),
@@ -57,7 +66,26 @@ impl WidgetNode {
         }
     }
 
-    /// Wraps a child component to be instantiated by `Runtime`.
+    pub fn image(image_id: ImageId) -> Self {
+        Self::Image {
+            image_id,
+            alt_text: None,
+            style: None,
+        }
+    }
+
+    pub fn image_with_alt(image_id: ImageId, alt_text: impl Into<String>) -> Self {
+        Self::Image {
+            image_id,
+            alt_text: Some(alt_text.into()),
+            style: None,
+        }
+    }
+
+    pub fn vector_graphic(data: Arc<VectorGraphicData>) -> Self {
+        Self::VectorGraphic { data, style: None }
+    }
+
     pub fn component<C: Component>(component: C) -> Self {
         Self::Component {
             component: Box::new(component),
@@ -66,7 +94,6 @@ impl WidgetNode {
         }
     }
 
-    /// Wraps a keyed child component to be instantiated by `Runtime`.
     pub fn keyed_component<C: Component>(key: impl Into<String>, component: C) -> Self {
         Self::Component {
             component: Box::new(component),
@@ -82,6 +109,8 @@ impl WidgetNode {
             Self::Text { style: slot, .. }
             | Self::Container { style: slot, .. }
             | Self::Placeholder { style: slot, .. }
+            | Self::Image { style: slot, .. }
+            | Self::VectorGraphic { style: slot, .. }
             | Self::Component { style: slot, .. } => {
                 *slot = Some(style);
             }
@@ -107,6 +136,22 @@ impl fmt::Debug for WidgetNode {
             Self::Placeholder { key, style } => f
                 .debug_struct("Placeholder")
                 .field("key", key)
+                .field("style", style)
+                .finish(),
+            Self::Image {
+                image_id,
+                alt_text,
+                style,
+            } => f
+                .debug_struct("Image")
+                .field("image_id", image_id)
+                .field("alt_text", alt_text)
+                .field("style", style)
+                .finish(),
+            Self::VectorGraphic { data, style } => f
+                .debug_struct("VectorGraphic")
+                .field("title", &data.title)
+                .field("primitives", &data.primitives.len())
                 .field("style", style)
                 .finish(),
             Self::Component { key, style, .. } => f

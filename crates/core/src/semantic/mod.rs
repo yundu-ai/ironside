@@ -1,7 +1,9 @@
-//! 统一语义树模型（8 大标准语义族、`SemanticTree`、`SemanticKey`、媒体与矢量载荷）。
+//! Unified semantic tree model, stable semantic keys, standard role families, and media/graphics
+//! payloads.
 
 mod key;
 mod media;
+mod media_provider;
 mod node;
 mod roles;
 mod tree;
@@ -13,6 +15,7 @@ pub use media::{
     MediaPlaybackState, MediaRenderMode, MediaTrackData, MediaTrackKind, NativeIslandData,
     SemanticPayload, VectorGraphicData, VectorPrimitive, WebVttCue,
 };
+pub use media_provider::{MediaCommand, MediaFrame, MediaProvider, MediaProviderError};
 pub use node::{ActionBinding, SemanticNode, SemanticNodeDraft, SemanticState};
 pub use roles::{LiveRegionPoliteness, SemanticFamily, SemanticRole};
 pub use tree::{SemanticTree, SemanticTreeBuilder, SemanticTreeError};

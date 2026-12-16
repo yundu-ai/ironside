@@ -1,6 +1,4 @@
-//! Ironside RenderScene
-//!
-//! 与具体 Renderer 解耦的视觉场景描述。
+//! Backend-agnostic visual scene description.
 
 #[allow(clippy::module_inception)]
 mod scene;

@@ -5,7 +5,6 @@ use super::key::{NodeId, SemanticKey};
 use super::media::SemanticPayload;
 use super::roles::{LiveRegionPoliteness, SemanticRole};
 
-/// 语义节点交互与可用性状态。
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(deny_unknown_fields)]
@@ -32,7 +31,6 @@ pub struct SemanticState {
     pub heading_level: Option<u8>,
 }
 
-/// 节点上绑定的可执行 `Action` 声明。
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(deny_unknown_fields)]
@@ -64,7 +62,6 @@ impl ActionBinding {
     }
 }
 
-/// `SemanticTree` 中的单个语义节点。
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(deny_unknown_fields)]
@@ -91,7 +88,8 @@ pub struct SemanticNode {
 }
 
 impl SemanticNode {
-    /// 返回无图形/解码能力环境（无头或终端）下的确定性文本降级摘要。
+    /// Returns a deterministic text summary of `self.payload` for headless or terminal surfaces,
+    /// or `None` when no payload is attached.
     pub fn fallback_summary(&self) -> Option<String> {
         match &self.payload {
             Some(SemanticPayload::Media(meta)) => {
@@ -141,7 +139,7 @@ impl SemanticNode {
     }
 }
 
-/// 声明式构造语义节点的草稿对象（供 `SemanticTreeBuilder` 分配 `NodeId`）。
+/// Unassigned node draft whose `NodeId` is allocated by [`super::SemanticTreeBuilder`].
 #[derive(Debug, Clone, PartialEq)]
 pub struct SemanticNodeDraft {
     pub key: SemanticKey,

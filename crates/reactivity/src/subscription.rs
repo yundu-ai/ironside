@@ -1,7 +1,6 @@
 use std::cell::{Cell, RefCell};
 use std::rc::{Rc, Weak};
 
-/// 将订阅活跃标记与回调合并为单次堆分配（利用安全 Unsize 强制转换，零 `unsafe`）。
 pub(crate) struct SubscriberNode<F: ?Sized = dyn Fn()> {
     pub(crate) active: Cell<bool>,
     pub(crate) callback: F,
@@ -32,7 +31,6 @@ enum Slot {
     Vacant { next_free: u32 },
 }
 
-/// 保持严格 FIFO 通知顺序且支持 O(1) 订阅与 O(1) 退订的紧凑嵌入式双向链表槽位表。
 pub(crate) struct SubscriberList {
     next_generation: u32,
     slots: Vec<Slot>,
@@ -169,7 +167,8 @@ pub(crate) struct SingleSubscription {
 
 impl SingleSubscription {
     fn unlink(&self) {
-        // Release RefMut before dropping the callback in case it captures another Subscription.
+        // Release RefMut before dropping the callback in case it captures another Subscription
+        // to the same list.
         let removed = self
             .list
             .upgrade()
@@ -191,9 +190,8 @@ enum SubscriptionRepr {
     Multi(Vec<SingleSubscription>),
 }
 
-/// 信号订阅句柄
-///
-/// 被销毁（Drop）或显式调用 [`Subscription::unsubscribe`] 时自动取消所有关联订阅。
+/// Cancels all associated signal subscriptions when dropped or explicitly unsubscribed via
+/// [`Subscription::unsubscribe`].
 #[must_use = "dropping a Subscription immediately cancels it"]
 pub struct Subscription {
     repr: SubscriptionRepr,
@@ -222,7 +220,6 @@ impl Subscription {
         }
     }
 
-    /// 立即取消所有关联订阅
     pub fn unsubscribe(mut self) {
         self.cancel_all();
     }
@@ -232,8 +229,9 @@ impl Subscription {
             SubscriptionRepr::Empty => {}
             SubscriptionRepr::Single(entry) => entry.cancel(),
             SubscriptionRepr::Multi(entries) => {
-                // Multi entries from `with_observer` share the same `SubscriberNode`,
-                // so flip active once and unlink every registered signal slot.
+                // Multi entries share one `SubscriberNode`, so `entry.cancel()` would short-circuit
+                // after the first slot via `active.replace(false)` and leak the rest; deactivate
+                // then unlink every slot.
                 for entry in &entries {
                     entry.node.active.set(false);
                 }

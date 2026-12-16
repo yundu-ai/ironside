@@ -1,8 +1,3 @@
-//! Ironside 文本系统
-//!
-//! 排版、字体回退、文本测量、编辑模型。
-
-/// 文本样式
 #[derive(Debug, Clone, PartialEq)]
 pub struct TextStyle {
     pub font_size: f32,
@@ -26,7 +21,6 @@ impl Default for TextStyle {
     }
 }
 
-/// 文本对齐方式
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum TextAlign {
     Left,
@@ -35,7 +29,6 @@ pub enum TextAlign {
     Justify,
 }
 
-/// 文本测量结果
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct TextMetrics {
     pub width: f32,
@@ -43,7 +36,6 @@ pub struct TextMetrics {
     pub baseline: f32,
 }
 
-/// 文本编辑模型
 #[derive(Debug, Clone)]
 pub struct TextEditor {
     pub text: String,
@@ -53,7 +45,6 @@ pub struct TextEditor {
 }
 
 impl TextEditor {
-    /// 创建新的文本编辑器
     pub fn new() -> Self {
         Self {
             text: String::new(),
@@ -63,7 +54,6 @@ impl TextEditor {
         }
     }
 
-    /// 插入文本
     pub fn insert(&mut self, text: &str) {
         let pos = self.cursor_position.min(self.text.len());
         self.text.insert_str(pos, text);
@@ -72,7 +62,6 @@ impl TextEditor {
         self.selection_end = self.cursor_position;
     }
 
-    /// 删除文本
     pub fn delete(&mut self) {
         if self.selection_start != self.selection_end {
             self.text

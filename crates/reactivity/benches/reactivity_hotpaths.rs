@@ -26,7 +26,6 @@ fn main() {
         for _ in 0..SUB_COUNT {
             subs.push(sig.subscribe(|| {}));
         }
-        // Unsubscribe from front to back (worst-case shift for Vec::remove)
         for sub in subs {
             sub.unsubscribe();
         }

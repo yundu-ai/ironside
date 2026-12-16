@@ -21,7 +21,6 @@ mod sealed {
 ///
 /// Components do not require `Send + Sync` because UI state (e.g. `Signal`) lives on the UI thread.
 pub trait Component: sealed::ComponentType {
-    /// Builds the declarative `WidgetNode` description for this component.
     fn build(&self, ctx: &mut BuildContext) -> WidgetNode;
 
     /// Called once when the widget first enters the `WidgetTree`.
@@ -38,7 +37,6 @@ impl dyn Component {
     }
 }
 
-/// VoidComponent - a component that builds an empty node.
 #[derive(Debug, Default)]
 pub struct VoidComponent;
 

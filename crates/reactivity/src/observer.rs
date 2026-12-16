@@ -9,7 +9,6 @@ use crate::subscription::{
 #[derive(Clone, Copy, PartialEq, Eq, Hash)]
 pub(crate) struct SignalId(u64);
 
-/// 针对最常见的 0/1 个依赖信号场景避免堆分配的观察者帧。
 pub(crate) struct ActiveObserver {
     on_notify: Callback,
     first_signal: Option<SignalId>,
@@ -112,7 +111,8 @@ impl ObserverGuard {
 impl Drop for ObserverGuard {
     fn drop(&mut self) {
         if !self.popped {
-            // Unwind path (or pause guard drop): restore stack before cancelling subscriptions.
+            // Pop the frame before dropping subscriptions so any signal read during Drop/unwind
+            // cannot see a stale frame or re-borrow OBSERVER_STACK.
             let frame = OBSERVER_STACK.with(|stack| stack.borrow_mut().pop().flatten());
             if let Some(observer) = frame {
                 drop(observer.into_subscription());
@@ -122,7 +122,7 @@ impl Drop for ObserverGuard {
 }
 
 pub(crate) fn track_signal_read(id: SignalId, subscribers: &Rc<RefCell<SubscriberList>>) {
-    // Release the thread-local borrow before mutating subscribers.
+    // Release OBSERVER_STACK's RefCell borrow before borrowing subscribers to keep borrows disjoint.
     let callback = OBSERVER_STACK.with(|stack| {
         let mut stack = stack.borrow_mut();
         let observer = stack.last_mut()?.as_mut()?;
@@ -142,9 +142,10 @@ pub(crate) fn track_signal_read(id: SignalId, subscribers: &Rc<RefCell<Subscribe
     });
 }
 
-/// 在观察者作用域内执行 `f`，自动跟踪期间读取的所有信号。
+/// Runs `f` inside an observer scope, tracking all signals read directly during `f`.
 ///
-/// 被跟踪的信号发生变化时调用 `on_notify`；作用域可嵌套，内层读取只登记给内层观察者。
+/// Calls `on_notify` whenever any tracked signal changes. Scopes may nest; reads inside an
+/// inner scope register only with the innermost active observer.
 pub fn with_observer<R>(
     on_notify: impl Fn() + 'static,
     f: impl FnOnce() -> R,

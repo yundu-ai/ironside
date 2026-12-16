@@ -1,6 +1,4 @@
-//! Ironside 样式系统
-//!
-//! Rust 类型化的样式定义，不依赖 CSS。
+//! Typed layout and visual style definitions.
 
 mod color;
 mod layout;

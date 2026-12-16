@@ -6,7 +6,7 @@ use crate::semantic::SemanticKey;
 
 use super::{ActionRequest, ActionRisk, Actor, ActorKind, Revision};
 
-/// Sans-I/O 逻辑时钟刻度（零系统时钟依赖，确保离线确定性测试与回放）。
+/// Deterministic logical clock tick independent of wall-clock time.
 #[derive(
     Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Default, Serialize, Deserialize,
 )]
@@ -33,7 +33,7 @@ impl fmt::Display for LogicalTick {
     }
 }
 
-/// 附着渲染面为聚焦编辑节点持有的软性编辑租约。
+/// Soft edit lease held by an attached surface over a focused semantic subtree.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(deny_unknown_fields)]
@@ -45,12 +45,13 @@ pub struct EditLease {
 }
 
 impl EditLease {
-    /// 判断租约在给定逻辑时刻是否仍处于有效期内。
+    /// Returns `true` while `now < self.expires_at`.
     pub const fn is_active_at(&self, now: LogicalTick) -> bool {
         now.0 < self.expires_at.0
     }
 
-    /// 判断给定操作目标是否与该租约存在同节点、祖先或后代路径重叠。
+    /// Returns `true` if `actor` differs from the holder and `target` overlaps `self.target`
+    /// (same node, ancestor, or descendant).
     pub fn conflicts_with(&self, actor: &Actor, target: &SemanticKey) -> bool {
         if &self.holder == actor {
             return false;
@@ -59,7 +60,6 @@ impl EditLease {
     }
 }
 
-/// `EditLease` 冲突处理策略。
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(rename_all = "snake_case")]
@@ -69,7 +69,6 @@ pub enum LeaseConflictPolicy {
     EscalateToApproval,
 }
 
-/// `Capability` 策略评估结果。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(rename_all = "snake_case")]
@@ -79,7 +78,6 @@ pub enum CapabilityEffect {
     Deny,
 }
 
-/// `CapabilityRule` 匹配操作主体的选择器。
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(tag = "match", rename_all = "snake_case", deny_unknown_fields)]
@@ -99,7 +97,8 @@ impl ActorSelector {
     }
 }
 
-/// 单条 `Capability` 授权规则（支持精确动作名或 `<prefix>.*` 通配、最大风险等级与目标路径前缀）。
+/// Capability authorization rule matching actors, action patterns (`*`, `<prefix>.*`, or exact),
+/// risk bounds, and target prefixes.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(deny_unknown_fields)]
@@ -205,7 +204,7 @@ fn match_action_pattern(pattern: &str, action: &str) -> bool {
     pattern == action
 }
 
-/// Default-Deny 统一 `Capability` 策略集合（同时覆盖 AI Agent 与 Plugin）。
+/// Default-deny capability policy governing both agents and plugins.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(deny_unknown_fields)]
@@ -214,12 +213,12 @@ pub struct CapabilityPolicy {
 }
 
 impl CapabilityPolicy {
-    /// 创建完全默认拒绝的空策略。
     pub fn default_deny() -> Self {
         Self { rules: Vec::new() }
     }
 
-    /// 创建默认允许人类用户与系统主体、对 Agent 与 Plugin 默认拒绝的基线策略。
+    /// Baseline policy allowing `Human` and `System` actors while denying `Agent` and `Plugin` by
+    /// default.
     pub fn human_and_system_default() -> Self {
         Self {
             rules: vec![
@@ -242,8 +241,8 @@ impl CapabilityPolicy {
         self.rules.push(rule);
     }
 
-    /// 评估指定主体执行某动作的最终授权结果：
-    /// 未命中任何规则时默认拒绝；命中多条规则时按安全从严优先（`Deny > RequireApproval > Allow`）。
+    /// Evaluates authorization with default-deny and strictest-wins precedence
+    /// (`Deny > RequireApproval > Allow`).
     pub fn evaluate(
         &self,
         actor: &Actor,
@@ -268,8 +267,8 @@ impl CapabilityPolicy {
         matched.unwrap_or(CapabilityEffect::Deny)
     }
 
-    /// 判断指定主体是否有可能针对该动作（含显式 `target_prefix` 限定规则）获得非 `Deny` 授权，
-    /// 供 MCP `tools/list` 与 CLI `actions` 目录发现使用，防止前缀限定规则被误隐藏。
+    /// Returns `true` if `actor` can obtain a non-`Deny` effect for `action` on any target,
+    /// including rules scoped by `target_prefix` (used for tool/action catalog discovery).
     pub fn may_invoke_action(&self, actor: &Actor, action: &str, risk: ActionRisk) -> bool {
         if self.evaluate(actor, action, risk, None) != CapabilityEffect::Deny {
             return true;
@@ -285,7 +284,6 @@ impl CapabilityPolicy {
     }
 }
 
-/// 挂起审批单唯一编号。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 pub struct ApprovalId(pub u64);
@@ -306,7 +304,6 @@ impl fmt::Display for ApprovalId {
     }
 }
 
-/// 审批单流转状态。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(rename_all = "snake_case")]
@@ -318,7 +315,6 @@ pub enum ApprovalStatus {
     Cancelled,
 }
 
-/// 挂起审批单及其完整上下文与裁决信息。
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(deny_unknown_fields)]
@@ -342,7 +338,6 @@ pub struct ApprovalRecord {
     pub execution_revision: Option<Revision>,
 }
 
-/// 人类或策略对挂起审批单的裁决指令。
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(tag = "decision", rename_all = "snake_case", deny_unknown_fields)]
@@ -359,16 +354,18 @@ pub enum ApprovalDecision {
     },
 }
 
-/// 纯无头无人类附着场景下的审批兜底策略。
+/// Fallback approval policy when no human surface is attached.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(tag = "mode", rename_all = "snake_case", deny_unknown_fields)]
 pub enum HeadlessApprovalPolicy {
-    /// 保持挂起直到超时（逻辑时钟到达 `created_at + ttl_ticks` 自动标记 `Expired`）。
-    PendingWithTimeout { ttl_ticks: u64 },
-    /// 无人类附着时立即拒绝需审批的高风险动作。
+    /// Keeps the approval pending until logical tick `created_at + ttl_ticks`, then marks it
+    /// `Expired`.
+    PendingWithTimeout {
+        ttl_ticks: u64,
+    },
     ImmediateReject,
-    /// 对显式白名单内的动作自动放行，其余按超时挂起处理。
+    /// Auto-approves listed actions; other actions remain pending until `ttl_ticks` elapse.
     WhitelistOrTimeout {
         whitelisted_actions: Vec<String>,
         ttl_ticks: u64,

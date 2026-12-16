@@ -1,34 +1,24 @@
 use serde::{Deserialize, Serialize};
 
-/// 8 大标准语义节点族（对标 WAI-ARIA 1.2/1.3 与 WHATWG HTML Elements 语义分类）。
+/// Eight standard semantic node families aligned with WAI-ARIA 1.2/1.3 and WHATWG HTML elements.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(rename_all = "snake_case")]
 pub enum SemanticFamily {
-    /// 族 1：文档与地标。
     DocumentAndLandmarks,
-    /// 族 2：文本与内联语义。
     TextAndInline,
-    /// 族 3：结构化数据（列表、表格、树与网格）。
     StructuredData,
-    /// 族 4：表单与交互控件。
     FormsAndControls,
-    /// 族 5：浮层、导航与实时通知。
     OverlayAndLiveRegions,
-    /// 族 6：音视频与媒体轨道。
     RichMedia,
-    /// 族 7：矢量图形与画布。
     Graphics,
-    /// 族 8：宿主边界与自定义扩展。
     HostAndCustom,
 }
 
-/// 统一语义树角色枚举（覆盖全部 8 大标准语义族）。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(rename_all = "snake_case")]
 pub enum SemanticRole {
-    // 1. 文档与地标（Document & Landmarks）
     Document,
     Region,
     Section,
@@ -44,7 +34,6 @@ pub enum SemanticRole {
     Figcaption,
     Separator,
 
-    // 2. 文本与内联语义（Text & Rich Inline）
     Text,
     Link,
     Code,
@@ -55,7 +44,6 @@ pub enum SemanticRole {
     Time,
     Badge,
 
-    // 3. 结构化数据（Structured Data）
     List,
     ListItem,
     DescriptionList,
@@ -68,7 +56,6 @@ pub enum SemanticRole {
     TreeItem,
     Grid,
 
-    // 4. 表单与交互控件（Interactive & Form Controls）
     Form,
     Button,
     TextInput,
@@ -87,7 +74,6 @@ pub enum SemanticRole {
     Progress,
     Meter,
 
-    // 5. 浮层、导航与实时通知（Overlay & Live Regions）
     Dialog,
     AlertDialog,
     Popover,
@@ -101,23 +87,19 @@ pub enum SemanticRole {
     Status,
     Alert,
 
-    // 6. 音视频与媒体轨道（Rich Media）
     Image,
     Audio,
     Video,
     MediaTrack,
 
-    // 7. 矢量图形与画布（Graphics）
     VectorGraphic,
     Canvas,
 
-    // 8. 宿主边界与自定义扩展（Host & Custom）
     NativeIsland,
     Custom,
 }
 
 impl SemanticRole {
-    /// 返回当前角色所属的 8 大标准语义族之一。
     pub const fn family(self) -> SemanticFamily {
         match self {
             Self::Document
@@ -196,7 +178,7 @@ impl SemanticRole {
         }
     }
 
-    /// 是否属于地标或根容器角色（用于摘要视图自动展开）。
+    /// Returns `true` for landmark and root-container roles that auto-expand in summary views.
     pub const fn is_landmark(self) -> bool {
         matches!(
             self,
@@ -214,7 +196,7 @@ impl SemanticRole {
         )
     }
 
-    /// 是否属于长集合容器（用于摘要视图折叠计数与分页）。
+    /// Returns `true` for collection roles that collapse with pagination in summary views.
     pub const fn is_collection(self) -> bool {
         matches!(
             self,
@@ -223,7 +205,7 @@ impl SemanticRole {
     }
 }
 
-/// WAI-ARIA Live Region 通知优先级。
+/// WAI-ARIA live-region announcement politeness level.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(rename_all = "snake_case")]

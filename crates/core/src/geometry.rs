@@ -1,8 +1,5 @@
-//! Ironside 几何类型
-//!
-//! 提供基础几何类型：Point, Size, Rect, Insets, Transform
+use serde::{Deserialize, Serialize};
 
-/// 二维点
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct Point<T = f32> {
     pub x: T,
@@ -21,7 +18,6 @@ impl Point<f32> {
     }
 }
 
-/// 尺寸
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct Size<T = f32> {
     pub width: T,
@@ -43,8 +39,8 @@ impl Size<f32> {
     }
 }
 
-/// 矩形
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 pub struct Rect<T = f32> {
     pub x: T,
     pub y: T,
@@ -77,7 +73,7 @@ impl Rect<f32> {
         Self::new(x, y, width, height)
     }
 
-    /// 点是否在矩形内
+    /// Returns `true` if `point` lies within the rectangle, inclusive of all four edges.
     pub fn contains(&self, point: Point<f32>) -> bool {
         point.x >= self.x
             && point.x <= self.x + self.width
@@ -86,7 +82,6 @@ impl Rect<f32> {
     }
 }
 
-/// 四边间距（可用于 padding 与 margin）
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct Insets<T = f32> {
     pub top: T,
@@ -144,7 +139,7 @@ impl Insets<f32> {
     }
 }
 
-/// 2D 变换矩阵
+/// 2D affine transform matrix mapping `(x, y)` to `(a * x + c * y + e, b * x + d * y + f)`.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Transform {
     pub a: f32,
@@ -156,7 +151,6 @@ pub struct Transform {
 }
 
 impl Transform {
-    /// 单位矩阵
     pub fn identity() -> Self {
         Self {
             a: 1.0,
@@ -168,7 +162,6 @@ impl Transform {
         }
     }
 
-    /// 平移变换
     pub fn translate(x: f32, y: f32) -> Self {
         Self {
             a: 1.0,
@@ -180,7 +173,6 @@ impl Transform {
         }
     }
 
-    /// 缩放变换
     pub fn scale(scale_x: f32, scale_y: f32) -> Self {
         Self {
             a: scale_x,
@@ -192,7 +184,7 @@ impl Transform {
         }
     }
 
-    /// 旋转变换（弧度）
+    /// Rotation transform by `angle` in radians.
     pub fn rotate(angle: f32) -> Self {
         let (sin, cos) = angle.sin_cos();
         Self {
@@ -205,7 +197,6 @@ impl Transform {
         }
     }
 
-    /// 变换点
     pub fn transform_point(&self, point: Point<f32>) -> Point<f32> {
         Point {
             x: self.a * point.x + self.c * point.y + self.e,

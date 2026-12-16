@@ -1,6 +1,4 @@
-//! Ironside 组件定义
-//!
-//! 组件是 UI 的基本构建块，负责描述 UI 语义、属性、状态订阅和子组件组合。
+//! Declarative UI component protocol, build context, widget nodes, and input events.
 
 #[allow(clippy::module_inception)]
 mod component;

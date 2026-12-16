@@ -1,7 +1,5 @@
-//! Ironside 共享核心协议与纯数据模型。
-//!
-//! 零外部运行时依赖，按功能划分为 `types`、`geometry`、`style`、`theme`、
-//! `component`、`widget`、`scene`、`render`、`text` 与 `a11y` 子模块。
+//! Shared core data models and protocols for Ironside, independent of layout, rendering, and
+//! platform runtimes.
 
 pub mod a11y;
 pub mod agent;

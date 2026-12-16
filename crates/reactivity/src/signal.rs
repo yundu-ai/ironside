@@ -50,7 +50,6 @@ impl<T> SignalInner<T> {
     }
 }
 
-/// 响应式信号
 pub struct Signal<T> {
     inner: Rc<SignalInner<T>>,
 }
@@ -64,19 +63,16 @@ impl<T> Clone for Signal<T> {
 }
 
 impl<T> Signal<T> {
-    /// 创建新信号
     pub fn new(value: T) -> Self {
         Self {
             inner: Rc::new(SignalInner::new(value)),
         }
     }
 
-    /// 设置新值
     pub fn set(&self, value: T) {
         self.inner.set(value);
     }
 
-    /// 获取当前值
     pub fn get(&self) -> T
     where
         T: Clone,
@@ -84,19 +80,16 @@ impl<T> Signal<T> {
         self.inner.get()
     }
 
-    /// 订阅信号变化
     pub fn subscribe(&self, f: impl Fn() + 'static) -> Subscription {
         self.inner.subscribe(f)
     }
 }
 
-/// 只读信号引用
 pub struct ReadSignal<T> {
     inner: Rc<SignalInner<T>>,
 }
 
 impl<T> ReadSignal<T> {
-    /// 获取当前值
     pub fn get(&self) -> T
     where
         T: Clone,
@@ -104,7 +97,6 @@ impl<T> ReadSignal<T> {
         self.inner.get()
     }
 
-    /// 订阅信号变化
     pub fn subscribe(&self, f: impl Fn() + 'static) -> Subscription {
         self.inner.subscribe(f)
     }
@@ -118,13 +110,11 @@ impl<T> Clone for ReadSignal<T> {
     }
 }
 
-/// 只写信号引用
 pub struct WriteSignal<T> {
     inner: Rc<SignalInner<T>>,
 }
 
 impl<T> WriteSignal<T> {
-    /// 设置新值
     pub fn set(&self, value: T) {
         self.inner.set(value);
     }
@@ -138,7 +128,6 @@ impl<T> Clone for WriteSignal<T> {
     }
 }
 
-/// 分离信号的读写引用
 pub fn split_signal<T>(sig: Signal<T>) -> (ReadSignal<T>, WriteSignal<T>) {
     (
         ReadSignal {
@@ -148,7 +137,6 @@ pub fn split_signal<T>(sig: Signal<T>) -> (ReadSignal<T>, WriteSignal<T>) {
     )
 }
 
-/// 创建新信号（便捷函数）
 pub fn signal<T>(value: T) -> Signal<T> {
     Signal::new(value)
 }

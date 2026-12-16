@@ -1,8 +1,12 @@
-//! Agent Kernel 核心交互协议：`Actor`、`Action`、`Revision`、`EditLease`、`Capability`、`Approval` 与 `PluginManifest`。
+//! Agent Kernel interaction protocol types: actors, actions, revisions, leases, capabilities,
+//! approvals, and plugin manifests.
 
 mod governance;
 mod log;
 mod plugin_manifest;
+mod trace;
+#[cfg(test)]
+mod trace_tests;
 
 use std::fmt;
 
@@ -23,8 +27,12 @@ pub use log::{
 pub use plugin_manifest::{
     PluginContribution, PluginDependency, PluginInfo, PluginManifest, PluginRuntimeType,
 };
+pub use trace::{
+    MAX_TRACESTATE_BYTES, MAX_TRACESTATE_ENTRIES, ParsedTraceParent, ParsedTraceState,
+    TraceContext, TraceContextError, TraceField, TraceNormalizationOutcome,
+};
 
-/// `AgentKernel` 每次成功提交 `Action` 后单调递增的状态版本号。
+/// Monotonically increasing state version incremented on each committed action.
 #[derive(
     Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Default, Serialize, Deserialize,
 )]
@@ -55,7 +63,6 @@ impl fmt::Display for Revision {
     }
 }
 
-/// 操作主体类别。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(rename_all = "snake_case")]
@@ -66,7 +73,6 @@ pub enum ActorKind {
     Plugin,
 }
 
-/// 向 `AgentKernel` 发起观测或操作的主体身份。
 #[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(deny_unknown_fields)]
@@ -108,7 +114,7 @@ impl Actor {
     }
 }
 
-/// `Action` 风险等级，供 `Capability` 策略与 `Approval` 裁决消费。
+/// Action risk tier evaluated by capability policies and approval gating.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(rename_all = "snake_case")]
@@ -119,7 +125,6 @@ pub enum ActionRisk {
     External,
 }
 
-/// `KernelApp` 对外声明的单个类型化 `Action` 描述。
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(deny_unknown_fields)]
@@ -157,18 +162,6 @@ impl ActionDescriptor {
     }
 }
 
-/// W3C Trace Context 透传字段（用于跨边界审计追踪）。
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
-#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
-#[serde(deny_unknown_fields)]
-pub struct TraceContext {
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub traceparent: Option<String>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub tracestate: Option<String>,
-}
-
-/// 驱动 `AgentKernel` 状态变更的类型化 `Action` 请求。
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(deny_unknown_fields)]
@@ -213,7 +206,6 @@ impl ActionRequest {
     }
 }
 
-/// `Action` 成功提交后的执行回执。
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(deny_unknown_fields)]
@@ -222,7 +214,7 @@ pub struct ActionOutcome {
     pub output: Value,
 }
 
-/// `Action` 调度结果：立即提交生效，或因策略拦截挂起为审批单。
+/// Outcome of dispatching an action: applied immediately or parked for approval.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(tag = "state", rename_all = "snake_case", deny_unknown_fields)]
@@ -231,7 +223,6 @@ pub enum DispatchOutcome {
     PendingApproval(Box<ApprovalRecord>),
 }
 
-/// `Action` 执行过程中的结构化错误类型。
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(tag = "code", rename_all = "snake_case", deny_unknown_fields)]
@@ -275,6 +266,9 @@ pub enum ActionError {
         reason: String,
     },
     InvalidSemanticTree {
+        reason: String,
+    },
+    StorageFailed {
         reason: String,
     },
 }
@@ -328,6 +322,7 @@ impl fmt::Display for ActionError {
             Self::InvalidSemanticTree { reason } => {
                 write!(f, "kernel app produced invalid semantic tree: {reason}")
             }
+            Self::StorageFailed { reason } => write!(f, "kernel storage failure: {reason}"),
         }
     }
 }

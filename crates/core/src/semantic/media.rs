@@ -1,14 +1,14 @@
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
-/// 标准媒体播放控制动作常量，供音视频节点绑定与外部 Agent 通用识别。
+use crate::style::Color;
+
 pub const ACTION_MEDIA_PLAY: &str = "media.play";
 pub const ACTION_MEDIA_PAUSE: &str = "media.pause";
 pub const ACTION_MEDIA_SEEK: &str = "media.seek";
 pub const ACTION_MEDIA_SET_VOLUME: &str = "media.set_volume";
 pub const ACTION_MEDIA_SELECT_TRACK: &str = "media.select_track";
 
-/// 音视频播放状态机。
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(rename_all = "snake_case")]
@@ -21,7 +21,7 @@ pub enum MediaPlaybackState {
     Ended,
 }
 
-/// W3C WebVTT / HTML `<track>` 轨道类别。
+/// W3C WebVTT / HTML `<track>` kind.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(rename_all = "snake_case")]
@@ -33,7 +33,7 @@ pub enum MediaTrackKind {
     Metadata,
 }
 
-/// 遵循 W3C WebVTT 语义的单条时间戳文本线索。
+/// Single W3C WebVTT timed text cue.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(deny_unknown_fields)]
@@ -43,7 +43,6 @@ pub struct WebVttCue {
     pub text: String,
 }
 
-/// `MediaTrack` 语义载荷（字幕、章节、音频描述等带时间戳轨道）。
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(deny_unknown_fields)]
@@ -59,7 +58,7 @@ pub struct MediaTrackData {
 }
 
 impl MediaTrackData {
-    /// 查找给定播放时间戳命中的线索文本。
+    /// Returns the first cue whose `[start_ms, end_ms]` interval inclusively contains `time_ms`.
     pub fn active_cue_at(&self, time_ms: u64) -> Option<&WebVttCue> {
         self.cues
             .iter()
@@ -67,7 +66,6 @@ impl MediaTrackData {
     }
 }
 
-/// `Video` / `Audio` 媒体节点的播放状态与轨道语义载荷。
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(deny_unknown_fields)]
@@ -92,7 +90,7 @@ fn default_volume() -> f32 {
 }
 
 impl MediaMetadata {
-    /// 在无音视频解码 Provider（如无头或终端模式）下输出确定性播放状态与轨道摘要。
+    /// Formats a deterministic playback and active-cue summary for headless or terminal surfaces.
     pub fn fallback_summary(&self, media_kind: &str) -> String {
         let state = match self.playback_state {
             MediaPlaybackState::Idle => "idle",
@@ -123,7 +121,6 @@ impl MediaMetadata {
     }
 }
 
-/// 结构化矢量图元（供 `VectorGraphic` 表达图标与图表语义）。
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(tag = "shape", rename_all = "snake_case", deny_unknown_fields)]
@@ -134,12 +131,24 @@ pub enum VectorPrimitive {
         width: f32,
         height: f32,
         #[serde(default, skip_serializing_if = "Option::is_none")]
+        fill: Option<Color>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        stroke: Option<Color>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        stroke_width: Option<f32>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
         label: Option<String>,
     },
     Circle {
         cx: f32,
         cy: f32,
         r: f32,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        fill: Option<Color>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        stroke: Option<Color>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        stroke_width: Option<f32>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         label: Option<String>,
     },
@@ -149,10 +158,20 @@ pub enum VectorPrimitive {
         x2: f32,
         y2: f32,
         #[serde(default, skip_serializing_if = "Option::is_none")]
+        stroke: Option<Color>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        stroke_width: Option<f32>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
         label: Option<String>,
     },
     Path {
         d: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        fill: Option<Color>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        stroke: Option<Color>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        stroke_width: Option<f32>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         label: Option<String>,
     },
@@ -160,10 +179,13 @@ pub enum VectorPrimitive {
         x: f32,
         y: f32,
         content: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        fill: Option<Color>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        font_size: Option<f32>,
     },
 }
 
-/// `VectorGraphic` 节点的结构化矢量与语义元数据。
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(deny_unknown_fields)]
@@ -176,7 +198,6 @@ pub struct VectorGraphicData {
     pub primitives: Vec<VectorPrimitive>,
 }
 
-/// `Canvas` 节点的尺寸与语义回退描述。
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(deny_unknown_fields)]
@@ -186,7 +207,7 @@ pub struct CanvasData {
     pub fallback_description: String,
 }
 
-/// `NativeIsland` 宿主孤岛边界声明（覆盖操作系统原生控件与第三方插件外部视图）。
+/// Host boundary metadata for an OS-native view or third-party plugin island.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(deny_unknown_fields)]
@@ -204,7 +225,7 @@ fn default_true() -> bool {
     true
 }
 
-/// `Custom` 领域专有节点的 JSON Schema 声明与结构化载荷。
+/// Domain-specific custom node payload with optional inline or referenced JSON Schema.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(deny_unknown_fields)]
@@ -217,7 +238,6 @@ pub struct CustomNodeData {
     pub payload: Value,
 }
 
-/// 节点按语义族附带的结构化载荷。
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(tag = "payload_type", rename_all = "snake_case")]
@@ -230,7 +250,6 @@ pub enum SemanticPayload {
     Custom(CustomNodeData),
 }
 
-/// 媒体与图形渲染能力呈现模式。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(rename_all = "snake_case")]
@@ -240,7 +259,7 @@ pub enum MediaRenderMode {
     FallbackSummary,
 }
 
-/// 渲染后端声明的媒体与矢量能力矩阵，用于确定性能力协商与降级。
+/// Renderer capability matrix governing deterministic media and graphics degradation.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(deny_unknown_fields)]
@@ -252,7 +271,6 @@ pub struct MediaCapabilityMatrix {
 }
 
 impl MediaCapabilityMatrix {
-    /// 无头与终端环境的默认能力矩阵：全部确定性降级为结构化摘要与轨道文本。
     pub const fn headless_or_terminal() -> Self {
         Self {
             video: MediaRenderMode::FallbackSummary,
@@ -262,10 +280,18 @@ impl MediaCapabilityMatrix {
         }
     }
 
-    /// 基础 GPU 后端在未挂载音视频解码 Provider 时的默认能力矩阵。
     pub const fn gpu_without_media_provider() -> Self {
         Self {
             video: MediaRenderMode::FallbackSummary,
+            audio: MediaRenderMode::FallbackSummary,
+            vector_graphic: MediaRenderMode::GpuTexture,
+            canvas: MediaRenderMode::GpuTexture,
+        }
+    }
+
+    pub const fn gpu_with_media_provider() -> Self {
+        Self {
+            video: MediaRenderMode::GpuTexture,
             audio: MediaRenderMode::FallbackSummary,
             vector_graphic: MediaRenderMode::GpuTexture,
             canvas: MediaRenderMode::GpuTexture,

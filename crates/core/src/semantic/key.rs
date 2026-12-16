@@ -2,7 +2,6 @@ use std::fmt;
 
 use serde::{Deserialize, Serialize};
 
-/// 语义树内部分配的节点序号。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 pub struct NodeId(pub u64);
@@ -23,7 +22,6 @@ impl fmt::Display for NodeId {
     }
 }
 
-/// 声明式稳定语义路径标识校验错误。
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum SemanticKeyError {
     Empty,
@@ -58,30 +56,28 @@ impl fmt::Display for SemanticKeyError {
 
 impl std::error::Error for SemanticKeyError {}
 
-/// 赋予 `SemanticTree` 节点的声明式稳定语义路径标识（例如 `todo.list/item:42/toggle`）。
+/// Declarative `/`-separated stable semantic path identifier (e.g. `todo.list/item:42/toggle`);
+/// rejects empty, `.`, and `..` segments.
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize)]
 #[serde(transparent)]
 pub struct SemanticKey(String);
 
 impl SemanticKey {
-    /// 验证并构造合法的 `SemanticKey`。
     pub fn new(raw: impl Into<String>) -> Result<Self, SemanticKeyError> {
         let value = raw.into();
         validate_semantic_key(&value)?;
         Ok(Self(value))
     }
 
-    /// 返回底层路径字符串切片。
     pub fn as_str(&self) -> &str {
         &self.0
     }
 
-    /// 按 `/` 拆分路径段。
     pub fn segments(&self) -> impl Iterator<Item = &str> {
         self.0.split('/')
     }
 
-    /// 判断当前路径是否与给定前缀一致或是其后代路径。
+    /// Returns `true` if `self` equals `prefix` or is a `/`-delimited descendant of `prefix`.
     pub fn matches_prefix(&self, prefix: &SemanticKey) -> bool {
         self.0 == prefix.0
             || (self.0.len() > prefix.0.len()

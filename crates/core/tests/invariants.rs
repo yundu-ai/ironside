@@ -1,6 +1,3 @@
-//! Formal/exhaustive invariant proofs and property tests for `ironside-core` (`CapabilityPolicy`,
-//! `SemanticKey`, and `SemanticTree`).
-
 use ironside_core::agent::{
     ActionRisk, Actor, ActorKind, ActorSelector, CapabilityEffect, CapabilityPolicy, CapabilityRule,
 };
@@ -133,8 +130,6 @@ fn sample_targets() -> Vec<Option<SemanticKey>> {
     ]
 }
 
-/// Exhaustive proof over the finite prefix lattice: `CapabilityPolicy::may_invoke_action` is both
-/// sound and complete with respect to `evaluate` across all single- and two-rule combinations.
 #[test]
 fn exhaustive_proof_capability_policy_lattice_and_may_invoke_completeness() {
     let prefixes = [
@@ -180,7 +175,6 @@ fn exhaustive_proof_capability_policy_lattice_and_may_invoke_completeness() {
                         ],
                     };
 
-                    // Order-invariance (commutativity)
                     let reversed = CapabilityPolicy {
                         rules: vec![policy.rules[1].clone(), policy.rules[0].clone()],
                     };
@@ -201,7 +195,6 @@ fn exhaustive_proof_capability_policy_lattice_and_may_invoke_completeness() {
                         );
                     }
 
-                    // Soundness & completeness of `may_invoke_action`
                     let exists_non_deny = universe.iter().any(|t| {
                         policy.evaluate(&actor, "todo.delete", ActionRisk::Write, t.as_ref())
                             != CapabilityEffect::Deny
@@ -218,8 +211,6 @@ fn exhaustive_proof_capability_policy_lattice_and_may_invoke_completeness() {
 }
 
 proptest! {
-    /// `CapabilityPolicy::evaluate` obeys Default-Deny, strict precedence (`Deny > RequireApproval > Allow`),
-    /// rule-order commutativity, idempotence, and `may_invoke_action` soundness & completeness.
     #[test]
     fn prop_capability_policy_algebraic_invariants(
         rules in prop::collection::vec(capability_rule_strategy(), 0..10),
@@ -250,15 +241,12 @@ proptest! {
                 any_non_deny = true;
             }
 
-            // Default-Deny on empty policy
             if policy.rules.is_empty() {
                 prop_assert_eq!(eff, CapabilityEffect::Deny);
             }
-            // Commutativity & idempotence
             prop_assert_eq!(eff, reversed.evaluate(&actor, action, risk, target.as_ref()));
             prop_assert_eq!(eff, duplicated.evaluate(&actor, action, risk, target.as_ref()));
 
-            // Adding a matching rule only escalates severity (or grants if previously unmatched)
             let eff_ext = extended.evaluate(&actor, action, risk, target.as_ref());
             let previously_matched = policy
                 .rules
@@ -274,15 +262,12 @@ proptest! {
             }
         }
 
-        // Soundness & completeness of `may_invoke_action`
         prop_assert_eq!(
             policy.may_invoke_action(&actor, action, risk),
             any_non_deny
         );
     }
 
-    /// `SemanticKey::matches_prefix` is a partial order (reflexive, antisymmetric, transitive)
-    /// and never confuses sibling prefixes (e.g. `item-1` vs `item-10`).
     #[test]
     fn prop_semantic_key_prefix_partial_order_and_isolation(
         a in valid_semantic_key(),
@@ -290,35 +275,27 @@ proptest! {
         c in valid_semantic_key(),
         suffix in "[A-Za-z0-9_:-]{1,4}",
     ) {
-        // Reflexive
         prop_assert!(a.matches_prefix(&a));
 
-        // Antisymmetric
         if a.matches_prefix(&b) && b.matches_prefix(&a) {
             prop_assert_eq!(&a, &b);
         }
 
-        // Transitive
         if a.matches_prefix(&b) && b.matches_prefix(&c) {
             prop_assert!(a.matches_prefix(&c));
         }
 
-        // Child path always matches parent, sibling with extended final segment never does
         let child = SemanticKey::new(format!("{a}/{suffix}")).unwrap();
         let sibling = SemanticKey::new(format!("{a}{suffix}")).unwrap();
         prop_assert!(child.matches_prefix(&a));
         prop_assert!(!a.matches_prefix(&child));
         prop_assert!(!sibling.matches_prefix(&a));
 
-        // JSON roundtrip preserves exact key
         let json = serde_json::to_string(&a).unwrap();
         let decoded: SemanticKey = serde_json::from_str(&json).unwrap();
         prop_assert_eq!(decoded, a);
     }
 
-    /// `SemanticTree` structural invariant: valid builder trees always survive `from_nodes` and
-    /// JSON roundtrip, while orphan nodes, shared DAG children, duplicate children, parent mismatches,
-    /// cycles, and mismatched JSON map keys are unconditionally rejected.
     #[test]
     fn prop_semantic_tree_structural_invariant(
         parent_choices in prop::collection::vec(0usize..12, 1..10),
@@ -346,7 +323,6 @@ proptest! {
         }
         let tree = builder.build().expect("builder produces valid tree");
 
-        // Roundtrip through JSON validates and rebuilds key_index
         let encoded = serde_json::to_value(&tree).unwrap();
         let decoded: SemanticTree = serde_json::from_value(encoded.clone()).unwrap();
         prop_assert_eq!(&decoded, &tree);
@@ -354,7 +330,6 @@ proptest! {
             prop_assert_eq!(decoded.get_by_key(&node.key).map(|n| n.id), Some(node.id));
         }
 
-        // Counterexample 1: corrupt a non-root node's `parent` pointer -> rejected
         if ids.len() >= 2 {
             let mut nodes: Vec<SemanticNode> = tree.nodes().values().cloned().collect();
             let target_id = ids[1];
@@ -368,7 +343,6 @@ proptest! {
             prop_assert!(is_parent_mismatch, "expected ParentMismatch, got {:?}", res);
         }
 
-        // Counterexample 2: add an unreachable orphan node -> rejected
         let mut with_orphan: Vec<SemanticNode> = tree.nodes().values().cloned().collect();
         with_orphan.push(SemanticNode {
             id: NodeId::new(999),
@@ -388,7 +362,6 @@ proptest! {
             Err(SemanticTreeError::UnreachableNode(NodeId::new(999)))
         );
 
-        // Counterexample 3: DAG shared child (two parents reference same child) -> rejected
         if ids.len() >= 3 {
             let mut dag_nodes: Vec<SemanticNode> = tree.nodes().values().cloned().collect();
             let shared_child = ids[2];
@@ -411,7 +384,6 @@ proptest! {
             prop_assert!(rejected, "expected DAG rejection, got {:?}", dag_res);
         }
 
-        // Counterexample 4: duplicate child inside the same parent -> rejected
         if ids.len() >= 2 {
             let mut dup_nodes: Vec<SemanticNode> = tree.nodes().values().cloned().collect();
             let first_child = ids[1];
@@ -430,7 +402,6 @@ proptest! {
             );
         }
 
-        // Counterexample 5: disconnected cycle not reachable from root -> rejected
         let mut disc_cycle: Vec<SemanticNode> = tree.nodes().values().cloned().collect();
         let c1 = NodeId::new(901);
         let c2 = NodeId::new(902);
@@ -465,7 +436,6 @@ proptest! {
             Err(SemanticTreeError::UnreachableNode(_))
         ));
 
-        // Counterexample 6: Deserialize rejects empty / missing-root / mismatched-map-key JSON
         let bad_empty = serde_json::json!({ "root": 1, "nodes": {} });
         prop_assert!(serde_json::from_value::<SemanticTree>(bad_empty).is_err());
 

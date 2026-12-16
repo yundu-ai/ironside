@@ -1,6 +1,4 @@
-//! Ironside 响应式基础设施
-//!
-//! 独立的响应式系统，可与 Ironside UI Runtime 通过 Adapter 集成。
+//! Standalone reactive signal kernel for Ironside.
 
 mod observer;
 mod signal;
@@ -270,16 +268,13 @@ mod tests {
         }));
         assert!(res.is_err());
 
-        // Subscriptions created before the panic must not linger as leaks.
         sig_before_panic.set(10);
         assert_eq!(panic_hits.get(), 0);
 
-        // Reads outside any scope after the panic must not attach to a stale frame.
         let _ = sig_after_panic.get();
         sig_after_panic.set(20);
         assert_eq!(panic_hits.get(), 0);
 
-        // Subsequent observer scopes continue working normally.
         let next_cb = Rc::clone(&next_hits);
         let (val, _sub) = with_observer(
             move || next_cb.set(next_cb.get() + 1),
@@ -303,10 +298,8 @@ mod tests {
         let inner_hits_for_cb = Rc::clone(&inner_cb_hits);
         let inner_sub_for_cb = Rc::clone(&inner_cb_sub);
         let _trigger_sub = trigger.subscribe(move || {
-            // Untracked read inside callback must not attach to the outer observer.
             let _ = leaked_for_cb.get();
 
-            // A callback can still open its own nested observer scope explicitly.
             let hits = Rc::clone(&inner_hits_for_cb);
             let (_, sub) = with_observer(move || hits.set(hits.get() + 1), || leaked_for_cb.get());
             *inner_sub_for_cb.borrow_mut() = Some(sub);
@@ -322,12 +315,10 @@ mod tests {
             },
         );
 
-        // Changing leaked_candidate notifies only the callback's explicit observer, not outer.
         leaked_candidate.set(101);
         assert_eq!(outer_hits.get(), 0);
         assert_eq!(inner_cb_hits.get(), 1);
 
-        // Outer observer still tracks reads made after the notification returned.
         outer_after.set(201);
         assert_eq!(outer_hits.get(), 1);
     }
@@ -349,7 +340,6 @@ mod tests {
         assert!(dropped.get());
         sub.unsubscribe();
 
-        // Non-'static borrowed data works without T: 'static bound.
         let local = String::from("hello");
         let borrowed_sig = signal(local.as_str());
         let hits = Rc::new(Cell::new(0));

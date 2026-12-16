@@ -1,5 +1,3 @@
-//! Property tests for `ironside-reactivity` invariants and historical bug regressions (commit `30a0762`).
-
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
@@ -24,8 +22,6 @@ fn sub_op_strategy() -> impl Strategy<Value = SubOp> {
 }
 
 proptest! {
-    /// Regression for commit `30a0762`: `WriteSignal::set` must notify subscribers identically to
-    /// `Signal::set`, preserving exact FIFO notification order across arbitrary subscribe/cancel sequences.
     #[test]
     fn prop_write_signal_and_signal_set_notify_identically_in_fifo_order(
         ops in prop::collection::vec(sub_op_strategy(), 1..80),
@@ -79,8 +75,6 @@ proptest! {
         }
     }
 
-    /// Regression for commit `30a0762`: re-entrant reads, writes, subscribes, and cancellations
-    /// inside notification callbacks must never panic with `RefCell` borrow conflicts.
     #[test]
     fn prop_reentrant_callbacks_never_panic_and_respect_cancellation(
         values in prop::collection::vec(1i32..20, 1..15),
@@ -140,8 +134,6 @@ proptest! {
         prop_assert!(first_hits.get() >= values.len());
     }
 
-    /// Observer invariant: nested `with_observer` scopes track only direct reads, deduplicate
-    /// repeated reads of the same signal, and leave zero lingering subscriptions after drop or panic.
     #[test]
     fn prop_nested_observers_isolate_deduplicate_and_cleanup(
         outer_reads in prop::collection::vec(0usize..6, 0..12),
@@ -204,9 +196,6 @@ proptest! {
         prop_assert_eq!(inner_hits.get(), inner_after);
     }
 
-    /// Multi-subscription observers share a single `SubscriberNode` across all tracked signals;
-    /// cancelling or dropping them across arbitrary interleaved subscribe/cancel cycles must
-    /// unlink every signal slot cleanly while preserving strict FIFO order and slot reuse safety.
     #[test]
     fn prop_multi_subscription_shared_node_cancellation_and_slot_reuse(
         signal_subsets in prop::collection::vec(prop::collection::vec(0usize..5, 2..6), 1..20),
@@ -255,9 +244,6 @@ proptest! {
     }
 }
 
-/// Verifies `Subscription::Multi` (shared `SubscriberNode`) under re-entrant self-cancellation,
-/// cross-cancellation during a notification snapshot, and dropping a captured `Subscription`
-/// inside the cancelled callback without `RefCell` borrow conflicts.
 #[test]
 fn multi_subscription_reentrant_self_and_cross_cancel_with_captured_drop() {
     let sig_a = signal(0i32);
@@ -271,13 +257,11 @@ fn multi_subscription_reentrant_self_and_cross_cancel_with_captured_drop() {
     let self_sub_slot: Rc<RefCell<Option<Subscription>>> = Rc::new(RefCell::new(None));
     let victim_sub_slot: Rc<RefCell<Option<Subscription>>> = Rc::new(RefCell::new(None));
 
-    // Subscription captured inside victim's callback; dropped when victim's SubscriberNode drops.
     let captured_hits_cb = Rc::clone(&captured_hits);
     let captured_sub = sig_a.subscribe(move || {
         captured_hits_cb.set(captured_hits_cb.get() + 1);
     });
 
-    // First multi-subscription: cancels itself AND cancels victim during sig_a notification.
     let self_hits_cb = Rc::clone(&self_hits);
     let self_sub_cb = Rc::clone(&self_sub_slot);
     let victim_sub_cb = Rc::clone(&victim_sub_slot);
@@ -298,7 +282,6 @@ fn multi_subscription_reentrant_self_and_cross_cancel_with_captured_drop() {
     );
     *self_sub_slot.borrow_mut() = Some(self_sub);
 
-    // Second multi-subscription: also subscribed to sig_a, sig_b, sig_c and owns `captured_sub`.
     let victim_hits_cb = Rc::clone(&victim_hits);
     let (_, victim_sub) = with_observer(
         move || {
@@ -313,15 +296,11 @@ fn multi_subscription_reentrant_self_and_cross_cancel_with_captured_drop() {
     );
     *victim_sub_slot.borrow_mut() = Some(victim_sub);
 
-    // Triggering sig_a runs `self_sub` once, which cancels both itself and `victim_sub`
-    // (dropping `captured_sub` cleanly). `victim_sub` must be skipped in this snapshot.
     sig_a.set(1);
     assert_eq!(self_hits.get(), 1);
     assert_eq!(victim_hits.get(), 0);
-    // `captured_sub` was subscribed BEFORE `self_sub`, so it ran once before being dropped.
     assert_eq!(captured_hits.get(), 1);
 
-    // Subsequent updates on all signals must not fire any cancelled subscriptions.
     sig_a.set(2);
     sig_b.set(2);
     sig_c.set(2);

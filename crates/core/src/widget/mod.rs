@@ -1,6 +1,4 @@
-//! Ironside Widget Tree
-//!
-//! Widget Tree 是 Runtime 管理的组件实例与语义节点结构。
+//! Instantiated widget tree snapshots and incremental change sets managed by `Runtime`.
 
 mod changes;
 mod tree;

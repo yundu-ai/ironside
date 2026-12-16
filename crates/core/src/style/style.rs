@@ -3,10 +3,8 @@ use crate::geometry::{Insets, Transform};
 use super::color::Color;
 use super::layout::{LayoutMode, Overflow};
 
-/// Typed layout and visual style properties attached to a `Widget`.
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct Style {
-    // Layout properties
     pub layout: Option<LayoutMode>,
     pub width: Option<f32>,
     pub height: Option<f32>,
@@ -19,8 +17,6 @@ pub struct Style {
     pub padding: Option<Insets<f32>>,
     pub margin: Option<Insets<f32>>,
     pub overflow: Option<Overflow>,
-
-    // Visual properties
     pub background_color: Option<Color>,
     pub color: Option<Color>,
     pub font_size: Option<f32>,
@@ -32,7 +28,6 @@ pub struct Style {
 }
 
 impl Style {
-    /// Creates an empty style with all fields set to `None`.
     pub fn empty() -> Self {
         Self::default()
     }
@@ -64,7 +59,6 @@ impl Style {
     }
 }
 
-/// Font weight.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum FontWeight {
     Thin,
@@ -78,7 +72,6 @@ pub enum FontWeight {
     Black,
 }
 
-/// Border specification.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Border {
     pub width: f32,
@@ -86,7 +79,6 @@ pub struct Border {
     pub style: BorderStyle,
 }
 
-/// Border line style.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum BorderStyle {
     Solid,
@@ -94,7 +86,6 @@ pub enum BorderStyle {
     Dotted,
 }
 
-/// Interaction-state style overrides.
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct StateStyle {
     pub hovered: Style,
