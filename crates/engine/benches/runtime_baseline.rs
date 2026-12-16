@@ -30,7 +30,6 @@ struct HundredWidgetRoot {
 
 impl Component for HundredWidgetRoot {
     fn build(&self, _ctx: &mut BuildContext) -> WidgetNode {
-        // 1 root Container + 99 reactive child Component widgets = 100 widgets.
         let children = self
             .signals
             .iter()
@@ -229,7 +228,6 @@ fn bench_single_signal_update_100_widgets() -> Stats {
 fn bench_single_event_bubbling_dispatch() -> Stats {
     let hits = Rc::new(Cell::new(0));
     let mut rt = Runtime::new();
-    // 5-level ancestor chain (root -> d3 -> d2 -> d1 -> leaf) embedded in a 100-widget tree.
     let root_id = rt.mount(EventBubbleNode {
         depth_remaining: BUBBLE_DEPTH - 1,
         hits: Rc::clone(&hits),

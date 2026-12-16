@@ -59,10 +59,7 @@ impl ReconcilePlan {
     }
 }
 
-/// 在不修改 Runtime 旧状态的前提下，完成新建或对齐子树的规划。
-///
-/// 这样任意组件在 `build()` 期间 panic 时，临时计划会自动丢弃并释放其中新建立的依赖订阅，
-/// 旧的 `WidgetTree`、`mounted` 与订阅表保持原状。
+// Builds into a staged ReconcilePlan so panics in Component::build() drop new subscriptions without mutating live Runtime state.
 pub(crate) struct Reconciler<'a> {
     id_generator: &'a IdGenerator,
     adapter: &'a ReactiveAdapter,
@@ -174,6 +171,29 @@ impl<'a> Reconciler<'a> {
                         .with_style(merge_styles(style, outer_style)),
                 );
             }
+            WidgetNode::Image {
+                image_id,
+                alt_text,
+                style,
+            } => {
+                plan.nodes.insert(
+                    id,
+                    Widget::new(
+                        id,
+                        parent,
+                        WidgetKind::Image { image_id, alt_text },
+                        Vec::new(),
+                    )
+                    .with_style(merge_styles(style, outer_style)),
+                );
+            }
+            WidgetNode::VectorGraphic { data, style } => {
+                plan.nodes.insert(
+                    id,
+                    Widget::new(id, parent, WidgetKind::VectorGraphic(data), Vec::new())
+                        .with_style(merge_styles(style, outer_style)),
+                );
+            }
             WidgetNode::Container { children, style } => {
                 let mut child_ids = Vec::with_capacity(children.len());
                 plan.nodes.reserve(children.len());
@@ -239,6 +259,25 @@ impl<'a> Reconciler<'a> {
             WidgetNode::Placeholder { key, style } => {
                 plan.unclaimed_old_subtrees.extend_from_slice(old_children);
                 Widget::new(id, parent, WidgetKind::Placeholder { key }, Vec::new())
+                    .with_style(merge_styles(style, outer_style))
+            }
+            WidgetNode::Image {
+                image_id,
+                alt_text,
+                style,
+            } => {
+                plan.unclaimed_old_subtrees.extend_from_slice(old_children);
+                Widget::new(
+                    id,
+                    parent,
+                    WidgetKind::Image { image_id, alt_text },
+                    Vec::new(),
+                )
+                .with_style(merge_styles(style, outer_style))
+            }
+            WidgetNode::VectorGraphic { data, style } => {
+                plan.unclaimed_old_subtrees.extend_from_slice(old_children);
+                Widget::new(id, parent, WidgetKind::VectorGraphic(data), Vec::new())
                     .with_style(merge_styles(style, outer_style))
             }
             WidgetNode::Container { children, style } => {
@@ -430,6 +469,11 @@ fn inline_kind_matches(old_kind: &WidgetKind, new_node: &WidgetNode) -> bool {
         (old_kind, new_node),
         (WidgetKind::Empty, WidgetNode::Empty)
             | (WidgetKind::Text(_), WidgetNode::Text { .. })
+            | (WidgetKind::Image { .. }, WidgetNode::Image { .. })
+            | (
+                WidgetKind::VectorGraphic(_),
+                WidgetNode::VectorGraphic { .. }
+            )
             | (WidgetKind::Container, WidgetNode::Container { .. })
     )
 }

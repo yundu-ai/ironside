@@ -1,0 +1,250 @@
+use std::sync::Arc;
+
+use ironside_core::geometry::{Rect, Size};
+use ironside_core::scene::{Color, DrawCall, ImageId, RenderScene};
+use ironside_core::semantic::{VectorGraphicData, VectorPrimitive};
+use ironside_render_gpu::GpuRenderer;
+
+fn assert_rgba_near(actual: [u8; 4], expected: [u8; 4], tol: u8, label: &str) {
+    for i in 0..4 {
+        assert!(
+            actual[i].abs_diff(expected[i]) <= tol,
+            "{label}: channel {i} expected {expected:?}, got {actual:?}"
+        );
+    }
+}
+
+fn solid_rgba(width: u32, height: u32, color: [u8; 4]) -> Vec<u8> {
+    let mut out = Vec::with_capacity((width * height * 4) as usize);
+    for _ in 0..(width * height) {
+        out.extend_from_slice(&color);
+    }
+    out
+}
+
+#[test]
+fn headless_gpu_uploads_updates_and_evicts_rgba8_textures() {
+    let mut renderer = GpuRenderer::new_headless().expect("headless GPU");
+
+    assert!(
+        renderer
+            .upload_rgba_texture(ImageId::new(1), 4, 4, &[0u8; 12])
+            .is_err()
+    );
+    assert!(
+        renderer
+            .upload_rgba_texture(ImageId::new(1u64 << 63), 1, 1, &[255, 0, 0, 255])
+            .is_err()
+    );
+
+    let red_tex = solid_rgba(16, 16, [210, 35, 70, 255]);
+    renderer
+        .upload_rgba_texture(ImageId::new(10), 16, 16, &red_tex)
+        .expect("upload red texture");
+
+    let mut scene = RenderScene::new();
+    scene.add_draw_call(DrawCall::Image {
+        rect: Rect::new(10.0, 10.0, 40.0, 40.0),
+        image_id: ImageId::new(10),
+    });
+    scene.add_draw_call(DrawCall::Image {
+        rect: Rect::new(60.0, 10.0, 20.0, 20.0),
+        image_id: ImageId::new(999),
+    });
+
+    let frame1 = renderer
+        .render_to_rgba(&scene, Size::new(100.0, 80.0), 1.0)
+        .expect("render frame 1");
+    assert_rgba_near(frame1.pixel(30, 30), [210, 35, 70, 255], 2, "red image");
+    assert_rgba_near(frame1.pixel(70, 20), [0, 0, 0, 0], 0, "unregistered image");
+
+    let green_tex = solid_rgba(16, 16, [25, 195, 90, 255]);
+    renderer
+        .upload_rgba_texture(ImageId::new(10), 16, 16, &green_tex)
+        .expect("update texture");
+    let frame2 = renderer
+        .render_to_rgba(&scene, Size::new(100.0, 80.0), 1.0)
+        .expect("render frame 2");
+    assert_rgba_near(frame2.pixel(30, 30), [25, 195, 90, 255], 2, "updated image");
+
+    renderer.set_texture_cache_limits(2, 64 * 1024);
+    renderer
+        .upload_rgba_texture(ImageId::new(11), 8, 8, &solid_rgba(8, 8, [0, 0, 255, 255]))
+        .expect("upload 11");
+    renderer
+        .upload_rgba_texture(
+            ImageId::new(12),
+            8,
+            8,
+            &solid_rgba(8, 8, [255, 255, 0, 255]),
+        )
+        .expect("upload 12");
+    let (count, _) = renderer.texture_cache_stats();
+    assert_eq!(count, 2);
+
+    let frame3 = renderer
+        .render_to_rgba(&scene, Size::new(100.0, 80.0), 1.0)
+        .expect("render after eviction");
+    assert_rgba_near(frame3.pixel(30, 30), [0, 0, 0, 0], 0, "evicted image");
+}
+
+#[cfg(feature = "vector")]
+#[test]
+fn headless_gpu_rasterizes_all_five_vector_primitives_clips_view_box_and_scales_hidpi() {
+    let mut renderer = GpuRenderer::new_headless().expect("headless GPU");
+
+    let graphic = Arc::new(VectorGraphicData {
+        title: "Five Primitives".into(),
+        description: Some("All vector shapes + clip".into()),
+        view_box: [0.0, 0.0, 120.0, 100.0],
+        primitives: vec![
+            VectorPrimitive::Rect {
+                x: -30.0,
+                y: 10.0,
+                width: 60.0,
+                height: 30.0,
+                fill: Some(Color::rgb(220, 40, 40)),
+                stroke: None,
+                stroke_width: None,
+                label: Some("clipped_rect".into()),
+            },
+            VectorPrimitive::Circle {
+                cx: 85.0,
+                cy: 25.0,
+                r: 15.0,
+                fill: Some(Color::rgb(40, 190, 70)),
+                stroke: None,
+                stroke_width: None,
+                label: Some("dot".into()),
+            },
+            VectorPrimitive::Line {
+                x1: 10.0,
+                y1: 55.0,
+                x2: 110.0,
+                y2: 55.0,
+                stroke: Some(Color::rgb(250, 210, 30)),
+                stroke_width: Some(6.0),
+                label: Some("divider".into()),
+            },
+            VectorPrimitive::Path {
+                d: "M 10 90 A 20 20 0 0 1 50 90 Z".into(),
+                fill: Some(Color::rgb(45, 110, 235)),
+                stroke: None,
+                stroke_width: None,
+                label: Some("arc_dome".into()),
+            },
+            VectorPrimitive::Text {
+                x: 62.0,
+                y: 70.0,
+                content: "GPU".into(),
+                fill: Some(Color::rgb(245, 245, 245)),
+                font_size: Some(18.0),
+            },
+        ],
+    });
+
+    let mut scene = RenderScene::new();
+    scene.add_draw_call(DrawCall::VectorGraphic {
+        rect: Rect::new(20.0, 20.0, 120.0, 100.0),
+        data: Arc::clone(&graphic),
+    });
+
+    let frame = renderer
+        .render_to_rgba(&scene, Size::new(160.0, 140.0), 1.0)
+        .expect("render vector 1x");
+
+    assert_rgba_near(frame.pixel(35, 45), [220, 40, 40, 255], 3, "rect fill");
+    assert_rgba_near(
+        frame.pixel(10, 45),
+        [0, 0, 0, 0],
+        0,
+        "clipped left overflow",
+    );
+    assert_rgba_near(frame.pixel(105, 45), [40, 190, 70, 255], 3, "circle fill");
+    assert_rgba_near(frame.pixel(80, 75), [250, 210, 30, 255], 3, "line stroke");
+    assert_rgba_near(
+        frame.pixel(50, 102),
+        [45, 110, 235, 255],
+        3,
+        "arc path fill",
+    );
+    let mut text_lit_pixels = 0usize;
+    for py in 85..118 {
+        for px in 82..135 {
+            let p = frame.pixel(px, py);
+            if p[0] > 180 && p[1] > 180 && p[2] > 180 && p[3] > 120 {
+                text_lit_pixels += 1;
+            }
+        }
+    }
+    assert!(
+        text_lit_pixels > 0,
+        "expected VectorPrimitive::Text to emit visible white pixels"
+    );
+
+    let frame_2x = renderer
+        .render_to_rgba(&scene, Size::new(160.0, 140.0), 2.0)
+        .expect("render vector 2x");
+    assert_eq!(frame_2x.width, 320);
+    assert_eq!(frame_2x.height, 280);
+    assert_rgba_near(
+        frame_2x.pixel(70, 90),
+        [220, 40, 40, 255],
+        3,
+        "2x rect fill",
+    );
+    assert_rgba_near(
+        frame_2x.pixel(210, 90),
+        [40, 190, 70, 255],
+        3,
+        "2x circle fill",
+    );
+    assert_rgba_near(
+        frame_2x.pixel(160, 150),
+        [250, 210, 30, 255],
+        3,
+        "2x line stroke",
+    );
+    assert_rgba_near(
+        frame_2x.pixel(100, 204),
+        [45, 110, 235, 255],
+        3,
+        "2x arc path fill",
+    );
+    assert_rgba_near(
+        frame_2x.pixel(20, 90),
+        [0, 0, 0, 0],
+        0,
+        "2x clipped overflow",
+    );
+}
+
+#[cfg(not(feature = "vector"))]
+#[test]
+fn headless_gpu_without_vector_feature_safely_skips_vector_graphic() {
+    let mut renderer = GpuRenderer::new_headless().expect("headless GPU");
+    let graphic = Arc::new(VectorGraphicData {
+        title: "Skipped".into(),
+        description: None,
+        view_box: [0.0, 0.0, 50.0, 50.0],
+        primitives: vec![VectorPrimitive::Rect {
+            x: 0.0,
+            y: 0.0,
+            width: 50.0,
+            height: 50.0,
+            fill: Some(Color::rgb(255, 0, 0)),
+            stroke: None,
+            stroke_width: None,
+            label: None,
+        }],
+    });
+    let mut scene = RenderScene::new();
+    scene.add_draw_call(DrawCall::VectorGraphic {
+        rect: Rect::new(0.0, 0.0, 50.0, 50.0),
+        data: graphic,
+    });
+    let frame = renderer
+        .render_to_rgba(&scene, Size::new(50.0, 50.0), 1.0)
+        .expect("offscreen render");
+    assert_rgba_near(frame.pixel(25, 25), [0, 0, 0, 0], 0, "vector skipped");
+}

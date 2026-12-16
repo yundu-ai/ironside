@@ -7,17 +7,16 @@ use ironside_engine::layout::{MonospaceTextMeasurer, TextMeasurer};
 
 use super::{LINE_HEIGHT_RATIO, sanitize_font_size};
 
-/// 基于 `cosmic-text` 的桌面端文本尺寸测量器。
+/// Desktop text measurer backed by `cosmic-text`.
 ///
-/// 优先加载操作系统已安装字体，并支持通过 [`CosmicTextMeasurer::with_font_bytes`] 注册额外或兜底字体；
-/// 若运行环境（如精简无头容器）未安装任何系统字体，自动回退至确定性比例测量以保证稳定。
+/// Loads OS fonts by default, accepts extra font data via [`Self::with_font_bytes`], and falls
+/// back to deterministic monospace metrics when no system fonts are installed.
 pub struct CosmicTextMeasurer {
     font_system: RefCell<FontSystem>,
     fingerprint: u64,
 }
 
 impl CosmicTextMeasurer {
-    /// 创建加载系统字体的桌面文本测量器。
     pub fn new() -> Self {
         Self {
             font_system: RefCell::new(FontSystem::new()),
@@ -25,7 +24,7 @@ impl CosmicTextMeasurer {
         }
     }
 
-    /// 额外注册一份内存字体数据（TTF / OTF）作为补充或兜底字体。
+    /// Registers additional in-memory TTF/OTF font bytes and updates the metrics fingerprint.
     pub fn with_font_bytes(mut self, bytes: Vec<u8>) -> Self {
         let len = bytes.len() as u64;
         self.font_system.get_mut().db_mut().load_font_data(bytes);
@@ -33,7 +32,6 @@ impl CosmicTextMeasurer {
         self
     }
 
-    /// 返回已加载到字体数据库中的字面数量。
     pub fn font_face_count(&self) -> usize {
         self.font_system.borrow().db().len()
     }

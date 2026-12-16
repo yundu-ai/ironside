@@ -1,32 +1,32 @@
-//! `SemanticTree` 默认渲染映射器、按 `SemanticKey` 自定义视图覆盖与 `KernelHandle` 渲染面投影。
+//! Projects an `AgentKernel` `SemanticTree` into a reactive `Component` surface with
+//! `SemanticKey`-based view overrides.
 
+mod context;
 mod mapper;
+mod media_widgets;
+#[cfg(test)]
+mod tests;
 mod widgets;
 
-use std::collections::BTreeMap;
-use std::rc::Rc;
-use std::sync::{
-    Arc,
-    atomic::{AtomicBool, Ordering},
-};
+use std::sync::{Arc, atomic::AtomicBool};
 
-use ironside_core::agent::{
-    ActionRequest, Actor, ApprovalDecision, ApprovalId, DispatchOutcome, Revision,
-};
+use ironside_core::agent::Actor;
 use ironside_core::component::{BuildContext, Component, WidgetNode};
 use ironside_core::geometry::Insets;
-use ironside_core::semantic::{SemanticKey, SemanticNode};
+use ironside_core::semantic::MediaCapabilityMatrix;
 use ironside_core::style::{
     Color, FlexAlign, FlexDirection, FlexLayout, LayoutMode, Overflow, Style,
 };
-use ironside_kernel::{KernelChangeEvent, KernelHandle, KernelSnapshot, KernelSubscription};
-use ironside_reactivity::{Signal, signal};
-use serde_json::Value;
+use ironside_kernel::KernelHandle;
+
+use crate::media::MediaTextureRegistry;
+
+pub use context::{KernelSurfaceSync, SemanticViewContext, ViewOverrideFn, ViewOverrideRegistry};
 
 use mapper::map_semantic_node;
 use widgets::ApprovalPanel;
 
-/// 语义渲染面的跨端尺寸度量（终端单元格 / 桌面逻辑像素）。
+/// Layout metrics for the semantic surface (terminal cells, desktop, or mobile logical points).
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct SemanticRenderMetrics {
     pub padding: f32,
@@ -65,265 +65,74 @@ impl SemanticRenderMetrics {
             corner_radius: 6.0,
         }
     }
-}
 
-/// 自定义视图覆写函数签名：按 `SemanticKey` 替换任意语义节点或子树的视觉呈现。
-pub type ViewOverrideFn = Rc<dyn Fn(&SemanticNode, &SemanticViewContext) -> WidgetNode>;
-
-/// 按 `SemanticKey` 索引的自定义 `Component` 视图覆写注册表。
-#[derive(Clone, Default)]
-pub struct ViewOverrideRegistry {
-    overrides: BTreeMap<SemanticKey, ViewOverrideFn>,
-}
-
-impl ViewOverrideRegistry {
-    pub fn new() -> Self {
+    /// Touch-friendly mobile preset guaranteeing at least 44pt interactive row hit targets.
+    pub const fn mobile() -> Self {
         Self {
-            overrides: BTreeMap::new(),
+            padding: 12.0,
+            gap: 10.0,
+            row_height: 44.0,
+            input_height: 48.0,
+            button_min_width: 88.0,
+            font_size: 16.0,
+            title_font_size: 22.0,
+            corner_radius: 8.0,
         }
-    }
-
-    /// 为指定稳定 `SemanticKey` 注册自定义视图覆写。
-    pub fn register<F>(&mut self, key: SemanticKey, renderer: F)
-    where
-        F: Fn(&SemanticNode, &SemanticViewContext) -> WidgetNode + 'static,
-    {
-        self.overrides.insert(key, Rc::new(renderer));
-    }
-
-    pub fn get(&self, key: &SemanticKey) -> Option<&ViewOverrideFn> {
-        self.overrides.get(key)
-    }
-
-    pub fn is_empty(&self) -> bool {
-        self.overrides.is_empty()
     }
 }
 
-/// 传递给默认映射器与自定义视图覆写的上下文（共享快照、`Action` 派发与 `EditLease` 维护）。
-#[derive(Clone)]
-pub struct SemanticViewContext {
-    kernel: KernelHandle,
-    actor: Actor,
-    metrics: SemanticRenderMetrics,
-    lease_ttl_ticks: u64,
-    snapshot: Signal<KernelSnapshot>,
-    drafts: Signal<BTreeMap<SemanticKey, String>>,
-    focused_key: Signal<Option<SemanticKey>>,
-    last_notice: Signal<Option<String>>,
-    overrides: Rc<ViewOverrideRegistry>,
-}
-
-impl SemanticViewContext {
-    pub fn kernel(&self) -> &KernelHandle {
-        &self.kernel
-    }
-
-    pub fn actor(&self) -> &Actor {
-        &self.actor
-    }
-
-    pub const fn metrics(&self) -> SemanticRenderMetrics {
-        self.metrics
-    }
-
-    pub fn snapshot(&self) -> KernelSnapshot {
-        self.snapshot.get()
-    }
-
-    /// 从 `KernelHandle` 拉取最新快照并更新本地响应式投影信号（返回是否发生变更）。
-    pub fn sync_from_kernel(&self) -> bool {
-        let latest = self.kernel.snapshot().wait();
-        let current = self.snapshot.get();
-        if latest != current {
-            self.snapshot.set(latest);
-            true
-        } else {
-            false
-        }
-    }
-
-    /// 以当前人类 `Actor` 身份提交 `Action` 并立即同步本地快照。
-    pub fn dispatch_action(
-        &self,
-        action: impl Into<String>,
-        target: Option<SemanticKey>,
-        params: Value,
-    ) {
-        let mut req = ActionRequest::new(self.actor.clone(), action, params);
-        if let Some(key) = target {
-            req = req.with_target(key);
-        }
-        match self.kernel.dispatch(req).wait() {
-            Ok(DispatchOutcome::Applied(_)) => {
-                self.last_notice.set(None);
-            }
-            Ok(DispatchOutcome::PendingApproval(approval)) => {
-                self.last_notice.set(Some(format!(
-                    "待审批 {}: {}",
-                    approval.id, approval.impact_summary
-                )));
-            }
-            Err(err) => {
-                self.last_notice.set(Some(format!("操作未执行: {err}")));
-            }
-        }
-        let _ = self.sync_from_kernel();
-    }
-
-    /// 裁决挂起的 `Approval` 单并立即同步本地快照。
-    pub fn decide_approval(&self, id: ApprovalId, decision: ApprovalDecision) {
-        match self
-            .kernel
-            .decide_approval(id, self.actor.clone(), decision)
-            .wait()
-        {
-            Ok(_) => self.last_notice.set(None),
-            Err(err) => self.last_notice.set(Some(format!("审批失败: {err}"))),
-        }
-        let _ = self.sync_from_kernel();
-    }
-
-    /// 为当前聚焦编辑的节点申请或续约 `EditLease`。
-    pub fn acquire_or_renew_lease(&self, key: &SemanticKey) {
-        let _ = self
-            .kernel
-            .acquire_edit_lease(key.clone(), self.actor.clone(), self.lease_ttl_ticks)
-            .wait();
-        self.focused_key.set(Some(key.clone()));
-        let _ = self.sync_from_kernel();
-    }
-
-    /// 释放当前人类持有的 `EditLease`。
-    pub fn release_lease(&self, key: &SemanticKey) {
-        let _ = self
-            .kernel
-            .release_edit_lease(key.clone(), self.actor.clone())
-            .wait();
-        if self.focused_key.get().as_ref() == Some(key) {
-            self.focused_key.set(None);
-        }
-        let _ = self.sync_from_kernel();
-    }
-
-    pub fn draft_for(&self, key: &SemanticKey, fallback: &str) -> String {
-        self.drafts
-            .get()
-            .get(key)
-            .cloned()
-            .unwrap_or_else(|| fallback.to_string())
-    }
-
-    pub fn set_draft(&self, key: &SemanticKey, value: String) {
-        let mut map = self.drafts.get();
-        map.insert(key.clone(), value);
-        self.drafts.set(map);
-    }
-
-    pub fn clear_draft(&self, key: &SemanticKey) {
-        let mut map = self.drafts.get();
-        map.remove(key);
-        self.drafts.set(map);
-    }
-
-    pub fn is_key_focused(&self, key: &SemanticKey) -> bool {
-        self.focused_key.get().as_ref() == Some(key)
-    }
-
-    pub fn last_notice(&self) -> Option<String> {
-        self.last_notice.get()
-    }
-
-    /// 在自定义视图内部委托渲染任意子节点（继续支持默认映射与嵌套覆写）。
-    pub fn render_node(&self, node: &SemanticNode) -> WidgetNode {
-        map_semantic_node(node, self)
-    }
-
-    pub(super) fn override_for(&self, key: &SemanticKey) -> Option<&ViewOverrideFn> {
-        self.overrides.get(key)
-    }
-}
-
-/// 跨线程外部同步协调句柄：由宿主主线程调用以拉取外部 Agent 带来的最新内核快照。
-#[derive(Clone)]
-pub struct KernelSurfaceSync {
-    ctx: SemanticViewContext,
-    dirty: Arc<AtomicBool>,
-}
-
-impl KernelSurfaceSync {
-    /// 当外部内核变更标记为脏（或显式拉取）时同步快照到 UI 线程 `Signal`。
-    pub fn sync_if_dirty(&self) -> bool {
-        if self.dirty.swap(false, Ordering::SeqCst) {
-            self.ctx.sync_from_kernel()
-        } else {
-            false
-        }
-    }
-
-    /// 强制从内核拉取并同步最新快照。
-    pub fn sync_now(&self) -> bool {
-        self.dirty.store(false, Ordering::SeqCst);
-        self.ctx.sync_from_kernel()
-    }
-
-    pub fn revision(&self) -> Revision {
-        self.ctx.snapshot().revision
-    }
-
-    /// 订阅 `KernelHandle` 变更：后台变化到达时自动置脏并调用宿主唤醒回调（如 `EventLoopProxy`）。
-    pub fn bind_wakeup<F>(&self, wake: F) -> KernelSubscription
-    where
-        F: Fn(&KernelChangeEvent) + Send + Sync + 'static,
-    {
-        let dirty = Arc::clone(&self.dirty);
-        self.ctx.kernel.subscribe(move |event| {
-            dirty.store(true, Ordering::SeqCst);
-            wake(event);
-        })
-    }
-}
-
-/// 将无头 `AgentKernel` 投影为可附着桌面/终端 `Component` 的统一渲染面组件。
+/// Root `Component` projecting a headless `AgentKernel` onto a desktop, mobile, or terminal UI
+/// surface.
 pub struct KernelSurface {
     ctx: SemanticViewContext,
     dirty: Arc<AtomicBool>,
 }
 
 impl KernelSurface {
-    /// 附着到指定 `KernelHandle`，声明人类附着状态并返回根 `Component` 与主线程同步句柄。
+    /// Attaches to `kernel`, marks a human as attached, and returns the root `Component` alongside
+    /// its main-thread sync handle.
     pub fn attach(
         kernel: KernelHandle,
         actor: Actor,
         metrics: SemanticRenderMetrics,
         overrides: ViewOverrideRegistry,
     ) -> (Self, KernelSurfaceSync) {
+        let capabilities = if metrics.corner_radius > 0.0 {
+            MediaCapabilityMatrix::gpu_without_media_provider()
+        } else {
+            MediaCapabilityMatrix::headless_or_terminal()
+        };
+        Self::attach_with_media(kernel, actor, metrics, capabilities, None, overrides)
+    }
+
+    /// Attaches to `kernel` with explicit `MediaCapabilityMatrix` and optional
+    /// `MediaTextureRegistry` for rich media surfaces.
+    pub fn attach_with_media(
+        kernel: KernelHandle,
+        actor: Actor,
+        metrics: SemanticRenderMetrics,
+        capabilities: MediaCapabilityMatrix,
+        media_textures: Option<MediaTextureRegistry>,
+        overrides: ViewOverrideRegistry,
+    ) -> (Self, KernelSurfaceSync) {
         kernel.set_human_attached(true).wait();
         let initial = kernel.snapshot().wait();
-        let ctx = SemanticViewContext {
+        let ctx = SemanticViewContext::new(
             kernel,
             actor,
             metrics,
-            lease_ttl_ticks: 60,
-            snapshot: signal(initial),
-            drafts: signal(BTreeMap::new()),
-            focused_key: signal(None),
-            last_notice: signal(None),
-            overrides: Rc::new(overrides),
-        };
+            capabilities,
+            media_textures,
+            initial,
+            overrides,
+        );
         let dirty = Arc::new(AtomicBool::new(false));
-        let sync = KernelSurfaceSync {
-            ctx: ctx.clone(),
-            dirty: Arc::clone(&dirty),
-        };
+        let sync = KernelSurfaceSync::new(ctx.clone(), Arc::clone(&dirty));
         (Self { ctx, dirty }, sync)
     }
 
     pub fn sync_handle(&self) -> KernelSurfaceSync {
-        KernelSurfaceSync {
-            ctx: self.ctx.clone(),
-            dirty: Arc::clone(&self.dirty),
-        }
+        KernelSurfaceSync::new(self.ctx.clone(), Arc::clone(&self.dirty))
     }
 }
 
@@ -343,9 +152,9 @@ pub(super) const BORDER_APPROVAL: Color = Color::rgb(235, 168, 52);
 
 impl Component for KernelSurface {
     fn build(&self, _ctx: &mut BuildContext) -> WidgetNode {
-        let snap = self.ctx.snapshot.get();
-        let notice = self.ctx.last_notice.get();
-        let m = self.ctx.metrics;
+        let snap = self.ctx.snapshot();
+        let notice = self.ctx.last_notice();
+        let m = self.ctx.metrics();
 
         let mut sections = Vec::new();
         if let Some(root_node) = snap.semantic_tree.get(snap.semantic_tree.root_id()) {

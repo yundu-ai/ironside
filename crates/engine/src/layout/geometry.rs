@@ -1,6 +1,6 @@
 use ironside_core::geometry::{Point, Rect, Size};
 
-/// 布局约束（父节点向子节点传递的尺寸范围）。
+/// Min/max logical size bounds passed from parent to child during layout.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Constraints {
     pub min_width: f32,
@@ -10,7 +10,7 @@ pub struct Constraints {
 }
 
 impl Constraints {
-    /// 无约束（min = 0, max = ∞）。
+    /// Unbounded constraints (`min = 0`, `max = ∞`).
     pub fn loose() -> Self {
         Self {
             min_width: 0.0,
@@ -20,7 +20,7 @@ impl Constraints {
         }
     }
 
-    /// 紧凑约束（min == max == size）。
+    /// Fixed constraints with `min == max == size`.
     pub fn tight(size: Size<f32>) -> Self {
         Self {
             min_width: size.width,
@@ -30,7 +30,7 @@ impl Constraints {
         }
     }
 
-    /// 有界松散约束（min = 0, max = 给定上限）。
+    /// Constraints with `min = 0` and the given upper bounds.
     pub fn bounded(max_width: f32, max_height: f32) -> Self {
         Self {
             min_width: 0.0,
@@ -40,12 +40,12 @@ impl Constraints {
         }
     }
 
-    /// 宽度是否为固定约束。
+    /// Returns `true` when width bounds are finite and equal.
     pub fn has_fixed_width(&self) -> bool {
         self.min_width.is_finite() && self.max_width.is_finite() && self.min_width == self.max_width
     }
 
-    /// 高度是否为固定约束。
+    /// Returns `true` when height bounds are finite and equal.
     pub fn has_fixed_height(&self) -> bool {
         self.min_height.is_finite()
             && self.max_height.is_finite()
@@ -65,7 +65,7 @@ impl From<Size<f32>> for Constraints {
     }
 }
 
-/// 布局引擎输出的节点几何结果（全局逻辑坐标）。
+/// Computed node geometry in global logical coordinates.
 #[derive(Debug, Clone, Copy, PartialEq, Default)]
 pub struct ComputedGeometry {
     pub rect: Rect<f32>,
@@ -73,7 +73,6 @@ pub struct ComputedGeometry {
 }
 
 impl ComputedGeometry {
-    /// 创建不带基线的计算几何结果。
     pub fn new(rect: Rect<f32>) -> Self {
         Self {
             rect,
@@ -81,7 +80,6 @@ impl ComputedGeometry {
         }
     }
 
-    /// 创建携带基线偏移的计算几何结果。
     pub fn with_baseline(rect: Rect<f32>, baseline: f32) -> Self {
         Self {
             rect,
@@ -89,17 +87,14 @@ impl ComputedGeometry {
         }
     }
 
-    /// 节点左上角的全局逻辑坐标。
     pub fn position(&self) -> Point<f32> {
         Point::new(self.rect.x, self.rect.y)
     }
 
-    /// 节点的逻辑尺寸。
     pub fn size(&self) -> Size<f32> {
         Size::new(self.rect.width, self.rect.height)
     }
 
-    /// 判断给定逻辑坐标点是否落在节点矩形范围内。
     pub fn contains(&self, point: Point<f32>) -> bool {
         self.rect.contains(point)
     }

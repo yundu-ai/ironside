@@ -1,6 +1,4 @@
-//! Ironside UI Runtime
-//!
-//! 负责组件更新、生命周期协调、事件分发和调度。
+//! Reactive UI runtime: component reconciliation, lifecycle hooks, focus management, and event dispatch.
 
 mod adapter;
 mod change;

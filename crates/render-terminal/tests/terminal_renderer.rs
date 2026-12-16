@@ -15,10 +15,6 @@ use ironside_render_terminal::{
     ANSI_RESET, TerminalColorMode, TerminalRenderer, TerminalTextMeasurer, encode_bg, encode_fg,
 };
 
-// ============================================================================
-// Slice 1: Renderer 契约 + 矩形背景、盒线边框与中英文文本渲染
-// ============================================================================
-
 #[test]
 fn renderer_trait_contract_matches_adr_005_capability_matrix() {
     let renderer = TerminalRenderer::new(20, 10);
@@ -63,7 +59,6 @@ fn renderer_trait_contract_matches_adr_005_capability_matrix() {
     let custom = TerminalRenderer::new(10, 4).with_color_mode(TerminalColorMode::Ansi16);
     assert_eq!(custom.color_mode(), TerminalColorMode::Ansi16);
 
-    // Smoke test env-based constructor
     let _env_renderer = TerminalRenderer::from_env(8, 3);
 }
 
@@ -76,7 +71,6 @@ fn renders_background_rectangles_borders_and_cjk_text_preserving_bg() {
     let solid_fg = Color::rgb(100, 180, 255);
     let text_fg = Color::rgb(255, 255, 255);
 
-    // Solid bordered panel with background fill at (0, 0, 12, 4)
     scene.add_draw_call(DrawCall::Rectangle {
         rect: Rect::new(0.0, 0.0, 12.0, 4.0),
         color: panel_bg,
@@ -88,7 +82,6 @@ fn renders_background_rectangles_borders_and_cjk_text_preserving_bg() {
         }),
     });
 
-    // Multi-line ASCII + CJK text inside panel: must preserve panel_bg underneath
     scene.add_draw_call(DrawCall::Text {
         position: Point::new(1.0, 1.0),
         text: "买牛奶!\nTodo OK".to_string(),
@@ -96,7 +89,6 @@ fn renders_background_rectangles_borders_and_cjk_text_preserving_bg() {
         font_size: 14.0,
     });
 
-    // Dashed border-only box (transparent fill) at (12, 0, 4, 3)
     let dashed_fg = Color::rgb(200, 200, 50);
     scene.add_draw_call(DrawCall::Rectangle {
         rect: Rect::new(12.0, 0.0, 4.0, 3.0),
@@ -109,7 +101,6 @@ fn renders_background_rectangles_borders_and_cjk_text_preserving_bg() {
         }),
     });
 
-    // Dotted 4x2 box at (0, 4, 4, 2)
     let dotted_fg = Color::rgb(120, 220, 120);
     scene.add_draw_call(DrawCall::Rectangle {
         rect: Rect::new(0.0, 4.0, 4.0, 2.0),
@@ -122,7 +113,6 @@ fn renders_background_rectangles_borders_and_cjk_text_preserving_bg() {
         }),
     });
 
-    // Degenerate borders: 1x2 vertical, 3x1 horizontal, 1x1 single cell
     let thin_fg = Color::rgb(220, 120, 220);
     scene.add_draw_call(DrawCall::Rectangle {
         rect: Rect::new(5.0, 4.0, 1.0, 2.0),
@@ -168,7 +158,6 @@ fn renders_background_rectangles_borders_and_cjk_text_preserving_bg() {
     .join("\n");
     assert_eq!(renderer.to_plain_text(), expected);
 
-    // Verify colors: border preserves panel_bg, text preserves panel_bg, dashed has no bg.
     let buf = renderer.buffer();
     assert_eq!(buf.get(0, 0).unwrap().fg, Some(solid_fg));
     assert_eq!(buf.get(0, 0).unwrap().bg, Some(panel_bg));
@@ -191,8 +180,6 @@ fn handles_negative_origin_rects_and_text_safely() {
     let border_fg = Color::rgb(200, 200, 200);
     let text_fg = Color::rgb(255, 220, 100);
 
-    // Rect starts at (-2, 0) with width 6 -> logical x in -2..4, visible x in 0..4.
-    // Logical left border at x=-2 is off-screen, so col 0 must NOT draw a fake left border.
     scene.add_draw_call(DrawCall::Rectangle {
         rect: Rect::new(-2.0, 0.0, 6.0, 3.0),
         color: bg,
@@ -204,8 +191,6 @@ fn handles_negative_origin_rects_and_text_safely() {
         }),
     });
 
-    // Text starting at x = -1 with CJK: '买' spans -1..1 (straddles col 0 -> blank at col 0),
-    // '牛' lands at cols 1..3.
     scene.add_draw_call(DrawCall::Text {
         position: Point::new(-1.0, 1.0),
         text: "买牛".to_string(),
@@ -213,7 +198,6 @@ fn handles_negative_origin_rects_and_text_safely() {
         font_size: 14.0,
     });
 
-    // Non-finite rect / text must be ignored safely without panicking.
     scene.add_draw_call(DrawCall::Rectangle {
         rect: Rect::new(f32::NAN, 0.0, 5.0, 2.0),
         color: Color::rgb(255, 0, 0),
@@ -236,10 +220,6 @@ fn handles_negative_origin_rects_and_text_safely() {
     assert_eq!(renderer.buffer().get(1, 1).unwrap().bg, Some(bg));
 }
 
-// ============================================================================
-// Slice 2: Overflow::Clip 裁剪（完整 Runtime → LayoutTree → SceneBuilder → TerminalRenderer）
-// ============================================================================
-
 struct ClippedCardPage {
     outer_bg: Color,
     inner_bg: Color,
@@ -251,10 +231,7 @@ struct ClippedCardPage {
 impl Component for ClippedCardPage {
     fn build(&self, _ctx: &mut BuildContext) -> WidgetNode {
         WidgetNode::container(vec![
-            // Clipped viewport at (1, 1), size 9x3 (cols 1..10, rows 1..4)
             WidgetNode::container(vec![
-                // Wide CJK line: "买牛奶买面包" (12 cols) overflows 9-col clip;
-                // 4 CJK chars fit (8 cols: 1..9), 5th char '面' truncated cleanly to space at col 9.
                 WidgetNode::container(vec![WidgetNode::text("买牛奶买面包").with_style(Style {
                     color: Some(self.text_fg),
                     ..Style::empty()
@@ -265,7 +242,6 @@ impl Component for ClippedCardPage {
                     flex_shrink: Some(0.0),
                     ..Style::empty()
                 }),
-                // Wide ASCII line: "ABCDEFGHIJKLM" overflows 9-col clip -> "ABCDEFGHI"
                 WidgetNode::container(vec![WidgetNode::text("ABCDEFGHIJKLM").with_style(Style {
                     color: Some(self.text_fg),
                     ..Style::empty()
@@ -276,7 +252,6 @@ impl Component for ClippedCardPage {
                     flex_shrink: Some(0.0),
                     ..Style::empty()
                 }),
-                // Overflowing bordered child rectangle extending beyond right & bottom clip edges
                 WidgetNode::container(vec![]).with_style(Style {
                     width: Some(16.0),
                     height: Some(4.0),
@@ -299,7 +274,6 @@ impl Component for ClippedCardPage {
                 overflow: Some(Overflow::Clip),
                 ..Style::empty()
             }),
-            // Sibling after clipped container proves PopClip restores outer drawing area
             WidgetNode::text("OK").with_style(Style {
                 color: Some(self.text_fg),
                 ..Style::empty()
@@ -360,17 +334,13 @@ fn overflow_clip_in_full_pipeline_clips_cjk_ascii_and_children_without_corruptin
     assert_eq!(renderer.to_plain_text(), expected);
 
     let buf = renderer.buffer();
-    // Col 9 on row 1 is the clean blank cell left by truncating '面' inside the clip.
     assert_eq!(buf.get(9, 1).unwrap().ch, ' ');
     assert!(!buf.get(9, 1).unwrap().continuation);
     assert_eq!(buf.get(9, 1).unwrap().bg, Some(inner_bg));
-    // Col 10 (outside inner clip, inside outer panel) keeps outer_bg — child bg never leaked.
     assert_eq!(buf.get(10, 3).unwrap().bg, Some(outer_bg));
     assert_eq!(buf.get(9, 3).unwrap().bg, Some(overflow_child_bg));
-    // Row 4 (below inner clip) kept outer_bg and rendered sibling "OK" after PopClip.
     assert_eq!(buf.get(1, 4).unwrap().ch, 'O');
     assert_eq!(buf.get(1, 4).unwrap().bg, Some(outer_bg));
-    // Outer right and bottom border cells remain untouched.
     assert_eq!(buf.get(13, 1).unwrap().ch, '│');
     assert_eq!(buf.get(13, 3).unwrap().ch, '│');
     assert_eq!(buf.get(13, 5).unwrap().ch, '┘');
@@ -385,12 +355,10 @@ fn nested_clips_invalid_clips_and_extra_pop_clip_preserve_clip_stack_invariants(
     let green = Color::rgb(30, 200, 30);
     let blue = Color::rgb(30, 80, 220);
 
-    // Outer clip: x in 1..9, y in 0..4
     scene.add_draw_call(DrawCall::PushClip(Clip {
         rect: Rect::new(1.0, 0.0, 8.0, 4.0),
         corner_radius: 0.0,
     }));
-    // Inner clip: x in 3..7, y in 1..3 -> intersection is (3..7, 1..3)
     scene.add_draw_call(DrawCall::PushClip(Clip {
         rect: Rect::new(3.0, 1.0, 4.0, 2.0),
         corner_radius: 0.0,
@@ -401,7 +369,6 @@ fn nested_clips_invalid_clips_and_extra_pop_clip_preserve_clip_stack_invariants(
         corner_radius: 0.0,
         border: None,
     });
-    // Disjoint / empty inner clip must suppress all drawing inside it
     scene.add_draw_call(DrawCall::PushClip(Clip {
         rect: Rect::new(8.0, 0.0, 2.0, 2.0),
         corner_radius: 0.0,
@@ -413,7 +380,6 @@ fn nested_clips_invalid_clips_and_extra_pop_clip_preserve_clip_stack_invariants(
         border: None,
     });
     scene.add_draw_call(DrawCall::PopClip);
-    // Invalid NaN clip must also suppress all drawing inside it
     scene.add_draw_call(DrawCall::PushClip(Clip {
         rect: Rect::new(0.0, 0.0, f32::NAN, 2.0),
         corner_radius: 0.0,
@@ -426,7 +392,6 @@ fn nested_clips_invalid_clips_and_extra_pop_clip_preserve_clip_stack_invariants(
     });
     scene.add_draw_call(DrawCall::PopClip);
 
-    // Pop inner clip -> back to outer (1..9, 0..4)
     scene.add_draw_call(DrawCall::PopClip);
     scene.add_draw_call(DrawCall::Text {
         position: Point::new(0.0, 0.0),
@@ -435,7 +400,6 @@ fn nested_clips_invalid_clips_and_extra_pop_clip_preserve_clip_stack_invariants(
         font_size: 14.0,
     });
 
-    // Pop outer clip + extra unmatched PopClip -> full buffer restored safely
     scene.add_draw_call(DrawCall::PopClip);
     scene.add_draw_call(DrawCall::PopClip);
     scene.add_draw_call(DrawCall::Rectangle {
@@ -448,26 +412,19 @@ fn nested_clips_invalid_clips_and_extra_pop_clip_preserve_clip_stack_invariants(
     renderer.render(&scene);
 
     let buf = renderer.buffer();
-    // Row 0 had "0123456789" clipped to outer (1..9) -> " 12345678 "
     assert_eq!(buf.get(0, 0).unwrap().ch, ' ');
     assert_eq!(buf.get(1, 0).unwrap().ch, '1');
     assert_eq!(buf.get(8, 0).unwrap().ch, '8');
     assert_eq!(buf.get(9, 0).unwrap().ch, ' ');
-    // Inner intersection (3..7, 1..3) filled with red; outside stays None; "NOPE" and blue suppressed.
     assert_eq!(buf.get(3, 1).unwrap().bg, Some(red));
     assert_eq!(buf.get(3, 1).unwrap().ch, ' ');
     assert_eq!(buf.get(6, 2).unwrap().bg, Some(red));
     assert_eq!(buf.get(2, 1).unwrap().bg, None);
     assert_eq!(buf.get(7, 1).unwrap().bg, None);
-    // After unmatched PopClip, green rect draws at (0..2, 3).
     assert_eq!(buf.get(0, 3).unwrap().bg, Some(green));
     assert_eq!(buf.get(1, 3).unwrap().bg, Some(green));
     assert_eq!(buf.get(2, 3).unwrap().bg, None);
 }
-
-// ============================================================================
-// Slice 3: ADR-005 降级契约（Image / Path / Transform / corner_radius）
-// ============================================================================
 
 struct RoundedCardPage;
 
@@ -505,7 +462,6 @@ fn degradation_contract_records_diagnostics_in_dev_mode_and_stays_silent_in_prod
     layout.compute(Constraints::bounded(10.0, 4.0), &measurer);
 
     let mut scene = SceneBuilder::build(tree, &layout);
-    // Append unsupported visual features per ADR-005
     scene
         .transforms
         .push(TransformOp::Translate { x: 2.0, y: 1.0 });
@@ -525,7 +481,6 @@ fn degradation_contract_records_diagnostics_in_dev_mode_and_stays_silent_in_prod
 
     let expected_frame = ["┌──────┐  ", "│Card  │  ", "└──────┘  ", "          "].join("\n");
 
-    // 1. Development diagnostic mode: records clear degradation diagnostics and still renders square fallback.
     let mut dev_renderer = TerminalRenderer::new(10, 4).with_diagnostics(true);
     dev_renderer.render(&scene);
     assert_eq!(dev_renderer.to_plain_text(), expected_frame);
@@ -553,21 +508,15 @@ fn degradation_contract_records_diagnostics_in_dev_mode_and_stays_silent_in_prod
         "missing Path diagnostic: {diags:?}"
     );
 
-    // Re-rendering a clean scene clears previous frame diagnostics.
     let clean_scene = RenderScene::new();
     dev_renderer.render(&clean_scene);
     assert!(dev_renderer.diagnostics().is_empty());
 
-    // 2. Production mode (default false): silent safe degradation with zero diagnostics, identical fallback frame.
     let mut prod_renderer = TerminalRenderer::new(10, 4);
     prod_renderer.render(&scene);
     assert!(prod_renderer.diagnostics().is_empty());
     assert_eq!(prod_renderer.to_plain_text(), expected_frame);
 }
-
-// ============================================================================
-// Slice 4: ANSI 序列化（16 / 256 / TrueColor）与 Resize 响应式重绘
-// ============================================================================
 
 fn strip_ansi_sgr(input: &str) -> String {
     let mut out = String::with_capacity(input.len());
@@ -595,7 +544,6 @@ fn to_ansi_string_encodes_all_three_color_modes_without_redundant_escapes_or_cjk
     let row2_bg = Color::rgb(0, 255, 0);
     let row2_fg = Color::white();
 
-    // Row 0: bg across cols 0..6, CJK "买牛" at cols 1..5, cols 6..8 unstyled
     scene.add_draw_call(DrawCall::Rectangle {
         rect: Rect::new(0.0, 0.0, 6.0, 1.0),
         color: row0_bg,
@@ -608,8 +556,6 @@ fn to_ansi_string_encodes_all_three_color_modes_without_redundant_escapes_or_cjk
         color: row0_fg,
         font_size: 14.0,
     });
-    // Row 1: completely unstyled
-    // Row 2: full-row styled background (0..8) with "Hi" at cols 0..2 -> ends with ANSI_RESET
     scene.add_draw_call(DrawCall::Rectangle {
         rect: Rect::new(0.0, 2.0, 8.0, 1.0),
         color: row2_bg,
@@ -651,7 +597,6 @@ fn to_ansi_string_encodes_all_three_color_modes_without_redundant_escapes_or_cjk
         );
         assert_eq!(rows[0], expected_row0, "row 0 mismatch for mode {mode:?}");
 
-        // Completely unstyled row emits zero SGR escape codes.
         assert_eq!(rows[1], "        ", "row 1 mismatch for mode {mode:?}");
 
         let expected_row2 = format!(
@@ -766,7 +711,6 @@ fn resize_and_signal_update_rerender_responsive_flex_layout_cleanly() {
     .join("\n");
     assert_eq!(renderer.to_plain_text(), expected_18x6);
 
-    // Reactive Signal update refreshes text in place
     status.set("完成".to_string());
     rt.update();
     let changes = latest_changes.borrow().clone();
@@ -776,7 +720,6 @@ fn resize_and_signal_update_rerender_responsive_flex_layout_cleanly() {
     renderer.render(&updated_scene);
     assert!(renderer.to_plain_text().contains("│状态:完成       │"));
 
-    // Resize terminal to 12x6 and re-render responsive split layout cleanly
     renderer.resize(12, 6);
     assert_eq!(renderer.buffer().width(), 12);
     assert_eq!(renderer.buffer().height(), 6);
@@ -795,9 +738,44 @@ fn resize_and_signal_update_rerender_responsive_flex_layout_cleanly() {
     .join("\n");
     assert_eq!(renderer.to_plain_text(), expected_12x6);
 
-    // Zero-sized resize never panics and outputs empty strings.
     renderer.resize(0, 0);
     renderer.render(&resized_scene);
     assert_eq!(renderer.to_plain_text(), "");
     assert_eq!(renderer.to_ansi_string(), "");
+}
+
+#[test]
+fn terminal_renderer_records_vector_graphic_degradation_in_diagnostic_mode() {
+    use std::sync::Arc;
+
+    use ironside_core::semantic::{VectorGraphicData, VectorPrimitive};
+
+    let mut scene = RenderScene::new();
+    scene.add_draw_call(DrawCall::VectorGraphic {
+        rect: Rect::new(0.0, 0.0, 6.0, 3.0),
+        data: Arc::new(VectorGraphicData {
+            title: "Status Icon".into(),
+            description: Some("Healthy badge".into()),
+            view_box: [0.0, 0.0, 24.0, 24.0],
+            primitives: vec![VectorPrimitive::Circle {
+                cx: 12.0,
+                cy: 12.0,
+                r: 10.0,
+                fill: Some(Color::rgb(0, 200, 100)),
+                stroke: None,
+                stroke_width: None,
+                label: None,
+            }],
+        }),
+    });
+
+    let mut dev = TerminalRenderer::new(10, 4).with_diagnostics(true);
+    dev.render(&scene);
+    assert_eq!(dev.diagnostics().len(), 1);
+    assert!(dev.diagnostics()[0].contains("VectorGraphic"));
+    assert!(dev.diagnostics()[0].contains("Status Icon"));
+
+    let mut prod = TerminalRenderer::new(10, 4);
+    prod.render(&scene);
+    assert!(prod.diagnostics().is_empty());
 }

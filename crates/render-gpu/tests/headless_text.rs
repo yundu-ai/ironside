@@ -1,5 +1,3 @@
-//! POC-3 #02 集成测试：`CosmicTextMeasurer` 测量与 `GpuRenderer` 无头文字光栅化像素回归。
-
 use ironside_core::component::{BuildContext, Component, WidgetNode};
 use ironside_core::geometry::{Insets, Size};
 use ironside_core::style::{Color, Style};
@@ -104,7 +102,6 @@ fn headless_gpu_renders_pipeline_text_with_color_and_clip_bounds() {
     let banner_rect = layout.geometry(children[0]).unwrap().rect;
     let clip_rect = layout.geometry(children[1]).unwrap().rect;
 
-    // 第一行中英文文本区域应存在明显的黄色字形像素
     let yellow_pixels = count_matching_pixels(
         &frame,
         banner_rect.x as u32,
@@ -118,7 +115,6 @@ fn headless_gpu_renders_pipeline_text_with_color_and_clip_bounds() {
         "expected visible yellow glyph pixels in banner, got {yellow_pixels}"
     );
 
-    // 裁剪盒内应有绿色字形像素，且裁剪盒右侧外部绝不出现绿色像素
     let green_inside = count_matching_pixels(
         &frame,
         clip_rect.x as u32,

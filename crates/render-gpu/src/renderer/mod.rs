@@ -3,12 +3,16 @@ mod pipeline;
 
 use ironside_core::geometry::Size;
 use ironside_core::render::Renderer;
-use ironside_core::scene::RenderScene;
+use ironside_core::scene::{ImageId, RenderScene};
+use ironside_core::semantic::{MediaCapabilityMatrix, MediaRenderMode};
 use ironside_core::types::Error;
 
 use crate::frame::HeadlessFrame;
+use crate::image::{ImagePipelineState, VECTOR_CACHE_ID_BIT};
 use crate::surface::{SurfaceLifecycle, SurfaceState, sanitize_scale};
 use crate::text::TextPipelineState;
+#[cfg(feature = "vector")]
+use crate::vector::VectorRasterizer;
 use pipeline::{create_rect_pipeline, create_shader_module, request_adapter, request_device};
 
 struct ActiveSurface {
@@ -16,20 +20,23 @@ struct ActiveSurface {
     config: wgpu::SurfaceConfiguration,
 }
 
-/// 基于 `wgpu 24` 的 GPU 渲染器，支持无头离屏像素输出与窗口 Surface 渲染。
+/// `wgpu`-based renderer supporting both headless offscreen RGBA readback and windowed surface presentation.
 pub struct GpuRenderer {
     device: wgpu::Device,
     queue: wgpu::Queue,
     target_format: wgpu::TextureFormat,
     rect_pipeline: wgpu::RenderPipeline,
     text_state: TextPipelineState,
+    image_state: ImagePipelineState,
+    #[cfg(feature = "vector")]
+    vector_rasterizer: VectorRasterizer,
     surface: Option<ActiveSurface>,
     lifecycle: SurfaceLifecycle,
     last_scene: Option<RenderScene>,
 }
 
 impl GpuRenderer {
-    /// 创建无头离屏模式的 `GpuRenderer`（自动优先硬件适配器，必要时回退软件适配器）。
+    /// Creates a headless renderer, preferring a hardware adapter and falling back to a software adapter.
     pub fn new_headless() -> Result<Self, Error> {
         let instance = wgpu::Instance::new(&wgpu::InstanceDescriptor::default());
         let adapter = request_adapter(&instance, None)?;
@@ -38,19 +45,23 @@ impl GpuRenderer {
         let shader = create_shader_module(&device);
         let rect_pipeline = create_rect_pipeline(&device, &shader, target_format);
         let text_state = TextPipelineState::new(&device, &shader, target_format);
+        let image_state = ImagePipelineState::new(&device, &shader, target_format);
         Ok(Self {
             device,
             queue,
             target_format,
             rect_pipeline,
             text_state,
+            image_state,
+            #[cfg(feature = "vector")]
+            vector_rasterizer: VectorRasterizer::new(),
             surface: None,
             lifecycle: SurfaceLifecycle::new(Size::new(1.0, 1.0), 1.0),
             last_scene: None,
         })
     }
 
-    /// 基于 Platform Host 提供的 `wgpu::SurfaceTarget<'static>`（如 `Arc<winit::window::Window>`）创建窗口模式渲染器。
+    /// Creates a windowed renderer bound to a platform-provided [`wgpu::SurfaceTarget`].
     pub fn new_with_surface(
         target: impl Into<wgpu::SurfaceTarget<'static>>,
         logical_size: Size<f32>,
@@ -96,6 +107,7 @@ impl GpuRenderer {
         let shader = create_shader_module(&device);
         let rect_pipeline = create_rect_pipeline(&device, &shader, target_format);
         let text_state = TextPipelineState::new(&device, &shader, target_format);
+        let image_state = ImagePipelineState::new(&device, &shader, target_format);
 
         Ok(Self {
             device,
@@ -103,41 +115,43 @@ impl GpuRenderer {
             target_format,
             rect_pipeline,
             text_state,
+            image_state,
+            #[cfg(feature = "vector")]
+            vector_rasterizer: VectorRasterizer::new(),
             surface: Some(ActiveSurface { surface, config }),
             lifecycle,
             last_scene: None,
         })
     }
 
-    /// 返回当前 Surface 生命周期状态机。
     pub fn surface_lifecycle(&self) -> &SurfaceLifecycle {
         &self.lifecycle
     }
 
-    /// 窗口尺寸或高分屏倍率变化时重建 Surface 配置并标记全量重绘。
+    /// Reconfigures the surface for a new logical size or scale factor and marks a full redraw.
     pub fn resize(&mut self, logical_size: Size<f32>, scale_factor: f32) {
         self.lifecycle.begin_resize(logical_size, scale_factor);
         self.reconfigure_surface_if_active();
     }
 
-    /// 窗口最小化或切后台时暂停渲染提交。
+    /// Suspends surface submission while minimized or backgrounded.
     pub fn pause(&mut self) {
         self.lifecycle.pause();
     }
 
-    /// 窗口恢复或切前台时重建配置并标记全量重绘。
+    /// Resumes rendering after minimization or backgrounding, reconfiguring the surface for a full redraw.
     pub fn resume(&mut self, logical_size: Size<f32>, scale_factor: f32) {
         self.lifecycle.begin_resume(logical_size, scale_factor);
         self.reconfigure_surface_if_active();
     }
 
-    /// 主动恢复丢失/过期的 Surface 配置并标记全量重绘。
+    /// Recovers from a lost or outdated surface by reconfiguring it and marking a full redraw.
     pub fn handle_surface_lost(&mut self) {
         self.lifecycle.mark_lost();
         self.reconfigure_surface_if_active();
     }
 
-    /// 将 `RenderScene` 渲染提交到当前窗口 Surface；处于 `Paused` 时安全跳过并返回 `Ok(false)`。
+    /// Presents `scene` to the active surface; returns `Ok(false)` without error when paused or timed out.
     pub fn render_to_surface(&mut self, scene: &RenderScene) -> Result<bool, Error> {
         if self.lifecycle.state() == SurfaceState::Paused {
             return Ok(false);
@@ -202,17 +216,92 @@ impl GpuRenderer {
         self.lifecycle.finish_reconfigure();
     }
 
-    /// 向内置文字光栅化器注册额外的内存字体数据（TTF / OTF）作为补充或兜底字体。
+    /// Registers additional in-memory TTF/OTF font bytes with the text rasterizer.
     pub fn register_font_bytes(&mut self, bytes: Vec<u8>) {
         self.text_state.load_font_bytes(bytes);
     }
 
-    /// 获取当前渲染管线使用的纹理格式。
+    /// Uploads or updates an external Straight RGBA8 texture (video frame or bitmap).
+    ///
+    /// IDs with the reserved high bit (`1u64 << 63`) are rejected to keep the internal vector cache isolated.
+    pub fn upload_rgba_texture(
+        &mut self,
+        id: ImageId,
+        width: u32,
+        height: u32,
+        rgba: &[u8],
+    ) -> Result<(), Error> {
+        if (id.0 & VECTOR_CACHE_ID_BIT) != 0 {
+            return Err(Error::RenderError(format!(
+                "ImageId({}) uses reserved high-bit vector cache namespace",
+                id.0
+            )));
+        }
+        let _ = self.image_state.upload_rgba(
+            &self.device,
+            &self.queue,
+            id,
+            width,
+            height,
+            rgba,
+            false,
+        )?;
+        Ok(())
+    }
+
+    /// Removes a cached external RGBA8 texture by `ImageId`.
+    pub fn remove_rgba_texture(&mut self, id: ImageId) -> bool {
+        if (id.0 & VECTOR_CACHE_ID_BIT) != 0 {
+            return false;
+        }
+        self.image_state.remove(id)
+    }
+
+    /// Clears all external RGBA8 textures while retaining internal vector raster cache entries.
+    pub fn clear_rgba_textures(&mut self) {
+        self.image_state.clear_external();
+    }
+
+    /// Configures bounded LRU entry count and byte budget for the GPU texture cache.
+    pub fn set_texture_cache_limits(&mut self, max_entries: usize, max_bytes: usize) {
+        self.image_state.set_cache_limits(max_entries, max_bytes);
+    }
+
+    /// Returns `(entry_count, total_bytes)` currently resident in the GPU texture cache.
+    pub fn texture_cache_stats(&self) -> (usize, usize) {
+        (
+            self.image_state.cached_texture_count(),
+            self.image_state.cached_texture_bytes(),
+        )
+    }
+
+    /// Returns the media & vector capability matrix for this renderer configuration.
+    pub fn media_capabilities(&self, has_media_provider: bool) -> MediaCapabilityMatrix {
+        if cfg!(feature = "vector") {
+            if has_media_provider {
+                MediaCapabilityMatrix::gpu_with_media_provider()
+            } else {
+                MediaCapabilityMatrix::gpu_without_media_provider()
+            }
+        } else {
+            MediaCapabilityMatrix {
+                video: if has_media_provider {
+                    MediaRenderMode::GpuTexture
+                } else {
+                    MediaRenderMode::FallbackSummary
+                },
+                audio: MediaRenderMode::FallbackSummary,
+                vector_graphic: MediaRenderMode::FallbackSummary,
+                canvas: MediaRenderMode::FallbackSummary,
+            }
+        }
+    }
+
     pub fn texture_format(&self) -> wgpu::TextureFormat {
         self.target_format
     }
 
-    /// 将 `RenderScene` 渲染到无头离屏 `Rgba8Unorm` 纹理并回读像素缓冲区。
+    /// Renders `scene` to an offscreen `Rgba8Unorm` texture scaled by `scale_factor` and reads back pixels.
     pub fn render_to_rgba(
         &mut self,
         scene: &RenderScene,
@@ -325,7 +414,14 @@ impl Renderer for GpuRenderer {
     fn supports(&self, feature: &str) -> bool {
         matches!(
             feature,
-            "rectangle" | "corner_radius" | "border" | "clip" | "text" | "hidpi" | "headless"
-        )
+            "rectangle"
+                | "corner_radius"
+                | "border"
+                | "clip"
+                | "text"
+                | "hidpi"
+                | "headless"
+                | "image"
+        ) || (cfg!(feature = "vector") && matches!(feature, "path" | "vector_graphic"))
     }
 }

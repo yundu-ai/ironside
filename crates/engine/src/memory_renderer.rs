@@ -1,7 +1,3 @@
-//! Ironside 内存渲染器（用于 POC）
-//!
-//! 简单的内存渲染后端，用于验证核心数据流。
-
 use ironside_core::render::Renderer;
 use ironside_core::scene::{DrawCall, RenderScene};
 
@@ -43,9 +39,7 @@ impl PixelRect {
     }
 }
 
-/// 内存渲染器
-///
-/// 将 RenderScene 渲染到内存缓冲区。
+/// Software renderer that rasterizes a `RenderScene` into a row-major RGBA8 pixel buffer.
 pub struct MemoryRenderer {
     width: usize,
     height: usize,
@@ -53,7 +47,6 @@ pub struct MemoryRenderer {
 }
 
 impl MemoryRenderer {
-    /// 创建新的内存渲染器
     pub fn new(width: usize, height: usize) -> Self {
         let buffer = vec![0u8; width * height * 4];
         Self {
@@ -63,7 +56,7 @@ impl MemoryRenderer {
         }
     }
 
-    /// 获取渲染缓冲区
+    /// Returns the row-major RGBA8 framebuffer slice (`width * height * 4` bytes).
     pub fn buffer(&self) -> &[u8] {
         &self.buffer
     }
@@ -105,7 +98,6 @@ impl MemoryRenderer {
         }
     }
 
-    /// 在给定裁剪区域内填充矩形到缓冲区
     fn fill_rect_clipped(
         &mut self,
         x: f32,
@@ -137,13 +129,11 @@ impl MemoryRenderer {
 
 impl Renderer for MemoryRenderer {
     fn render(&mut self, scene: &RenderScene) {
-        // 清空缓冲区
         self.buffer.fill(0);
 
         let fb_bounds = self.framebuffer_bounds();
         let mut clip_stack = vec![fb_bounds];
 
-        // 渲染所有绘制调用
         for call in &scene.draw_calls {
             let active_clip = *clip_stack.last().unwrap_or(&fb_bounds);
             match call {
@@ -222,7 +212,6 @@ impl Renderer for MemoryRenderer {
                     color,
                     ..
                 } => {
-                    // 简单的文本渲染占位
                     self.fill_rect_clipped(
                         position.x,
                         position.y,
@@ -233,7 +222,6 @@ impl Renderer for MemoryRenderer {
                     );
                 }
                 DrawCall::Image { rect, .. } => {
-                    // 图片渲染占位
                     self.fill_rect_clipped(
                         rect.x,
                         rect.y,
@@ -244,7 +232,6 @@ impl Renderer for MemoryRenderer {
                     );
                 }
                 DrawCall::Path { path, color, .. } => {
-                    // 简单路径渲染占位
                     if let Some(ironside_core::scene::PathOp::MoveTo(pos)) = path.first() {
                         self.fill_rect_clipped(
                             pos.x,
@@ -255,6 +242,16 @@ impl Renderer for MemoryRenderer {
                             active_clip,
                         );
                     }
+                }
+                DrawCall::VectorGraphic { rect, .. } => {
+                    self.fill_rect_clipped(
+                        rect.x,
+                        rect.y,
+                        rect.width,
+                        rect.height,
+                        [96, 128, 160, 255],
+                        active_clip,
+                    );
                 }
                 DrawCall::PushClip(clip) => {
                     let clip_rect = self.to_pixel_rect(
@@ -314,12 +311,10 @@ mod tests {
         let mut renderer = MemoryRenderer::new(40, 40);
         let mut scene = RenderScene::new();
 
-        // Outer clip: [5, 30) x [5, 30)
         scene.add_draw_call(DrawCall::PushClip(Clip {
             rect: Rect::new(5.0, 5.0, 25.0, 25.0),
             corner_radius: 0.0,
         }));
-        // Inner clip: [15, 35) x [10, 30) -> intersection is [15, 30) x [10, 30)
         scene.add_draw_call(DrawCall::PushClip(Clip {
             rect: Rect::new(15.0, 10.0, 20.0, 20.0),
             corner_radius: 0.0,
@@ -332,7 +327,6 @@ mod tests {
         });
         scene.add_draw_call(DrawCall::PopClip);
 
-        // Restored to outer clip [5, 30) x [5, 30)
         scene.add_draw_call(DrawCall::Rectangle {
             rect: Rect::new(0.0, 0.0, 12.0, 12.0),
             color: Color::rgb(0, 255, 0),
@@ -340,10 +334,8 @@ mod tests {
             border: None,
         });
         scene.add_draw_call(DrawCall::PopClip);
-        // Extra unmatched PopClip must safely keep framebuffer bounds intact
         scene.add_draw_call(DrawCall::PopClip);
 
-        // Restored to full framebuffer
         scene.add_draw_call(DrawCall::Rectangle {
             rect: Rect::new(0.0, 0.0, 4.0, 4.0),
             color: Color::rgb(0, 0, 255),
@@ -353,16 +345,11 @@ mod tests {
 
         renderer.render(&scene);
 
-        // Inside nested intersection -> red
         assert_eq!(pixel_at(&renderer, 20, 15), [255, 0, 0, 255]);
-        // Inside outer clip but outside inner intersection (and outside green rect) -> untouched
         assert_eq!(pixel_at(&renderer, 10, 20), [0, 0, 0, 0]);
-        // Outside outer clip -> untouched
         assert_eq!(pixel_at(&renderer, 32, 15), [0, 0, 0, 0]);
-        // Drawn after popping inner clip -> clipped to outer [5, 12) x [5, 12)
         assert_eq!(pixel_at(&renderer, 8, 8), [0, 255, 0, 255]);
         assert_eq!(pixel_at(&renderer, 4, 8), [0, 0, 0, 0]);
-        // Drawn after popping outer clip -> full framebuffer restored
         assert_eq!(pixel_at(&renderer, 1, 1), [0, 0, 255, 255]);
     }
 
@@ -384,10 +371,8 @@ mod tests {
 
         renderer.render(&scene);
 
-        // Border edges painted
         assert_eq!(pixel_at(&renderer, 2, 2), [10, 20, 30, 255]);
         assert_eq!(pixel_at(&renderer, 11, 11), [10, 20, 30, 255]);
-        // Interior stays transparent
         assert_eq!(pixel_at(&renderer, 6, 6), [0, 0, 0, 0]);
     }
 }

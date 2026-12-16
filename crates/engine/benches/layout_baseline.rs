@@ -11,7 +11,6 @@ use ironside_engine::layout::{FlexLayout, LayoutMode, LayoutTree, MonospaceTextM
 use ironside_engine::runtime::{Runtime, WidgetChanges};
 use ironside_reactivity::{Signal, signal};
 
-// 1 root Column + 50 Row groups + 949 leaf items (49 * 19 + 1 * 18) = 1,000 exact layout nodes.
 const ROW_GROUPS: usize = 50;
 const ITEMS_PER_FULL_ROW: usize = 19;
 const ITEMS_IN_LAST_ROW: usize = 18;

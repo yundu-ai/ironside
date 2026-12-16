@@ -151,14 +151,12 @@ fn unkeyed_child_preserves_widget_id_and_skips_remount_when_parent_rebuilds_same
     assert_eq!(b_tracker.mounts(), 1);
     assert_eq!(b_tracker.unmounts(), 0);
 
-    // Parent rebuilds with updated props on the same child Component types at the same positions.
     version.set(2);
     rt.update();
 
     let updated_children = rt.get_widget(root_id).unwrap().children().to_vec();
     assert_eq!(updated_children, vec![id_a, id_b, id_inline]);
 
-    // Existing children keep their WidgetId, do not unmount/remount, and render updated props.
     assert_eq!(a_tracker.builds(), 2);
     assert_eq!(a_tracker.mounts(), 1);
     assert_eq!(a_tracker.unmounts(), 0);
@@ -226,7 +224,6 @@ fn matched_child_updates_signal_dependencies_while_preserving_widget_id() {
         &WidgetKind::Text("child:1".into())
     );
 
-    // Parent switches the Signal prop passed to the same child Component type.
     use_first_sig.set(false);
     rt.update();
 
@@ -239,12 +236,10 @@ fn matched_child_updates_signal_dependencies_while_preserving_widget_id() {
         &WidgetKind::Text("child:100".into())
     );
 
-    // Old signal no longer rebuilds the matched child.
     sig_first.set(2);
     rt.update();
     assert_eq!(child_tracker.builds(), 2);
 
-    // New signal now drives the matched child directly.
     sig_second.set(101);
     rt.update();
     assert_eq!(child_tracker.builds(), 3);
@@ -297,7 +292,6 @@ fn unkeyed_child_replaces_widget_id_and_cycles_lifecycle_when_type_changes() {
     assert_eq!(a_tracker.unmounts(), 0);
     assert_eq!(b_tracker.mounts(), 0);
 
-    // Switch child type at the same position: old unmounts, new gets fresh WidgetId and mounts.
     use_a.set(false);
     rt.update();
 
@@ -381,7 +375,6 @@ fn keyed_siblings_retain_widget_ids_and_skip_remount_when_reordered() {
     assert_eq!(initial.len(), 3);
     let (id_a, id_b, id_c) = (initial[0], initial[1], initial[2]);
 
-    // Reorder [A, B, C] -> [C, A, B] with updated props.
     items.set(vec![
         ("c", String::from("C2")),
         ("a", String::from("A2")),
@@ -406,7 +399,6 @@ fn keyed_siblings_retain_widget_ids_and_skip_remount_when_reordered() {
         &WidgetKind::Text("C2".into())
     );
 
-    // Zero unmounts and zero extra mounts on reorder.
     for (tracker, expected_id) in [(&ta, id_a), (&tb, id_b), (&tc, id_c)] {
         assert_eq!(tracker.mounts(), 1);
         assert_eq!(tracker.unmounts(), 0);
@@ -685,8 +677,6 @@ fn removing_branch_cascades_unmount_children_before_parents_and_releases_signal_
 
     events.borrow_mut().clear();
 
-    // Dirty both show_branch (removes branch) and leaf_sig in the same pass:
-    // branch and all descendants must unmount without rebuilding the doomed leaf.
     show_branch.set(false);
     leaf_sig.set(31);
     rt.update();
@@ -699,7 +689,6 @@ fn removing_branch_cascades_unmount_children_before_parents_and_releases_signal_
     assert_eq!(rt.get_widget(leaf_id), None);
     assert_eq!(rt.widget_tree().unwrap().len(), 2);
 
-    // Unmount order must be strictly children before parents.
     assert_eq!(
         *events.borrow(),
         vec!["unmount:leaf", "unmount:mid", "unmount:branch"]
@@ -710,7 +699,6 @@ fn removing_branch_cascades_unmount_children_before_parents_and_releases_signal_
     assert_eq!(survivor_tracker.mounts(), 1);
     assert_eq!(survivor_tracker.unmounts(), 0);
 
-    // Writing all unmounted branch signals afterwards triggers zero rebuilds and no errors.
     branch_sig.set(11);
     mid_sig.set(21);
     leaf_sig.set(32);
@@ -722,7 +710,6 @@ fn removing_branch_cascades_unmount_children_before_parents_and_releases_signal_
     assert_eq!(leaf_tracker.builds(), 1);
     assert_eq!(survivor_tracker.builds(), 2);
 
-    // Remaining mounted sibling still reacts to its own signal normally.
     survivor_sig.set(2);
     rt.update();
     assert_eq!(survivor_tracker.builds(), 3);
@@ -769,7 +756,6 @@ impl Component for UnmountRoot {
 #[test]
 fn explicit_unmount_clears_tree_cascades_hooks_and_releases_all_subscriptions() {
     let mut rt = Runtime::new();
-    // Unmounting an empty Runtime is a safe no-op.
     rt.unmount();
     assert!(rt.widget_tree().is_none());
 
@@ -817,11 +803,9 @@ fn explicit_unmount_clears_tree_cascades_hooks_and_releases_all_subscriptions() 
         ]
     );
 
-    // Second unmount is a safe no-op.
     rt.unmount();
     assert_eq!(events.borrow().len(), 4);
 
-    // Writes to all previously subscribed signals trigger nothing.
     root_sig.set(10);
     branch_sig.set(20);
     mid_sig.set(30);
@@ -832,7 +816,6 @@ fn explicit_unmount_clears_tree_cascades_hooks_and_releases_all_subscriptions() 
     assert_eq!(mid_tracker.builds(), 1);
     assert_eq!(leaf_tracker.builds(), 1);
 
-    // Runtime remains reusable for a fresh mount after unmount.
     let new_root_id = rt.mount(ChildA {
         name: "fresh".into(),
         text: "reborn".into(),
@@ -864,11 +847,9 @@ fn change_notification_reports_leaf_rebuild_and_skips_when_no_changes() {
         notifications_cb.borrow_mut().push(changes.clone());
     });
 
-    // No dirty widgets -> update() must not notify.
     rt.update();
     assert!(notifications.borrow().is_empty());
 
-    // Updating the leaf signal produces a single notification with only `rebuilt`.
     count.set(2);
     rt.update();
     assert_eq!(notifications.borrow().len(), 1);
@@ -878,7 +859,6 @@ fn change_notification_reports_leaf_rebuild_and_skips_when_no_changes() {
     assert!(first.removed.is_empty());
     assert_eq!(first.rebuilt, HashSet::from([root_id]));
 
-    // Subsequent update() without writes does not notify again.
     rt.update();
     assert_eq!(notifications.borrow().len(), 1);
 }
@@ -921,7 +901,6 @@ fn change_notification_reports_added_removed_with_cascaded_descendants_and_rebui
         notifications_cb.borrow_mut().push(changes.clone());
     });
 
-    // Remove branch: all cascaded descendants appear in `removed`.
     show_branch.set(false);
     rt.update();
 
@@ -937,7 +916,6 @@ fn change_notification_reports_added_removed_with_cascaded_descendants_and_rebui
         assert_eq!(removal.rebuilt, HashSet::from([root_id, survivor_id]));
     }
 
-    // Re-add branch: all newly instantiated widgets appear in `added`.
     show_branch.set(true);
     rt.update();
 
@@ -990,7 +968,6 @@ fn change_notification_reports_simultaneous_add_remove_and_rebuild_on_keyed_list
         notifications_cb.borrow_mut().push(changes.clone());
     });
 
-    // Remove "a", keep "b", add "c" in one update().
     items.set(vec![("b", String::from("B2")), ("c", String::from("C1"))]);
     rt.update();
 
@@ -1098,28 +1075,24 @@ fn change_subscription_unsubscribe_drop_and_cancel_during_notification() {
             cancelled_cb.set(cancelled_cb.get() + 1);
         }));
 
-        // First update: explicit & drop fire; canceller cancels later_sub before it runs.
         count.set(1);
         rt.update();
         assert_eq!(explicit_hits.get(), 1);
         assert_eq!(drop_hits.get(), 1);
         assert_eq!(cancelled_during_notify_hits.get(), 0);
 
-        // Explicit unsubscribe stops notifications.
         sub_explicit.unsubscribe();
         count.set(2);
         rt.update();
         assert_eq!(explicit_hits.get(), 1);
         assert_eq!(drop_hits.get(), 2);
 
-        // Dropping subscription stops notifications.
         drop(sub_drop);
         count.set(3);
         rt.update();
         assert_eq!(explicit_hits.get(), 1);
         assert_eq!(drop_hits.get(), 2);
 
-        // Return a subscription that outlives Runtime to verify safe drop after Runtime drop.
         rt.subscribe_changes(|_| {})
     };
 

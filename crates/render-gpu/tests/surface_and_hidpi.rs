@@ -1,5 +1,3 @@
-//! POC-3 #03 集成测试：HiDPI 倍率缩放与 ADR-004 Surface 生命周期恢复状态机。
-
 use ironside_core::geometry::{Rect, Size};
 use ironside_core::scene::{Color, DrawCall, RenderScene};
 use ironside_render_gpu::{GpuRenderer, SurfaceLifecycle, SurfaceState};
@@ -26,7 +24,6 @@ fn hidpi_scale_factor_doubles_physical_dimensions_and_scales_geometry_accurately
     assert_eq!((frame_1x.width, frame_1x.height), (100, 80));
     assert_eq!((frame_2x.width, frame_2x.height), (200, 160));
 
-    // 在 2x 下逻辑矩形 [10..50, 20..50] 映射为物理 [20..100, 40..100]
     assert_eq!(frame_2x.pixel(15, 45), [0, 0, 0, 0]);
     assert_eq!(frame_2x.pixel(60, 70), [40, 160, 240, 255]);
     assert_eq!(frame_2x.pixel(95, 95), [40, 160, 240, 255]);
@@ -43,7 +40,6 @@ fn surface_lifecycle_handles_resize_lost_pause_and_resume_transitions() {
     lc.mark_rendered();
     assert!(!lc.needs_full_redraw());
 
-    // Resize: Ready -> Resizing -> Ready + full redraw
     lc.begin_resize(Size::new(640.0, 480.0), 1.5);
     assert_eq!(lc.state(), SurfaceState::Resizing);
     assert_eq!(lc.physical_size(), Some((960, 720)));
@@ -53,7 +49,6 @@ fn surface_lifecycle_handles_resize_lost_pause_and_resume_transitions() {
     assert_eq!(lc.rebuild_count(), 1);
     lc.mark_rendered();
 
-    // Surface Lost: Ready -> Lost -> Ready + full redraw
     lc.mark_lost();
     assert_eq!(lc.state(), SurfaceState::Lost);
     assert!(lc.needs_full_redraw());
@@ -63,7 +58,6 @@ fn surface_lifecycle_handles_resize_lost_pause_and_resume_transitions() {
     assert_eq!(lc.rebuild_count(), 2);
     lc.mark_rendered();
 
-    // Zero-size minimize enters Paused safely, then resumes cleanly
     lc.begin_resize(Size::new(0.0, 0.0), 2.0);
     assert_eq!(lc.state(), SurfaceState::Paused);
     assert_eq!(lc.physical_size(), None);

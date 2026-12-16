@@ -49,7 +49,6 @@ struct AtlasRegion {
     top: i32,
 }
 
-/// 动态字形图集与文本光栅化器（支持系统字体 + 注册兜底字体 + 无系统字体容器内置位图回退）。
 pub(crate) struct TextPipelineState {
     font_system: FontSystem,
     swash_cache: SwashCache,
@@ -326,7 +325,6 @@ impl TextPipelineState {
             self.shelf_height = 0;
         }
         if self.cursor_y + height + 1 >= ATLAS_SIZE {
-            // 图集满时重置货架（简易 LRU 替代，保证长运行不崩溃）
             self.glyph_cache.clear();
             self.fallback_cache.clear();
             self.cursor_x = 1;
@@ -385,7 +383,6 @@ impl TextPipelineState {
         scale: f32,
         viewport: [f32; 2],
     ) -> Vec<GlyphInstance> {
-        // 无系统字体环境下为非空白字符上传最小实心块位图，保证 CI 无头文本像素验证稳定。
         let cell_w = (logical_fs * 0.6 * scale).max(2.0);
         let cell_h = (logical_fs * scale).max(2.0);
         let line_h = (logical_fs * LINE_HEIGHT_RATIO * scale).max(cell_h);

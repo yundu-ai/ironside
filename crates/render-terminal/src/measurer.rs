@@ -1,20 +1,18 @@
-//! 终端文本测量器：以 `1.0 逻辑单位 = 1 单元格` 实现 [`TextMeasurer`]。
+//! Terminal [`TextMeasurer`] mapping 1.0 logical unit to 1 terminal cell.
 
 use ironside_core::geometry::Size;
 use ironside_core::style::Style;
 use ironside_engine::layout::TextMeasurer;
 use unicode_width::UnicodeWidthChar;
 
-/// 基于 `unicode-width` 的终端单元格文本测量器。
+/// Cell-based [`TextMeasurer`] using `unicode-width` (1 column narrow, 2 columns wide, 1 unit per line).
 ///
-/// 英文等窄字符占 1 列、中文等宽字符占 2 列、每行占 1 逻辑单位高度；
-/// 当存在 `max_width` 约束时按单元格列宽自动折行。
+/// Wraps lines to `max_width` columns when bounded.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct TerminalTextMeasurer;
 
 impl TextMeasurer for TerminalTextMeasurer {
     fn metrics_fingerprint(&self) -> Option<u64> {
-        // ASCII "TERMINAL"
         Some(0x5445_524D_494E_414C)
     }
 
@@ -56,10 +54,6 @@ fn line_display_width(line: &str) -> usize {
         .sum()
 }
 
-/// 将单行文本按显示列宽折行，返回 `(总行数, 最宽行使用列数)`。
-///
-/// 即使 `max_cols == 0` 或单个双宽字符超出 `max_cols == 1`，也会在空行上至少放置一个字符，
-/// 保证总能前进且永不死循环。
 fn wrap_line_by_width(line: &str, max_cols: usize) -> (usize, usize) {
     let mut lines: usize = 0;
     let mut max_line_cols: usize = 0;
@@ -124,25 +118,21 @@ mod tests {
     fn constrained_wrapping_handles_mixed_cjk_odd_and_narrow_widths() {
         let measurer = TerminalTextMeasurer;
 
-        // Odd width 5.0 fits two CJK chars (4 cols) on line 1, third char on line 2.
         assert_eq!(
             measurer.measure("买牛奶", None, Some(5.0)),
             Size::new(4.0, 2.0)
         );
 
-        // Mixed ASCII + CJK: "a买b" = 1 + 2 + 1 = 4 cols on line 1, "牛" = 2 cols on line 2.
         assert_eq!(
             measurer.measure("a买b牛", None, Some(4.0)),
             Size::new(4.0, 2.0)
         );
 
-        // Width 2.0: "a" (1), "买" (2, won't fit after 'a'), "b" (1) -> 3 lines, widest 2 cols.
         assert_eq!(
             measurer.measure("a买b", None, Some(2.0)),
             Size::new(2.0, 3.0)
         );
 
-        // Narrower than a single wide char (1.0 / 0.0 / negative): places 1 wide char per line, never hangs.
         assert_eq!(
             measurer.measure("买牛奶", None, Some(1.0)),
             Size::new(2.0, 3.0)
@@ -156,7 +146,6 @@ mod tests {
             Size::new(2.0, 3.0)
         );
 
-        // Non-finite max_width behaves as unconstrained; combining mark adds 0 width.
         assert_eq!(
             measurer.measure("a\u{0301}买", None, Some(f32::INFINITY)),
             Size::new(3.0, 1.0)
@@ -192,7 +181,6 @@ mod tests {
 
         tree.compute(Constraints::bounded(5.0, 20.0), &measurer);
 
-        // Root column has explicit width 5.0; "买牛奶" wraps to 4x2, followed by "Todo" (4x1) at y=2.
         assert_eq!(
             tree.geometry(root).unwrap().rect,
             Rect::new(0.0, 0.0, 5.0, 3.0)

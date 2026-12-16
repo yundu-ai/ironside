@@ -85,7 +85,6 @@ fn dispatching_to_nonexistent_or_empty_runtime_widget_returns_widget_error() {
     let mut rt = Runtime::new();
     let missing_id = WidgetId::new(9999);
 
-    // Empty Runtime (nothing mounted yet).
     assert!(matches!(
         rt.dispatch_event(pointer_click(missing_id)),
         Err(Error::WidgetError(_))
@@ -99,7 +98,6 @@ fn dispatching_to_nonexistent_or_empty_runtime_widget_returns_widget_error() {
         Err(Error::WidgetError(_))
     ));
 
-    // Mounted Runtime, non-existent WidgetId.
     let log = Rc::new(RefCell::new(Vec::new()));
     let root_id = rt.mount(EventLogger {
         label: "root",
@@ -113,7 +111,6 @@ fn dispatching_to_nonexistent_or_empty_runtime_widget_returns_widget_error() {
     ));
     assert!(log.borrow().is_empty());
 
-    // After explicit unmount, dispatching to previous WidgetId returns WidgetError.
     rt.unmount();
     assert!(matches!(
         rt.dispatch_event(pointer_click(root_id)),
@@ -126,7 +123,6 @@ fn dispatching_to_nonexistent_or_empty_runtime_widget_returns_widget_error() {
 fn window_event_does_not_participate_in_widget_bubbling_and_returns_ok() {
     let mut rt = Runtime::new();
 
-    // WindowEvent on empty Runtime succeeds with no error.
     assert_eq!(rt.dispatch_event(Event::Window(WindowEvent::Close)), Ok(()));
 
     let log = Rc::new(RefCell::new(Vec::new()));
@@ -181,7 +177,6 @@ fn event_bubbles_from_deep_target_and_inline_node_up_to_root() {
     let mut rt = Runtime::new();
     let log = Rc::new(RefCell::new(Vec::new()));
 
-    // Hierarchy: root -> grandparent -> parent -> leaf (container with inline text)
     let root_id = rt.mount(BubbleBranch {
         label: "root",
         log: Rc::clone(&log),
@@ -213,7 +208,6 @@ fn event_bubbles_from_deep_target_and_inline_node_up_to_root() {
     let leaf_id = rt.get_widget(parent_id).unwrap().children()[0];
     let inline_text_id = rt.get_widget(leaf_id).unwrap().children()[0];
 
-    // Dispatching directly to leaf bubbles: leaf -> parent -> grandparent -> root.
     rt.dispatch_event(pointer_click(leaf_id)).unwrap();
     assert_eq!(
         *log.borrow(),
@@ -225,8 +219,6 @@ fn event_bubbles_from_deep_target_and_inline_node_up_to_root() {
         ]
     );
 
-    // Dispatching to an inline primitive node inside leaf bubbles up through leaf -> parent -> grandparent -> root
-    // while keeping inline_text_id as event.target_widget_id().
     log.borrow_mut().clear();
     rt.dispatch_event(key_enter(inline_text_id)).unwrap();
     assert_eq!(
@@ -239,7 +231,6 @@ fn event_bubbles_from_deep_target_and_inline_node_up_to_root() {
         ]
     );
 
-    // Focus event also bubbles up the ancestor chain.
     log.borrow_mut().clear();
     rt.dispatch_event(focus_gained(parent_id)).unwrap();
     assert_eq!(
@@ -257,7 +248,6 @@ fn stop_propagation_at_target_or_middle_ancestor_prevents_higher_ancestors() {
     let mut rt = Runtime::new();
     let log = Rc::new(RefCell::new(Vec::new()));
 
-    // Stop at target.
     let root_id = rt.mount(BubbleBranch {
         label: "root",
         log: Rc::clone(&log),
@@ -283,7 +273,6 @@ fn stop_propagation_at_target_or_middle_ancestor_prevents_higher_ancestors() {
     rt.dispatch_event(pointer_click(target_id)).unwrap();
     assert_eq!(*log.borrow(), vec![format!("target:Some({target_id:?})")]);
 
-    // Stop at middle ancestor: target and middle receive event, root does not.
     log.borrow_mut().clear();
     let root_id = rt.mount(BubbleBranch {
         label: "root",
@@ -402,7 +391,6 @@ fn rebuild_replaces_old_event_handlers_and_clears_when_none_registered() {
     rt.dispatch_event(pointer_click(root_id)).unwrap();
     assert_eq!(*log.borrow(), vec!["v1"]);
 
-    // Rebuild with a new handler: old handler must not fire.
     log.borrow_mut().clear();
     mode.set(Some("v2"));
     rt.update();
@@ -410,7 +398,6 @@ fn rebuild_replaces_old_event_handlers_and_clears_when_none_registered() {
     rt.dispatch_event(pointer_click(root_id)).unwrap();
     assert_eq!(*log.borrow(), vec!["v2"]);
 
-    // Rebuild registering zero handlers: previous handler is cleared.
     log.borrow_mut().clear();
     mode.set(None);
     rt.update();
@@ -466,7 +453,6 @@ fn parent_rebuild_replaces_event_handlers_on_matched_child_preserving_widget_id(
     rt.dispatch_event(pointer_click(child_id)).unwrap();
     assert_eq!(*log.borrow(), vec!["child-v1"]);
 
-    // Parent rebuilds, child keeps WidgetId but gets updated handler.
     log.borrow_mut().clear();
     child_tag.set(Some("child-v2"));
     rt.update();
@@ -475,7 +461,6 @@ fn parent_rebuild_replaces_event_handlers_on_matched_child_preserving_widget_id(
     rt.dispatch_event(pointer_click(child_id)).unwrap();
     assert_eq!(*log.borrow(), vec!["child-v2"]);
 
-    // Parent rebuilds, child registers no handler.
     log.borrow_mut().clear();
     child_tag.set(None);
     rt.update();
@@ -569,7 +554,6 @@ fn dispatching_to_unmounted_child_returns_widget_error_without_invoking_handlers
     rt.dispatch_event(pointer_click(child_id)).unwrap();
     assert_eq!(*log.borrow(), vec!["child:pointer", "parent"]);
 
-    // Unmount child via parent rebuild.
     log.borrow_mut().clear();
     show_child.set(false);
     rt.update();
@@ -580,7 +564,6 @@ fn dispatching_to_unmounted_child_returns_widget_error_without_invoking_handlers
     ));
     assert!(log.borrow().is_empty());
 
-    // Parent itself is still mounted and receives events normally.
     rt.dispatch_event(pointer_click(root_id)).unwrap();
     assert_eq!(*log.borrow(), vec!["parent"]);
 }
@@ -633,7 +616,6 @@ fn interaction_writes_signal_and_updates_widget_tree_and_change_subscribers_on_u
         &WidgetKind::Text("Count: 0".into())
     );
 
-    // Dispatching click mutates Signal immediately, but does NOT rebuild before update().
     rt.dispatch_event(pointer_click(root_id)).unwrap();
     assert_eq!(count.get(), 1);
     assert_eq!(builds.get(), 1);
@@ -643,7 +625,6 @@ fn interaction_writes_signal_and_updates_widget_tree_and_change_subscribers_on_u
     );
     assert!(changes_log.borrow().is_empty());
 
-    // Explicit update() rebuilds and notifies subscribers.
     rt.update();
     assert_eq!(builds.get(), 2);
     assert_eq!(
@@ -655,7 +636,6 @@ fn interaction_writes_signal_and_updates_widget_tree_and_change_subscribers_on_u
     assert!(changes_log.borrow()[0].added.is_empty());
     assert!(changes_log.borrow()[0].removed.is_empty());
 
-    // Second click + update advances to Count: 2.
     rt.dispatch_event(pointer_click(root_id)).unwrap();
     rt.update();
     assert_eq!(builds.get(), 3);
@@ -666,7 +646,6 @@ fn interaction_writes_signal_and_updates_widget_tree_and_change_subscribers_on_u
     assert_eq!(changes_log.borrow().len(), 2);
     assert_eq!(changes_log.borrow()[1].rebuilt, HashSet::from([root_id]));
 
-    // Multiple events before one update() batch into a single rebuild.
     rt.dispatch_event(pointer_click(root_id)).unwrap();
     rt.dispatch_event(pointer_click(root_id)).unwrap();
     assert_eq!(builds.get(), 3);
@@ -810,7 +789,6 @@ fn child_notifies_parent_via_write_signal_prop_to_update_parent_ui() {
         &WidgetKind::Text("Status: idle".into())
     );
 
-    // Child handles Character key and writes parent's WriteSignal.
     rt.dispatch_event(Event::Keyboard(KeyboardEvent {
         widget_id: child_id,
         key: Key::Character("x".into()),
@@ -823,7 +801,6 @@ fn child_notifies_parent_via_write_signal_prop_to_update_parent_ui() {
         &WidgetKind::Text("Status: typed:x".into())
     );
 
-    // Child handles Enter key and writes parent's WriteSignal.
     rt.dispatch_event(key_enter(child_id)).unwrap();
     rt.update();
     assert_eq!(

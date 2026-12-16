@@ -32,13 +32,8 @@ fn mouse_event(kind: MouseEventKind, column: u16, row: u16) -> CrosstermEvent {
     })
 }
 
-// ============================================================================
-// Slice 3: crossterm 事件纯映射（无真实 TTY）
-// ============================================================================
-
 #[test]
 fn map_crossterm_event_maps_key_presses_modifiers_backtab_and_ignores_release() {
-    // Character press with combined modifiers.
     assert_eq!(
         map_crossterm_event(key_event(
             KeyCode::Char('c'),
@@ -56,7 +51,6 @@ fn map_crossterm_event_maps_key_presses_modifiers_backtab_and_ignores_release() 
         })
     );
 
-    // CJK character press.
     assert_eq!(
         map_crossterm_event(key_event(
             KeyCode::Char('买'),
@@ -69,7 +63,6 @@ fn map_crossterm_event_maps_key_presses_modifiers_backtab_and_ignores_release() 
         })
     );
 
-    // Key release and repeat must be ignored (avoids duplicate events on Windows).
     assert_eq!(
         map_crossterm_event(key_event(
             KeyCode::Char('a'),
@@ -87,7 +80,6 @@ fn map_crossterm_event_maps_key_presses_modifiers_backtab_and_ignores_release() 
         None
     );
 
-    // Special keys.
     for (code, expected_key) in [
         (KeyCode::Enter, Key::Enter),
         (KeyCode::Esc, Key::Escape),
@@ -107,7 +99,6 @@ fn map_crossterm_event_maps_key_presses_modifiers_backtab_and_ignores_release() 
         );
     }
 
-    // BackTab forces shift=true on Key::Tab.
     assert_eq!(
         map_crossterm_event(key_event(
             KeyCode::BackTab,
@@ -123,7 +114,6 @@ fn map_crossterm_event_maps_key_presses_modifiers_backtab_and_ignores_release() 
         })
     );
 
-    // Unsupported key codes return None.
     assert_eq!(
         map_crossterm_event(key_event(
             KeyCode::F(1),
@@ -151,7 +141,6 @@ fn map_crossterm_event_maps_mouse_down_clicks_resize_and_ignores_other_events() 
         );
     }
 
-    // Mouse up / move events are ignored.
     assert_eq!(
         map_crossterm_event(mouse_event(MouseEventKind::Up(MouseButton::Left), 12, 5)),
         None
@@ -161,20 +150,14 @@ fn map_crossterm_event_maps_mouse_down_clicks_resize_and_ignores_other_events() 
         None
     );
 
-    // Resize maps cleanly.
     assert_eq!(
         map_crossterm_event(CrosstermEvent::Resize(80, 24)),
         Some(TerminalInput::Resize { cols: 80, rows: 24 })
     );
 
-    // Unhandled terminal events return None.
     assert_eq!(map_crossterm_event(CrosstermEvent::FocusGained), None);
     assert_eq!(map_crossterm_event(CrosstermEvent::FocusLost), None);
 }
-
-// ============================================================================
-// Slice 4: TerminalApp 离线完整交互闭环（点击命中聚焦 + 键入/Tab + Resize）
-// ============================================================================
 
 struct TextInputField {
     prefix: &'static str,
@@ -312,11 +295,6 @@ struct OfflineFormApp {
 
 impl Component for OfflineFormApp {
     fn build(&self, _ctx: &mut BuildContext) -> WidgetNode {
-        // Layout in 20x10 (outer border + no padding? Let's keep no outer border so coordinates are super clear):
-        // Row 0..1: Header ("表单")
-        // Row 1..4: TextInputField A (rows 1..4)
-        // Row 4..7: TextInputField B (rows 4..7)
-        // Row 7..10: ClickableActionButton (rows 7..10)
         WidgetNode::container(vec![
             WidgetNode::text("表单").with_style(Style {
                 height: Some(1.0),
@@ -378,16 +356,12 @@ fn terminal_app_offline_click_hit_test_focus_typing_tab_and_resize() {
     assert_eq!(app.renderer().buffer().height(), 10);
     assert_eq!(app.runtime().focused_widget(), None);
 
-    // Unfocused typing changes nothing -> returns false (no redundant re-render).
     assert!(!app.handle_input(TerminalInput::Key {
         key: Key::Character("z".into()),
         modifiers: Modifiers::default(),
     }));
     assert_eq!(first_val.get(), "");
 
-    // 1. Click inside the button's inline text area (col=3, row=8) ->
-    //    hit_test hits inline Text, nearest_focusable focuses ClickableActionButton,
-    //    PointerEvent increments clicks, and CellBuffer updates.
     assert!(app.handle_input(TerminalInput::Click {
         col: 3,
         row: 8,
@@ -397,7 +371,6 @@ fn terminal_app_offline_click_hit_test_focus_typing_tab_and_resize() {
     assert!(btn_focused.get());
     assert!(app.renderer().to_plain_text().contains("│*Btn:1"));
 
-    // Pressing Enter while button is focused triggers another increment.
     assert!(app.handle_input(TerminalInput::Key {
         key: Key::Enter,
         modifiers: Modifiers::default(),
@@ -405,7 +378,6 @@ fn terminal_app_offline_click_hit_test_focus_typing_tab_and_resize() {
     assert_eq!(clicks.get(), 2);
     assert!(app.renderer().to_plain_text().contains("│*Btn:2"));
 
-    // 2. Click inside Input A (col=2, row=2) -> blurs button, focuses Input A.
     assert!(app.handle_input(TerminalInput::Click {
         col: 2,
         row: 2,
@@ -418,7 +390,6 @@ fn terminal_app_offline_click_hit_test_focus_typing_tab_and_resize() {
         Some(Color::rgb(80, 200, 255))
     );
 
-    // Type CJK + ASCII + Backspace into Input A.
     for ch in ["买", "牛", "X"] {
         assert!(app.handle_input(TerminalInput::Key {
             key: Key::Character(ch.into()),
@@ -432,7 +403,6 @@ fn terminal_app_offline_click_hit_test_focus_typing_tab_and_resize() {
     assert_eq!(first_val.get(), "买牛");
     assert!(app.renderer().to_plain_text().contains("│>A:买牛"));
 
-    // 3. Press Tab -> switches focus to Input B, then type "OK".
     assert!(app.handle_input(TerminalInput::Key {
         key: Key::Tab,
         modifiers: Modifiers::default(),
@@ -451,7 +421,6 @@ fn terminal_app_offline_click_hit_test_focus_typing_tab_and_resize() {
     assert!(frame_20x10.contains("│ A:买牛"));
     assert!(frame_20x10.contains("│>B:OK"));
 
-    // 4. Press Shift+Tab -> returns focus to Input A.
     assert!(app.handle_input(TerminalInput::Key {
         key: Key::Tab,
         modifiers: Modifiers {
@@ -462,7 +431,6 @@ fn terminal_app_offline_click_hit_test_focus_typing_tab_and_resize() {
     assert!(first_focused.get());
     assert!(!second_focused.get());
 
-    // 5. Click non-focusable header row (col=1, row=0) -> clears focus.
     assert!(app.handle_input(TerminalInput::Click {
         col: 1,
         row: 0,
@@ -471,7 +439,6 @@ fn terminal_app_offline_click_hit_test_focus_typing_tab_and_resize() {
     assert_eq!(app.runtime().focused_widget(), None);
     assert!(!first_focused.get());
 
-    // 6. Click out-of-bounds coordinates -> keeps focus cleared without panicking.
     assert!(!app.handle_input(TerminalInput::Click {
         col: 99,
         row: 99,
@@ -479,7 +446,6 @@ fn terminal_app_offline_click_hit_test_focus_typing_tab_and_resize() {
     }));
     assert_eq!(app.runtime().focused_widget(), None);
 
-    // 7. Resize to narrower viewport (12x10) -> recomputes layout and resizes CellBuffer cleanly.
     assert!(app.handle_input(TerminalInput::Resize { cols: 12, rows: 10 }));
     assert_eq!(app.viewport(), Size::new(12.0, 10.0));
     assert_eq!(app.renderer().buffer().width(), 12);
@@ -508,7 +474,6 @@ fn terminal_app_offline_click_hit_test_focus_typing_tab_and_resize() {
     .join("\n");
     assert_eq!(app.renderer().to_plain_text(), expected_12x10);
 
-    // 8. Zero-size resize never panics.
     assert!(app.handle_input(TerminalInput::Resize { cols: 0, rows: 0 }));
     assert_eq!(app.renderer().to_plain_text(), "");
 }

@@ -1,30 +1,28 @@
-//! 终端三档颜色模式（16 色 / 256 色 / TrueColor）探测与 ANSI SGR 转义码编码。
+//! Terminal color capability detection (16 / 256 / TrueColor) and ANSI SGR encoding.
 
 use ironside_core::style::Color;
 
-/// ANSI 样式复位序列。
 pub const ANSI_RESET: &str = "\x1b[0m";
 
-/// 终端色彩能力档位（ADR-005）。
+/// Terminal color capability tier (ADR-005).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum TerminalColorMode {
-    /// 标准 16 色（`30..=37, 90..=97` / `40..=47, 100..=107`）。
+    /// Standard 16-color SGR codes (`30..=37, 90..=97` fg / `40..=47, 100..=107` bg).
     Ansi16,
-    /// xterm 256 色扩展色板（`38;5;{idx}` / `48;5;{idx}`）。
+    /// xterm 256-color palette (`38;5;{idx}` fg / `48;5;{idx}` bg).
     Ansi256,
-    /// 24-bit RGB 真彩色（`38;2;{r};{g};{b}` / `48;2;{r};{g};{b}`）。
+    /// 24-bit RGB truecolor (`38;2;{r};{g};{b}` fg / `48;2;{r};{g};{b}` bg).
     TrueColor,
 }
 
 impl TerminalColorMode {
-    /// 读取进程环境变量 `COLORTERM` 与 `TERM` 自动探测终端色彩能力。
+    /// Detects terminal color capability from the `COLORTERM` and `TERM` environment variables.
     pub fn detect_from_env() -> Self {
         let colorterm = std::env::var("COLORTERM").ok();
         let term = std::env::var("TERM").ok();
         Self::detect_from_vars(colorterm.as_deref(), term.as_deref())
     }
 
-    /// 基于给定的 `COLORTERM` / `TERM` 字符串纯函数探测终端色彩能力。
     pub fn detect_from_vars(colorterm: Option<&str>, term: Option<&str>) -> Self {
         if let Some(ct) = colorterm {
             let lower = ct.to_ascii_lowercase();
@@ -44,12 +42,10 @@ impl TerminalColorMode {
     }
 }
 
-/// 将颜色编码为目标模式的前景色 ANSI SGR 转义序列。
 pub fn encode_fg(color: Color, mode: TerminalColorMode) -> String {
     encode_sgr(color, mode, false)
 }
 
-/// 将颜色编码为目标模式的背景色 ANSI SGR 转义序列。
 pub fn encode_bg(color: Color, mode: TerminalColorMode) -> String {
     encode_sgr(color, mode, true)
 }
@@ -72,7 +68,7 @@ fn encode_sgr(color: Color, mode: TerminalColorMode, bg: bool) -> String {
     }
 }
 
-/// xterm 6×6×6 color cube channel levels.
+// xterm 6x6x6 color cube channel levels (indices 16..=231).
 const ANSI256_CUBE_LEVELS: [u8; 6] = [0, 95, 135, 175, 215, 255];
 
 fn rgb_to_ansi256(r: u8, g: u8, b: u8) -> u8 {
@@ -121,24 +117,24 @@ fn nearest_cube_index(value: u8) -> u8 {
     best_idx
 }
 
-/// Standard and bright ANSI 16 palette: `(fg_sgr_code, r, g, b)`.
+// Standard (30..=37) and bright (90..=97) ANSI 16 palette entries: (fg_sgr_code, r, g, b).
 const ANSI16_PALETTE: [(u8, u8, u8, u8); 16] = [
-    (30, 0, 0, 0),       // Black
-    (31, 128, 0, 0),     // Red
-    (32, 0, 128, 0),     // Green
-    (33, 128, 128, 0),   // Yellow
-    (34, 0, 0, 128),     // Blue
-    (35, 128, 0, 128),   // Magenta
-    (36, 0, 128, 128),   // Cyan
-    (37, 192, 192, 192), // White (light gray)
-    (90, 128, 128, 128), // Bright Black (dark gray)
-    (91, 255, 0, 0),     // Bright Red
-    (92, 0, 255, 0),     // Bright Green
-    (93, 255, 255, 0),   // Bright Yellow
-    (94, 0, 0, 255),     // Bright Blue
-    (95, 255, 0, 255),   // Bright Magenta
-    (96, 0, 255, 255),   // Bright Cyan
-    (97, 255, 255, 255), // Bright White
+    (30, 0, 0, 0),
+    (31, 128, 0, 0),
+    (32, 0, 128, 0),
+    (33, 128, 128, 0),
+    (34, 0, 0, 128),
+    (35, 128, 0, 128),
+    (36, 0, 128, 128),
+    (37, 192, 192, 192),
+    (90, 128, 128, 128),
+    (91, 255, 0, 0),
+    (92, 0, 255, 0),
+    (93, 255, 255, 0),
+    (94, 0, 0, 255),
+    (95, 255, 0, 255),
+    (96, 0, 255, 255),
+    (97, 255, 255, 255),
 ];
 
 fn rgb_to_ansi16_fg(r: u8, g: u8, b: u8) -> u8 {
@@ -196,7 +192,6 @@ mod tests {
             TerminalColorMode::Ansi16
         );
 
-        // Smoke check that reading ambient process env does not panic.
         let _ = TerminalColorMode::detect_from_env();
     }
 
@@ -216,7 +211,6 @@ mod tests {
 
     #[test]
     fn encode_ansi256_grayscale_and_color_cube() {
-        // Grayscale extremes & ramp
         assert_eq!(
             encode_fg(Color::black(), TerminalColorMode::Ansi256),
             "\x1b[38;5;16m"
@@ -238,7 +232,6 @@ mod tests {
             "\x1b[48;5;255m"
         );
 
-        // 6x6x6 color cube primaries & interior point
         assert_eq!(
             encode_fg(Color::rgb(255, 0, 0), TerminalColorMode::Ansi256),
             "\x1b[38;5;196m"

@@ -6,6 +6,12 @@ edition.workspace = true
 license.workspace = true
 repository.workspace = true
 rust-version.workspace = true
+readme = "README.md"
+
+[features]
+default = ["vector", "svg"]
+vector = ["dep:tiny-skia", "dep:svgtypes"]
+svg = ["ironside-engine/svg"]
 
 [dependencies]
 ironside-core.workspace = true
@@ -14,6 +20,8 @@ wgpu = "26"
 bytemuck = { version = "1", features = ["derive"] }
 pollster = "1.0"
 cosmic-text = "0.17"
+tiny-skia = { version = "0.11", optional = true }
+svgtypes = { version = "0.15", optional = true }
 
 [lints]
 workspace = true

@@ -6,12 +6,12 @@ use ironside_core::widget::{Widget, WidgetKind, WidgetTree};
 use super::tree::LayoutTree;
 
 impl LayoutTree {
-    /// 根据逻辑坐标在当前 `ComputedGeometry` 上反查命中的最顶层具体 `WidgetId`。
+    /// Returns the topmost concrete `WidgetId` hit by a point in global logical coordinates.
     ///
-    /// - 采用半开区间 `[x, x + width) × [y, y + height)`，零面积节点不参与命中；
-    /// - 同级子节点按绘制逆序（后绘制先命中）检索，正确处理 `StackLayout` 等重叠场景；
-    /// - 借助精确子树包围盒与 `Overflow::Clip` 裁剪区提前剪枝不可能命中的整棵子树；
-    /// - `WidgetKind::Component` 透明向内递归，`WidgetKind::Empty` 不可命中。
+    /// - Uses half-open bounds `[x, x + width) × [y, y + height)` and excludes zero-area nodes.
+    /// - Traverses siblings in reverse paint order so later overlapping nodes (e.g. `StackLayout`) win.
+    /// - Respects `Overflow::Clip` ancestors and prunes subtrees via exact subtree bounds.
+    /// - Recurses transparently through `WidgetKind::Component`; `WidgetKind::Empty` is never hit.
     pub fn hit_test(&self, tree: &WidgetTree, point: Point<f32>) -> Option<WidgetId> {
         self.hit_test_node(tree, tree.root_id(), point, None, tree.len())
     }
@@ -35,7 +35,11 @@ impl LayoutTree {
                 let &child_id = widget.children().first()?;
                 self.hit_test_node(tree, child_id, point, clip, remaining_steps - 1)
             }
-            WidgetKind::Container | WidgetKind::Text(_) | WidgetKind::Placeholder { .. } => {
+            WidgetKind::Container
+            | WidgetKind::Text(_)
+            | WidgetKind::Placeholder { .. }
+            | WidgetKind::Image { .. }
+            | WidgetKind::VectorGraphic(_) => {
                 let entry = self.computed_entry(id)?;
                 let bounds = entry.subtree_bounds?;
                 if !bounds.contains_half_open(point.x, point.y) {

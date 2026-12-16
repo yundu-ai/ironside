@@ -1,5 +1,3 @@
-//! 消费统一 [`RenderScene`] 的终端渲染器（[`TerminalRenderer`]）。
-
 mod primitives;
 
 use ironside_core::geometry::{Point, Rect};
@@ -12,7 +10,7 @@ use unicode_width::UnicodeWidthChar;
 use crate::cell::{CellBuffer, CellRect};
 use crate::color::{ANSI_RESET, TerminalColorMode, encode_bg, encode_fg};
 
-/// 基于纯内存 [`CellBuffer`] 的终端渲染器。
+/// Terminal [`Renderer`] that rasterizes [`RenderScene`] draw calls into an in-memory [`CellBuffer`].
 #[derive(Debug, Clone)]
 pub struct TerminalRenderer {
     buffer: CellBuffer,
@@ -22,7 +20,7 @@ pub struct TerminalRenderer {
 }
 
 impl TerminalRenderer {
-    /// 创建指定行列尺寸的终端渲染器（默认 [`TerminalColorMode::TrueColor`]，关闭诊断模式）。
+    /// Creates a renderer with [`TerminalColorMode::TrueColor`] and diagnostics disabled.
     pub fn new(width: usize, height: usize) -> Self {
         Self {
             buffer: CellBuffer::new(width, height),
@@ -32,52 +30,48 @@ impl TerminalRenderer {
         }
     }
 
-    /// 按当前进程环境变量自动探测颜色模式创建终端渲染器。
+    /// Creates a renderer using [`TerminalColorMode::detect_from_env`].
     pub fn from_env(width: usize, height: usize) -> Self {
         Self::new(width, height).with_color_mode(TerminalColorMode::detect_from_env())
     }
 
-    /// 显式设置颜色编码档位。
     pub fn with_color_mode(mut self, mode: TerminalColorMode) -> Self {
         self.color_mode = mode;
         self
     }
 
-    /// 开启或关闭开发期降级诊断记录。
+    /// Enables or disables recording of unsupported-feature degradation diagnostics.
     pub fn with_diagnostics(mut self, enabled: bool) -> Self {
         self.diagnostic_mode = enabled;
         self
     }
 
-    /// 调整画布尺寸并清空旧帧内容。
+    /// Resizes the backing cell buffer and clears previous frame contents.
     pub fn resize(&mut self, width: usize, height: usize) {
         self.buffer.resize(width, height);
     }
 
-    /// 当前颜色编码模式。
     pub const fn color_mode(&self) -> TerminalColorMode {
         self.color_mode
     }
 
-    /// 获取底层只读 [`CellBuffer`]。
     pub fn buffer(&self) -> &CellBuffer {
         &self.buffer
     }
 
-    /// 获取最近一帧渲染记录的降级诊断列表。
+    /// Returns degradation diagnostics recorded during the most recent [`Renderer::render`] call.
     pub fn diagnostics(&self) -> &[String] {
         &self.diagnostics
     }
 
-    /// 导出无转义码的纯文本帧视图。
     pub fn to_plain_text(&self) -> String {
         self.buffer.to_plain_text()
     }
 
-    /// 导出带 ANSI SGR 颜色转义码的完整终端帧字符串。
+    /// Exports the frame with ANSI SGR color escapes.
     ///
-    /// 每行独立追踪 `(fg, bg)` 状态以避免冗余转义码，跳过宽字符续格占位，
-    /// 并在行末存在激活颜色时输出 [`ANSI_RESET`] 防止串色。
+    /// Tracks active `(fg, bg)` per row to avoid redundant escapes, skips wide-character
+    /// continuation cells, and appends [`ANSI_RESET`] at the end of styled lines.
     pub fn to_ansi_string(&self) -> String {
         let width = self.buffer.width();
         let height = self.buffer.height();
@@ -406,6 +400,15 @@ impl Renderer for TerminalRenderer {
                         self.diagnostics.push(format!(
                             "TerminalRenderer does not support Path ({} op(s)) and ignored it",
                             path.len()
+                        ));
+                    }
+                }
+                DrawCall::VectorGraphic { data, .. } => {
+                    if self.diagnostic_mode {
+                        self.diagnostics.push(format!(
+                            "TerminalRenderer does not support VectorGraphic ('{}', {} primitive(s)) and ignored it",
+                            data.title,
+                            data.primitives.len()
                         ));
                     }
                 }

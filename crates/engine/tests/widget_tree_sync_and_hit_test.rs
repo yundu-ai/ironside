@@ -25,10 +25,6 @@ fn capture_changes(rt: &Runtime) -> (Rc<RefCell<Option<WidgetChanges>>>, ChangeS
     (slot, sub)
 }
 
-// ============================================================================
-// Slice 1: 全量 sync_widget_tree + compute(Size) 与全局逻辑坐标断言
-// ============================================================================
-
 struct NestedStyledPage;
 
 impl Component for NestedStyledPage {
@@ -121,10 +117,6 @@ fn full_sync_nested_styled_widget_tree_computes_exact_global_geometry() {
         "re-synced new root",
     );
 }
-
-// ============================================================================
-// Slice 2: 透明 WidgetKind::Component 包装传导与 WidgetKind::Empty 零占位
-// ============================================================================
 
 struct InnerConcreteBox;
 impl Component for InnerConcreteBox {
@@ -240,7 +232,6 @@ fn transparent_component_wrappers_preserve_flex_grow_stack_and_alias_geometry() 
     );
     assert_geom(&layout, right_id, (250.0, 0.0, 50.0, 60.0), "right box");
 
-    // Transparent wrapper chain as root
     let wrapper_root = rt.mount(OuterTransparentWrapper);
     let tree = rt.widget_tree().expect("wrapper root tree");
     let mid_wrapper = tree.get(wrapper_root).unwrap().children()[0];
@@ -270,7 +261,6 @@ fn transparent_component_wrappers_preserve_flex_grow_stack_and_alias_geometry() 
         "label inside root wrapper",
     );
 
-    // Transparent wrapper inside StackLayout
     let stack_root = rt.mount(StackWithTransparentWrapper);
     let tree = rt.widget_tree().expect("stack tree");
     let stack_wrapper = tree.get(stack_root).unwrap().children()[1];
@@ -352,10 +342,6 @@ fn empty_widget_omits_phantom_gap_and_empty_root_has_no_geometry() {
     assert_eq!(layout.geometry(empty_root), None);
 }
 
-// ============================================================================
-// Slice 3: 基于 WidgetChanges 的增量同步 sync_changes
-// ============================================================================
-
 #[derive(Clone)]
 struct ItemSpec {
     key: &'static str,
@@ -434,7 +420,6 @@ fn incremental_sync_changes_adds_removes_reorders_and_updates_without_leaks() {
     assert_geom(&layout, a_id, (0.0, 0.0, 100.0, 30.0), "initial A");
     assert_geom(&layout, b_id, (0.0, 40.0, 140.0, 30.0), "initial B");
 
-    // 1. Add item "c" (+4 concrete nodes => 11)
     items.set(vec![item_a.clone(), item_b.clone(), item_c.clone()]);
     rt.update();
     let changes = last_changes.borrow_mut().take().expect("add changes");
@@ -448,7 +433,6 @@ fn incremental_sync_changes_adds_removes_reorders_and_updates_without_leaks() {
     let c_badge_text_id = rt.get_widget(c_badge_id).unwrap().children()[0];
     assert_geom(&layout, c_id, (0.0, 80.0, 180.0, 30.0), "added C");
 
-    // 2. Reorder keyed siblings -> ["c", "a", "b"]
     items.set(vec![item_c.clone(), item_a.clone(), item_b.clone()]);
     rt.update();
     let changes = last_changes.borrow_mut().take().expect("reorder changes");
@@ -469,7 +453,6 @@ fn incremental_sync_changes_adds_removes_reorders_and_updates_without_leaks() {
     );
     assert_geom(&layout, b_id, (0.0, 80.0, 140.0, 30.0), "reordered B third");
 
-    // 3. Update A's text and width in-place
     items.set(vec![item_c, item_a2.clone(), item_b.clone()]);
     rt.update();
     let changes = last_changes.borrow_mut().take().expect("update changes");
@@ -486,7 +469,6 @@ fn incremental_sync_changes_adds_removes_reorders_and_updates_without_leaks() {
         "updated A text length",
     );
 
-    // 4. Remove branch "c" (4 concrete nodes) -> zero leaked nodes
     items.set(vec![item_a2, item_b]);
     rt.update();
     let changes = last_changes.borrow_mut().take().expect("remove changes");
@@ -564,7 +546,6 @@ fn incremental_sync_changes_toggles_empty_and_wrapper_targets_cleanly() {
     assert_eq!(layout.geometry(wrapper_id), None);
     assert_eq!(layout.geometry(toggle_id), None);
 
-    // Hidden -> Text
     mode.set(SlotMode::Text);
     rt.update();
     let changes = last_changes.borrow_mut().take().expect("hidden->text");
@@ -582,7 +563,6 @@ fn incremental_sync_changes_toggles_empty_and_wrapper_targets_cleanly() {
         "bottom pushed to y=60",
     );
 
-    // Text -> WrappedBox
     mode.set(SlotMode::WrappedBox);
     rt.update();
     let changes = last_changes.borrow_mut().take().expect("text->wrapped_box");
@@ -613,7 +593,6 @@ fn incremental_sync_changes_toggles_empty_and_wrapper_targets_cleanly() {
         "bottom pushed to y=100",
     );
 
-    // WrappedBox -> Hidden
     mode.set(SlotMode::Hidden);
     rt.update();
     let changes = last_changes
@@ -633,7 +612,6 @@ fn incremental_sync_changes_toggles_empty_and_wrapper_targets_cleanly() {
         "bottom snaps back",
     );
 
-    // Root toggling Empty -> Text -> Empty
     let root_mode = signal(SlotMode::Hidden);
     let root_toggle_id = rt.mount(ToggleTarget(root_mode.clone()));
     let mut root_layout = LayoutTree::new();
@@ -661,10 +639,6 @@ fn incremental_sync_changes_toggles_empty_and_wrapper_targets_cleanly() {
     assert_eq!(root_layout.root(), None);
     assert_eq!(root_layout.geometry(root_toggle_id), None);
 }
-
-// ============================================================================
-// Slice 4: hit_test — 半开边界、Stack 层叠优先、Overflow::Clip 剪枝与 Visible 溢出
-// ============================================================================
 
 struct AdjacentFlexRow;
 impl Component for AdjacentFlexRow {
@@ -901,10 +875,6 @@ fn hit_test_overflow_clip_prunes_outside_descendants_while_visible_allows_overfl
     );
 }
 
-// ============================================================================
-// Slice 5: 端到端闭环 — 点击 -> hit_test -> 冒泡写 Signal -> update -> sync_changes -> 重算
-// ============================================================================
-
 struct ActionButtonBody(&'static str);
 impl Component for ActionButtonBody {
     fn build(&self, _ctx: &mut BuildContext) -> WidgetNode {
@@ -1037,7 +1007,6 @@ fn end_to_end_click_hit_test_bubbles_through_wrapper_writes_signal_and_updates_l
         "initial footer",
     );
 
-    // 1. First click on button label
     let first_click = Point::new(30.0, 55.0);
     let hit_id = layout
         .hit_test(rt.widget_tree().unwrap(), first_click)
@@ -1094,7 +1063,6 @@ fn end_to_end_click_hit_test_bubbles_through_wrapper_writes_signal_and_updates_l
         Some(footer_label_id)
     );
 
-    // 2. Second click on button body padding
     let second_click = Point::new(95.0, 55.0);
     let second_hit = layout
         .hit_test(rt.widget_tree().unwrap(), second_click)

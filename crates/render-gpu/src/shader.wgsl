@@ -1,10 +1,8 @@
-// Ironside GPU 着色器：SDF 圆角边框矩形 + 字形图集文本
-
 struct RectInstance {
-    @location(0) rect: vec4<f32>,         // x, y, width, height (物理像素)
-    @location(1) fill_color: vec4<f32>,   // r, g, b, a (0.0..=1.0)
-    @location(2) border_color: vec4<f32>, // r, g, b, a (0.0..=1.0)
-    @location(3) params: vec4<f32>,       // corner_radius, border_width, viewport_w, viewport_h
+    @location(0) rect: vec4<f32>,         // physical pixels: x, y, width, height
+    @location(1) fill_color: vec4<f32>,
+    @location(2) border_color: vec4<f32>,
+    @location(3) params: vec4<f32>,       // packed layout: corner_radius, border_width, viewport_w, viewport_h
 }
 
 struct RectVertexOutput {
@@ -81,10 +79,7 @@ fn fs_rect(in: RectVertexOutput) -> @location(0) vec4<f32> {
     return vec4<f32>(color.rgb, final_alpha);
 }
 
-// ============================================================================
-// 字形图集文本着色器（R8Unorm Alpha 覆盖率图集）
-// ============================================================================
-
+// Bound as R8Unorm; glyph alpha coverage is sampled from .r.
 @group(0) @binding(0)
 var glyph_atlas_tex: texture_2d<f32>;
 
@@ -92,10 +87,10 @@ var glyph_atlas_tex: texture_2d<f32>;
 var glyph_atlas_sampler: sampler;
 
 struct GlyphInstance {
-    @location(0) rect: vec4<f32>,     // x, y, width, height (物理像素)
-    @location(1) uv: vec4<f32>,       // u0, v0, u1, v1 (归一化图集坐标)
-    @location(2) color: vec4<f32>,    // r, g, b, a
-    @location(3) viewport: vec2<f32>, // viewport_w, viewport_h
+    @location(0) rect: vec4<f32>,     // physical pixels: x, y, width, height
+    @location(1) uv: vec4<f32>,       // normalized atlas UVs: u0, v0, u1, v1
+    @location(2) color: vec4<f32>,
+    @location(3) viewport: vec2<f32>,
 }
 
 struct GlyphVertexOutput {
@@ -137,4 +132,63 @@ fn fs_glyph(in: GlyphVertexOutput) -> @location(0) vec4<f32> {
         discard;
     }
     return vec4<f32>(in.color.rgb, alpha);
+}
+
+@group(0) @binding(0)
+var image_tex: texture_2d<f32>;
+
+@group(0) @binding(1)
+var image_sampler: sampler;
+
+struct ImageInstance {
+    @location(0) rect: vec4<f32>,   // physical pixels: x, y, width, height
+    @location(1) uv: vec4<f32>,     // normalized UVs: u0, v0, u1, v1
+    @location(2) params: vec4<f32>, // packed layout: viewport_w, viewport_h, premultiplied (1.0/0.0), opacity
+}
+
+struct ImageVertexOutput {
+    @builtin(position) clip_position: vec4<f32>,
+    @location(0) uv: vec2<f32>,
+    @location(1) premultiplied: f32,
+    @location(2) opacity: f32,
+}
+
+@vertex
+fn vs_image(
+    @builtin(vertex_index) vertex_index: u32,
+    inst: ImageInstance,
+) -> ImageVertexOutput {
+    var corners = array<vec2<f32>, 6>(
+        vec2<f32>(0.0, 0.0),
+        vec2<f32>(1.0, 0.0),
+        vec2<f32>(0.0, 1.0),
+        vec2<f32>(0.0, 1.0),
+        vec2<f32>(1.0, 0.0),
+        vec2<f32>(1.0, 1.0),
+    );
+    let unit = corners[vertex_index];
+    let px = inst.rect.xy + unit * inst.rect.zw;
+    let ndc_x = (px.x / inst.params.x) * 2.0 - 1.0;
+    let ndc_y = 1.0 - (px.y / inst.params.y) * 2.0;
+
+    var out: ImageVertexOutput;
+    out.clip_position = vec4<f32>(ndc_x, ndc_y, 0.0, 1.0);
+    out.uv = mix(inst.uv.xy, inst.uv.zw, unit);
+    out.premultiplied = inst.params.z;
+    out.opacity = inst.params.w;
+    return out;
+}
+
+// Outputs premultiplied RGBA to match PREMULTIPLIED_ALPHA_BLENDING on the image pipeline.
+@fragment
+fn fs_image(in: ImageVertexOutput) -> @location(0) vec4<f32> {
+    let sampled = textureSample(image_tex, image_sampler, in.uv);
+    let alpha = sampled.a * in.opacity;
+    if alpha <= 0.0 {
+        discard;
+    }
+    if in.premultiplied > 0.5 {
+        return vec4<f32>(sampled.rgb * in.opacity, alpha);
+    }
+    return vec4<f32>(sampled.rgb * alpha, alpha);
 }

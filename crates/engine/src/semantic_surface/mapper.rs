@@ -5,12 +5,12 @@ use ironside_core::style::{
     Border, BorderStyle, FlexAlign, FlexDirection, FlexLayout, LayoutMode, Overflow, Style,
 };
 
+use super::media_widgets::{map_audio_or_track_node, map_vector_graphic_node, map_video_node};
 use super::widgets::{SemanticActionButton, SemanticCheckbox, SemanticTextInput};
 use super::{
     BG_PANEL, BORDER_NORMAL, FG_MUTED, FG_PRIMARY, FG_TITLE, FG_WARN, SemanticViewContext,
 };
 
-/// 将单个 `SemanticNode` 映射为 `WidgetNode`：优先匹配 `SemanticKey` 自定义视图覆写，否则走标准默认映射。
 pub(super) fn map_semantic_node(node: &SemanticNode, ctx: &SemanticViewContext) -> WidgetNode {
     if let Some(override_fn) = ctx.override_for(&node.key) {
         return override_fn(node, ctx);
@@ -164,6 +164,11 @@ pub(super) fn map_semantic_node(node: &SemanticNode, ctx: &SemanticViewContext) 
                 view_ctx: ctx.clone(),
             },
         ),
+        SemanticRole::VectorGraphic => map_vector_graphic_node(node, ctx),
+        SemanticRole::Video => map_video_node(node, ctx, render_children()),
+        SemanticRole::Audio | SemanticRole::MediaTrack => {
+            map_audio_or_track_node(node, ctx, render_children())
+        }
         _ => {
             let text = node
                 .fallback_summary()

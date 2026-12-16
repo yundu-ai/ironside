@@ -1,3 +1,5 @@
+use std::sync::Arc;
+
 use ironside_core::geometry::{Point, Rect};
 use ironside_core::scene::{Clip, DrawCall, RenderScene};
 use ironside_core::style::{Border, Color, Overflow, Style};
@@ -6,11 +8,10 @@ use ironside_core::widget::{Widget, WidgetKind, WidgetTree};
 use super::text::DEFAULT_FONT_SIZE;
 use super::tree::LayoutTree;
 
-/// 共享场景构建器：将 `WidgetTree` 与 `LayoutTree` 的 `ComputedGeometry` 翻译为 `RenderScene`。
+/// Translates a `WidgetTree` and computed `LayoutTree` into a backend-agnostic `RenderScene`.
 pub struct SceneBuilder;
 
 impl SceneBuilder {
-    /// 从 `WidgetTree` 和已计算的 `LayoutTree` 生成与具体 `Renderer` 解耦的 `RenderScene`。
     pub fn build(tree: &WidgetTree, layout: &LayoutTree) -> RenderScene {
         let mut scene = RenderScene::new();
         let mut ctx = BuildCtx {
@@ -86,6 +87,26 @@ impl BuildCtx<'_> {
                     return;
                 };
                 emit_rect_if_visible(self.scene, geom.rect, widget.style());
+            }
+            WidgetKind::Image { image_id, .. } => {
+                let Some(geom) = self.layout.geometry(widget.id()) else {
+                    return;
+                };
+                emit_rect_if_visible(self.scene, geom.rect, widget.style());
+                self.scene.add_draw_call(DrawCall::Image {
+                    rect: geom.rect,
+                    image_id: *image_id,
+                });
+            }
+            WidgetKind::VectorGraphic(data) => {
+                let Some(geom) = self.layout.geometry(widget.id()) else {
+                    return;
+                };
+                emit_rect_if_visible(self.scene, geom.rect, widget.style());
+                self.scene.add_draw_call(DrawCall::VectorGraphic {
+                    rect: geom.rect,
+                    data: Arc::clone(data),
+                });
             }
         }
     }

@@ -6,7 +6,6 @@ use taffy::prelude as tp;
 
 use super::geometry::Constraints;
 
-/// 判断给定样式是否声明了 `StackLayout`。
 pub(crate) fn is_stack_layout(style: Option<&Style>) -> bool {
     matches!(
         style.and_then(|s| s.layout.as_ref()),
@@ -14,10 +13,6 @@ pub(crate) fn is_stack_layout(style: Option<&Style>) -> bool {
     )
 }
 
-/// 将 `ironside_core::style::Style` 映射为 `taffy::Style`。
-///
-/// `parent_is_stack` 为 `true` 时，会把节点显式固定在父级 1x1 Grid 的 `(1, 1)` 单元格中，
-/// 使同级子节点在 Stack 容器内按对齐方式重叠排布。
 pub(crate) fn to_taffy_style(style: Option<&Style>, parent_is_stack: bool) -> taffy::Style {
     let mut taffy_style = taffy::Style::default();
 
@@ -51,6 +46,7 @@ pub(crate) fn to_taffy_style(style: Option<&Style>, parent_is_stack: bool) -> ta
         LayoutMode::Stack(stack) => apply_stack_layout(&mut taffy_style, stack),
     }
 
+    // Taffy has no Stack mode; emulate it with a 1x1 Grid and pin all children to cell (1, 1) so they overlap.
     if parent_is_stack {
         taffy_style.grid_column = tp::line(1);
         taffy_style.grid_row = tp::line(1);
@@ -59,9 +55,6 @@ pub(crate) fn to_taffy_style(style: Option<&Style>, parent_is_stack: bool) -> ta
     taffy_style
 }
 
-/// 为根节点生成合并了视口 `Constraints` 的 `taffy::Style`。
-///
-/// 该映射不会修改节点保存的原始 `Style`，以便视口变化时可无副作用重算。
 pub(crate) fn to_root_taffy_style(style: Option<&Style>, constraints: Constraints) -> taffy::Style {
     let mut taffy_style = to_taffy_style(style, false);
 
@@ -80,8 +73,6 @@ pub(crate) fn to_root_taffy_style(style: Option<&Style>, constraints: Constraint
         constraints.max_height,
     );
 
-    // 若根节点是 Stack 且通过视口约束获得了确定尺寸，同步更新单轨 sizing，
-    // 使固定尺寸容器内即使出现超出容器的子项也能严格按容器内容区对齐。
     if is_stack_layout(style) {
         update_stack_tracks(&mut taffy_style);
     }
@@ -89,7 +80,6 @@ pub(crate) fn to_root_taffy_style(style: Option<&Style>, constraints: Constraint
     taffy_style
 }
 
-/// 将 `Constraints` 转换为 Taffy 根节点的 `AvailableSpace`。
 pub(crate) fn constraints_to_available_space(
     constraints: Constraints,
 ) -> taffy::Size<taffy::AvailableSpace> {
@@ -136,8 +126,8 @@ fn apply_stack_layout(taffy_style: &mut taffy::Style, stack: StackLayout) {
 }
 
 fn update_stack_tracks(taffy_style: &mut taffy::Style) {
-    // 固定尺寸轴使用 minmax(0, 1fr) 保证单元格尺寸严格等于容器内容区；
-    // 自动尺寸轴使用 auto() 保证容器贴合最大子项（并正确参与折行文本的交叉轴测算）。
+    // Taffy Grid needs minmax(0, 1fr) on fixed axes so oversized children do not expand the cell
+    // past the container, and auto() on auto axes to shrink-wrap the largest child and wrap text.
     let col_track = if matches!(
         taffy_style.size.width.expand(),
         taffy::ExpandedDimension::Length(_)
@@ -247,7 +237,7 @@ fn map_margin(margin: Option<Insets<f32>>) -> taffy::Rect<taffy::LengthPercentag
 }
 
 fn map_overflow(overflow: Option<Overflow>) -> taffy::Point<taffy::Overflow> {
-    // Overflow::Clip 映射为 Taffy 的 Hidden（自动最小尺寸为 0，避免超宽子项撑破裁剪容器）。
+    // Map to Taffy's Overflow::Hidden so Taffy sets automatic min-size to 0 and oversized children cannot expand clipped containers.
     let mapped = match overflow.unwrap_or_default() {
         Overflow::Visible => taffy::Overflow::Visible,
         Overflow::Clip => taffy::Overflow::Hidden,
@@ -275,7 +265,7 @@ fn map_cross_align(align: FlexAlign) -> taffy::AlignItems {
         FlexAlign::Center => taffy::AlignItems::CENTER,
         FlexAlign::End => taffy::AlignItems::FLEX_END,
         FlexAlign::Stretch => taffy::AlignItems::STRETCH,
-        // 交叉轴单项对齐不含 SpaceBetween / SpaceAround 语义，回退到起始对齐。
+        // Taffy's AlignItems has no SpaceBetween/SpaceAround semantics; fall back to FLEX_START.
         FlexAlign::SpaceBetween | FlexAlign::SpaceAround => taffy::AlignItems::FLEX_START,
     }
 }
@@ -421,7 +411,6 @@ mod tests {
             ..Style::empty()
         };
 
-        // 紧凑视口约束强制锁死 size / min_size / max_size
         let tight = to_root_taffy_style(Some(&base), Constraints::tight(Size::new(200.0, 150.0)));
         assert_eq!(tight.size.width, taffy::Dimension::length(200.0));
         assert_eq!(
@@ -434,7 +423,6 @@ mod tests {
         );
         assert_eq!(tight.size.height, taffy::Dimension::length(150.0));
 
-        // 范围约束：合并 min 取大并钳制至 c_max，max 取小并保底 c_min
         let ranged = to_root_taffy_style(
             Some(&base),
             Constraints {
@@ -452,7 +440,6 @@ mod tests {
             ranged.max_size.width,
             taffy::LengthPercentageAuto::length(400.0)
         );
-        // style min_height=300 被钳制到 c_max=250
         assert_eq!(
             ranged.min_size.height,
             taffy::LengthPercentageAuto::length(250.0)

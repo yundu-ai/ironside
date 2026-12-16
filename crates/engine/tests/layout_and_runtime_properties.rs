@@ -1,8 +1,3 @@
-//! Property tests for `ironside-engine` layout & runtime invariants and historical bug regressions
-//! (commit `762ae1f`: `Constraints::has_fixed_*`, explicit-width text wrapping, `TextMeasurer`
-//! cache invalidation; plus `sync_changes` equivalence, `hit_test` oracle, cycle safety, and
-//! cascading `Runtime::update` convergence).
-
 use std::cell::RefCell;
 use std::rc::Rc;
 
@@ -113,7 +108,6 @@ fn item_spec_strategy() -> impl Strategy<Value = ItemSpec> {
         })
 }
 
-/// Independent brute-force painter's-order reference oracle for `LayoutTree::hit_test`.
 fn reference_hit_test(
     tree: &WidgetTree,
     layout: &LayoutTree,
@@ -154,7 +148,11 @@ fn reference_hit_test(
                     visit(tree, layout, child, point, clip, out);
                 }
             }
-            WidgetKind::Container | WidgetKind::Text(_) | WidgetKind::Placeholder { .. } => {
+            WidgetKind::Container
+            | WidgetKind::Text(_)
+            | WidgetKind::Placeholder { .. }
+            | WidgetKind::Image { .. }
+            | WidgetKind::VectorGraphic(_) => {
                 let Some(g) = layout.geometry(id) else { return };
                 if contains(g.rect, point) && clip.is_none_or(|c| contains(c, point)) {
                     *out = Some(id);
@@ -184,8 +182,6 @@ fn reference_hit_test(
 }
 
 proptest! {
-    /// Regression for commit `762ae1f`: `Constraints::has_fixed_width/height` must never treat
-    /// `f32::INFINITY == f32::INFINITY` or `NaN` as fixed bounds.
     #[test]
     fn prop_constraints_has_fixed_rejects_non_finite(
         min_w in f32_edge_strategy(),
@@ -209,8 +205,6 @@ proptest! {
         );
     }
 
-    /// Regression for commit `762ae1f`: explicit-width text wraps to its declared width even inside
-    /// a wider container, and narrower explicit width never decreases wrapped height.
     #[test]
     fn prop_explicit_width_text_wrapping_bounds_and_monotonicity(
         text in "[a-z ]{1,48}",
@@ -254,8 +248,6 @@ proptest! {
         );
     }
 
-    /// Regression for commit `762ae1f`: switching `TextMeasurer` metrics on an existing `LayoutTree`
-    /// must produce exact same geometry as computing on a brand-new `LayoutTree`.
     #[test]
     fn prop_text_measurer_switch_invalidates_cache_identically_to_fresh_tree(
         text in "[A-Za-z0-9 ]{1,30}",
@@ -288,9 +280,6 @@ proptest! {
         prop_assert_eq!(reused.geometry(leaf), fresh.geometry(fresh_leaf));
     }
 
-    /// Incremental `LayoutTree::sync_changes` must stay geometrically identical to full
-    /// `sync_widget_tree`, and `LayoutTree::hit_test` must match the brute-force painter's-order
-    /// oracle across arbitrary points (including half-open boundaries, zero-area nodes, and clips).
     #[test]
     fn prop_incremental_sync_and_hit_test_match_reference_oracle(
         initial in prop::collection::vec(item_spec_strategy(), 0..8),
@@ -323,7 +312,6 @@ proptest! {
         inc_layout.sync_widget_tree(rt.widget_tree().unwrap());
         inc_layout.compute(viewport, &measurer);
 
-        // Apply mutations & incremental sync
         items_sig.set(updated);
         clip_sig.set(clip_b);
         stack_sig.set(stack_b);
@@ -334,12 +322,10 @@ proptest! {
         inc_layout.sync_changes(tree, &changes);
         inc_layout.compute(viewport, &measurer);
 
-        // Full rebuild oracle
         let mut full_layout = LayoutTree::new();
         full_layout.sync_widget_tree(tree);
         full_layout.compute(viewport, &measurer);
 
-        // Exact geometric equivalence on every node in WidgetTree
         fn assert_geom_eq(
             tree: &WidgetTree,
             id: WidgetId,
@@ -355,7 +341,6 @@ proptest! {
         }
         assert_geom_eq(tree, tree.root_id(), &inc_layout, &full_layout);
 
-        // Hit-test equivalence against independent reference oracle (including exact rect edges)
         let mut all_probes: Vec<Point<f32>> = probe_points
             .into_iter()
             .map(|(x, y)| Point::new(x, y))
@@ -376,15 +361,12 @@ proptest! {
             );
         }
 
-        // Focus invariant: focused_widget is always None or present in WidgetTree
         if let Some(fid) = rt.focused_widget() {
             prop_assert!(rt.get_widget(fid).is_some());
         }
     }
 }
 
-/// Regression for Counterexample #7: direct `LayoutTree::upsert_container` calls with self-cycles,
-/// mutual cycles, or duplicate child IDs must never stack-overflow `compute`.
 #[test]
 fn layout_tree_upsert_container_rejects_cycles_and_duplicates_safely() {
     let mut layout = LayoutTree::new();
@@ -393,9 +375,9 @@ fn layout_tree_upsert_container_rejects_cycles_and_duplicates_safely() {
     let c = WidgetId::new(3);
 
     layout.upsert_leaf(c, None, Some("leaf".into()));
-    layout.upsert_container(b, None, &[c, c]); // duplicate child
-    layout.upsert_container(a, None, &[a, b, b]); // self-cycle + duplicate
-    layout.upsert_container(b, None, &[c, a]); // ancestor cycle b -> a -> b
+    layout.upsert_container(b, None, &[c, c]);
+    layout.upsert_container(a, None, &[a, b, b]);
+    layout.upsert_container(b, None, &[c, a]);
     layout.set_root(Some(a));
 
     let measurer = MonospaceTextMeasurer::fixed(8.0, 14.0);
@@ -406,8 +388,6 @@ fn layout_tree_upsert_container_rejects_cycles_and_duplicates_safely() {
     assert!(layout.geometry(c).is_some());
 }
 
-/// Regression for Counterexample #6: cascading signal writes triggered during `on_mount` / `build`
-/// converge within a single `Runtime::update()` call rather than leaving stale dirty widgets.
 #[test]
 fn runtime_update_converges_cascading_signal_writes_within_single_update() {
     struct CascadeChild {

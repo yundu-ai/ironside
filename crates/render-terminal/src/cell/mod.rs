@@ -1,9 +1,9 @@
-//! 零 TTY 依赖的二维单元格内存画布（[`CellBuffer`]）与宽字符安全写入。
+//! TTY-free 2D terminal cell buffer with wide-character integrity invariants.
 
 use ironside_core::style::Color;
 use unicode_width::UnicodeWidthChar;
 
-/// 单元格坐标系下的矩形区域（左上角 `(x, y)`，宽高以单元格为单位）。
+/// Rectangle in terminal cell coordinates with top-left origin `(x, y)` and cell-unit dimensions.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct CellRect {
     pub x: usize,
@@ -13,7 +13,6 @@ pub struct CellRect {
 }
 
 impl CellRect {
-    /// 创建新的单元格矩形。
     pub const fn new(x: usize, y: usize, width: usize, height: usize) -> Self {
         Self {
             x,
@@ -23,22 +22,21 @@ impl CellRect {
         }
     }
 
-    /// 右边界列索引（半开区间上界）。
+    /// Exclusive right column index (half-open bound).
     pub const fn right(&self) -> usize {
         self.x.saturating_add(self.width)
     }
 
-    /// 下边界行索引（半开区间上界）。
+    /// Exclusive bottom row index (half-open bound).
     pub const fn bottom(&self) -> usize {
         self.y.saturating_add(self.height)
     }
 
-    /// 判断单元格坐标 `(col, row)` 是否落在矩形内。
     pub const fn contains(&self, col: usize, row: usize) -> bool {
         col >= self.x && col < self.right() && row >= self.y && row < self.bottom()
     }
 
-    /// 计算与另一矩形的交集；无重叠或面积为零时返回 `None`。
+    /// Returns the overlapping rectangle, or `None` when disjoint or zero-area.
     pub const fn intersect(&self, other: &Self) -> Option<Self> {
         let left = if self.x > other.x { self.x } else { other.x };
         let top = if self.y > other.y { self.y } else { other.y };
@@ -66,18 +64,16 @@ impl CellRect {
     }
 }
 
-/// 终端画布中的单个单元格。
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Cell {
     pub ch: char,
     pub fg: Option<Color>,
     pub bg: Option<Color>,
-    /// 是否为宽字符（显示宽度 2）的后半续格占位。
+    /// Marks the trailing half of a 2-column wide character.
     pub continuation: bool,
 }
 
 impl Cell {
-    /// 返回空白单元格（空格、无前后景色、非续格）。
     pub const fn blank() -> Self {
         Self {
             ch: ' ',
@@ -94,10 +90,10 @@ impl Default for Cell {
     }
 }
 
-/// 纯内存二维终端单元格画布。
+/// In-memory 2D terminal cell grid maintaining wide-character pairing invariants.
 ///
-/// 维护宽字符不变量：任意 `continuation == true` 的单元格左侧必然紧邻宽度为 2 的主字格；
-/// 覆写或裁剪双宽字符的任一半格时自动清理另一半，避免残留半字花屏。
+/// Every cell with `continuation == true` is immediately preceded by a width-2 leading cell;
+/// overwriting or clipping either half clears its partner to prevent torn glyphs.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CellBuffer {
     width: usize,
@@ -106,7 +102,6 @@ pub struct CellBuffer {
 }
 
 impl CellBuffer {
-    /// 创建指定列数与行数的空白画布。
     pub fn new(width: usize, height: usize) -> Self {
         let len = width
             .checked_mul(height)
@@ -118,27 +113,23 @@ impl CellBuffer {
         }
     }
 
-    /// 画布列数。
     pub const fn width(&self) -> usize {
         self.width
     }
 
-    /// 画布行数。
     pub const fn height(&self) -> usize {
         self.height
     }
 
-    /// 画布整体边界矩形。
     pub const fn bounds(&self) -> CellRect {
         CellRect::new(0, 0, self.width, self.height)
     }
 
-    /// 清空全部单元格为空白。
     pub fn clear(&mut self) {
         self.cells.fill(Cell::blank());
     }
 
-    /// 调整画布尺寸并重置全部单元格为空白。
+    /// Resizes the grid and resets every cell to blank.
     pub fn resize(&mut self, width: usize, height: usize) {
         let len = width
             .checked_mul(height)
@@ -149,7 +140,6 @@ impl CellBuffer {
         self.cells.resize(len, Cell::blank());
     }
 
-    /// 读取 `(col, row)` 处的单元格引用；越界时返回 `None`。
     pub fn get(&self, col: usize, row: usize) -> Option<&Cell> {
         if col < self.width && row < self.height {
             Some(&self.cells[self.index(col, row)])
@@ -158,10 +148,10 @@ impl CellBuffer {
         }
     }
 
-    /// 在 `(col, row)` 写入单个字符；越界或零宽字符会被安全忽略。
+    /// Writes a single character at `(col, row)`, ignoring out-of-bounds or zero-width input.
     ///
-    /// 若覆写现有双宽字符的任一半格，自动清理其配对半格为空格。
-    /// 若写入双宽字符且贴近右边界放不下整字，则不写入半字。
+    /// Overwriting either half of an existing wide character clears its partner; a wide character
+    /// that cannot fit before the right edge is dropped rather than written partially.
     pub fn set_cell(
         &mut self,
         col: usize,
@@ -213,7 +203,7 @@ impl CellBuffer {
         }
     }
 
-    /// 以背景色填充矩形（与画布边界及可选裁剪区求交），并清理边界处被截断的宽字符半格。
+    /// Fills `rect` intersected with buffer bounds and `clip`, clearing orphaned wide-char halves on both edges.
     pub fn fill_rect(&mut self, rect: CellRect, bg: Color, clip: Option<CellRect>) {
         let Some(mut area) = rect.intersect(&self.bounds()) else {
             return;
@@ -242,11 +232,10 @@ impl CellBuffer {
         }
     }
 
-    /// 从 `(col, row)` 起在单行写入字符串，返回游标推进的列数。
+    /// Writes `text` on a single row starting at `(col, row)` and returns columns advanced.
     ///
-    /// - 宽度 0 的控制/组合字符会被跳过；
-    /// - `bg` 为 `None` 时保留目标单元格原有背景色；
-    /// - 宽字符（宽度 2）需要连续两列同时位于画布与 `clip` 内，否则整字截断并停止本行写入。
+    /// Skips zero-width characters, preserves existing cell backgrounds when `bg` is `None`, and
+    /// stops cleanly when a 2-column wide character cannot fit completely within bounds and `clip`.
     pub fn write_str(
         &mut self,
         col: usize,
@@ -329,7 +318,7 @@ impl CellBuffer {
                             continuation: true,
                         };
                     } else if next_col == effective_clip.x {
-                        // Wide char straddles the left clip boundary; leave blank space instead of half-glyph.
+                        // Wide char straddles the left clip boundary; clear the visible cell instead of leaving a half-glyph.
                         self.clear_cell_preserving_bg(next_col, row);
                     }
                     cursor = cursor.saturating_add(2);
@@ -341,7 +330,7 @@ impl CellBuffer {
         cursor - col
     }
 
-    /// 导出纯文本视图：按行以 `'\n'` 拼接，跳过 `continuation == true` 的续格占位。
+    /// Exports lines joined by `'\n'`, omitting wide-character continuation cells.
     pub fn to_plain_text(&self) -> String {
         let mut out = String::with_capacity(self.cells.len() + self.height);
         for row in 0..self.height {
@@ -363,8 +352,6 @@ impl CellBuffer {
         row * self.width + col
     }
 
-    /// Cleans the paired cell when `(col, row)` is about to be overwritten and currently
-    /// holds either half of a wide character.
     fn clear_wide_partner(&mut self, col: usize, row: usize) {
         let idx = self.index(col, row);
         if self.cells[idx].continuation && col > 0 {
@@ -381,8 +368,6 @@ impl CellBuffer {
         }
     }
 
-    /// Clears `(col, row)` to a blank space (preserving its background color) and
-    /// sanitizes its wide-character partner if `(col, row)` held either half of a wide glyph.
     fn clear_cell_preserving_bg(&mut self, col: usize, row: usize) {
         self.clear_wide_partner(col, row);
         let idx = self.index(col, row);
@@ -392,8 +377,6 @@ impl CellBuffer {
         cell.continuation = false;
     }
 
-    /// If `(col, row)` currently holds either half of a wide character, resets both
-    /// `(col, row)` and its paired half to spaces (preserving background colors).
     fn sanitize_if_wide_part(&mut self, col: usize, row: usize) {
         let idx = self.index(col, row);
         let is_continuation = self.cells[idx].continuation;

@@ -1,9 +1,8 @@
-//! Ironside 独立 Terminal Cell Renderer
+//! Terminal cell renderer and host for Ironside.
 //!
-//! 提供零 TTY 依赖的纯内存二维 [`CellBuffer`]、中文宽字符宽度计算、
-//! 三档终端颜色编码、面向布局引擎的 [`TerminalTextMeasurer`]、消费统一
-//! `RenderScene` 的 [`TerminalRenderer`]，以及离线协调器 [`TerminalApp`] 与
-//! 基于 `crossterm` 的终端宿主 [`TerminalHost`]。
+//! Provides an in-memory, TTY-free [`CellBuffer`] with wide-character invariants,
+//! 16/256/TrueColor ANSI SGR encoding, [`TerminalTextMeasurer`], [`TerminalRenderer`],
+//! the offline [`TerminalApp`] coordinator, and the `crossterm`-backed [`TerminalHost`].
 
 mod cell;
 mod color;

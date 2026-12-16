@@ -62,9 +62,7 @@ impl ChangeNotifierInner {
     }
 }
 
-/// 变化通知订阅句柄
-///
-/// 被销毁（Drop）或显式调用 [`ChangeSubscription::unsubscribe`] 时自动取消订阅。
+/// Handle for a change-notification listener; cancels automatically on drop or [`ChangeSubscription::unsubscribe`].
 #[must_use = "dropping a ChangeSubscription immediately cancels it"]
 pub struct ChangeSubscription {
     id: ListenerId,
@@ -73,7 +71,6 @@ pub struct ChangeSubscription {
 }
 
 impl ChangeSubscription {
-    /// 立即取消订阅
     pub fn unsubscribe(mut self) {
         self.cancel();
     }

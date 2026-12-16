@@ -17,7 +17,8 @@ struct CollectContext<'a> {
 }
 
 impl LayoutTree {
-    /// 在给定约束（或视口尺寸）和文本测量器下计算整棵树的布局，产出所有可达节点的全局逻辑坐标与子树包围盒。
+    /// Computes layout under `constraints` and `measurer`, updating global logical-coordinate
+    /// geometry and subtree bounds for all reachable nodes.
     pub fn compute(&mut self, constraints: impl Into<Constraints>, measurer: &dyn TextMeasurer) {
         let constraints = constraints.into();
 
@@ -50,8 +51,6 @@ impl LayoutTree {
             self.restore_constrained_root();
         }
 
-        // 若文本测量器变化（或未提供稳定度量指纹），在已有缓存的前提下失效文本节点缓存。
-        // 首次 compute 时全部节点天然未缓存，跳过冗余的全表 mark_dirty 扫描。
         let fingerprint = measurer.metrics_fingerprint();
         let measurer_changed =
             fingerprint.is_none() || fingerprint != self.last_measurer_fingerprint;
@@ -100,9 +99,10 @@ impl LayoutTree {
                             taffy::ExpandedDimension::Length(h) => Some(h.max(0.0)),
                             _ => None,
                         };
-                        // 若当前 sizing_mode 下双轴尺寸均已确定，Taffy 不会用测量结果覆盖最终尺寸，
-                        // 直接跳过文本测量（涵盖 PerformLayout 时 Taffy 传给回调 Size::NONE 的路径，
-                        // 同时在 ContentSize 探测缺失轴时保留真实文本测量以遵守 CSS Flex 自动最小尺寸语义）。
+                        // Taffy passes `known_dimensions = Size::NONE` to this closure on some
+                        // PerformLayout paths even when both axes are already fixed; skip text
+                        // measurement when resolved under the current SizingMode while preserving
+                        // ContentSize probes for CSS Flexbox automatic minimum size.
                         let resolved_w = match sizing_mode {
                             taffy::SizingMode::InherentSize => input_known.width.or(explicit_width),
                             taffy::SizingMode::ContentSize => input_known.width,
@@ -185,7 +185,6 @@ impl LayoutTree {
         );
         let rect = Rect::new(origin.x, origin.y, layout.size.width, layout.size.height);
 
-        // 增量剪枝：若当前子树未标脏且节点自身全局矩形完全未变，直接复用上帧子树几何与包围盒
         if !ctx.force_full
             && !ctx.dirty_subtrees.contains(&widget_id)
             && let Some(prev) = computed.get(&widget_id)

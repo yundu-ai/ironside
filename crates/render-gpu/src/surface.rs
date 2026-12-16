@@ -1,19 +1,19 @@
 use ironside_core::geometry::Size;
 
-/// ADR-004 Surface 生命周期状态。
+/// Surface lifecycle state machine (ADR-004).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SurfaceState {
-    /// 可正常获取帧并提交绘制。
+    /// Ready to acquire swapchain textures and present frames.
     Ready,
-    /// 正在因窗口缩放或倍率变化重建配置。
+    /// Reconfiguring after a size or scale-factor change.
     Resizing,
-    /// Surface 丢失或过期，需要重新配置并执行全量重绘。
+    /// Surface was lost or outdated and requires reconfiguration plus a full redraw.
     Lost,
-    /// 窗口最小化或应用切后台，暂停渲染提交。
+    /// Rendering is suspended (window minimized, zero-sized, or backgrounded).
     Paused,
 }
 
-/// 管理 GPU `Surface` 状态机、高分屏倍率与全量重绘标记（对齐 ADR-004）。
+/// Tracks GPU surface state, HiDPI scale factor, and full-redraw invalidation (ADR-004).
 #[derive(Debug, Clone, PartialEq)]
 pub struct SurfaceLifecycle {
     state: SurfaceState,
@@ -24,7 +24,7 @@ pub struct SurfaceLifecycle {
 }
 
 impl SurfaceLifecycle {
-    /// 创建处于 `Ready` 状态的生命周期控制器。
+    /// Creates a lifecycle controller; starts in [`SurfaceState::Paused`] when physical dimensions degenerate to zero.
     pub fn new(logical_size: Size<f32>, scale_factor: f32) -> Self {
         let scale = sanitize_scale(scale_factor);
         let initial_state = if physical_dims(logical_size, scale).is_some() {
@@ -41,37 +41,32 @@ impl SurfaceLifecycle {
         }
     }
 
-    /// 当前 Surface 状态。
     pub fn state(&self) -> SurfaceState {
         self.state
     }
 
-    /// 当前逻辑视口尺寸。
     pub fn logical_size(&self) -> Size<f32> {
         self.logical_size
     }
 
-    /// 当前高分屏缩放倍率。
     pub fn scale_factor(&self) -> f32 {
         self.scale_factor
     }
 
-    /// 计算当前物理像素尺寸；当宽高退化为 0（如最小化）时返回 `None`。
+    /// Returns physical pixel dimensions, or `None` when either axis rounds to zero.
     pub fn physical_size(&self) -> Option<(u32, u32)> {
         physical_dims(self.logical_size, self.scale_factor)
     }
 
-    /// 是否需要执行全量重绘。
     pub fn needs_full_redraw(&self) -> bool {
         self.needs_full_redraw
     }
 
-    /// 累计配置/恢复重建次数。
     pub fn rebuild_count(&self) -> u32 {
         self.rebuild_count
     }
 
-    /// 窗口尺寸或高分屏倍率变化：零尺寸进入 `Paused`，否则进入 `Resizing`。
+    /// Transitions to [`SurfaceState::Paused`] on zero physical dimensions, or [`SurfaceState::Resizing`] otherwise.
     pub fn begin_resize(&mut self, logical_size: Size<f32>, scale_factor: f32) {
         self.logical_size = logical_size;
         self.scale_factor = sanitize_scale(scale_factor);
@@ -83,23 +78,22 @@ impl SurfaceLifecycle {
         }
     }
 
-    /// 检测到 `SurfaceError::Lost` 或 `Outdated`，转入 `Lost` 并标记全量重绘。
+    /// Transitions to [`SurfaceState::Lost`] and flags a full redraw after `Lost`/`Outdated` errors.
     pub fn mark_lost(&mut self) {
         self.state = SurfaceState::Lost;
         self.needs_full_redraw = true;
     }
 
-    /// 窗口最小化或切入后台，暂停渲染提交。
     pub fn pause(&mut self) {
         self.state = SurfaceState::Paused;
     }
 
-    /// 窗口恢复或切回前台，准备重建并全量重绘。
+    /// Prepares reconfiguration and full redraw after returning from [`SurfaceState::Paused`].
     pub fn begin_resume(&mut self, logical_size: Size<f32>, scale_factor: f32) {
         self.begin_resize(logical_size, scale_factor);
     }
 
-    /// 完成 Surface 配置/重建后转入 `Ready`，保留全量重绘标记直至下一帧提交。
+    /// Transitions to [`SurfaceState::Ready`] after reconfiguration while retaining `needs_full_redraw` until [`Self::mark_rendered`].
     pub fn finish_reconfigure(&mut self) {
         if self.physical_size().is_some() {
             self.state = SurfaceState::Ready;
@@ -110,7 +104,7 @@ impl SurfaceLifecycle {
         }
     }
 
-    /// 标记一帧已完成渲染提交。
+    /// Clears the `needs_full_redraw` flag after a frame is presented.
     pub fn mark_rendered(&mut self) {
         self.needs_full_redraw = false;
     }

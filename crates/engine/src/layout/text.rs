@@ -1,15 +1,12 @@
 use ironside_core::geometry::Size;
 use ironside_core::style::Style;
 
-/// 文本尺寸测量协议。
-///
-/// 由具体 `Renderer` 或测试替身实现，用于在不耦合字体引擎或终端字符宽度的前提下
-/// 为布局引擎提供文本节点的逻辑宽高。
+/// Measures text in logical coordinates, decoupling layout from concrete font or terminal backends.
 pub trait TextMeasurer {
     fn measure(&self, text: &str, style: Option<&Style>, max_width: Option<f32>) -> Size<f32>;
 
-    /// 返回可选的度量指纹，供 `LayoutTree` 在同一测量器复用时保留增量缓存、
-    /// 切换不同测量器时自动失效旧文本缓存。默认返回 `None`（每次重算重新测量文本）。
+    /// Optional metrics fingerprint used by `LayoutTree` to retain or invalidate cached text
+    /// measurements across computes. Defaults to `None` (remeasure every pass).
     fn metrics_fingerprint(&self) -> Option<u64> {
         None
     }
@@ -25,19 +22,19 @@ enum MetricsMode {
     Fixed { char_width: f32, line_height: f32 },
 }
 
-/// 确定性的等宽文本测量默认实现，供离线测试与基准复用。
+/// Deterministic monospace `TextMeasurer` for offline tests and benchmarks.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct MonospaceTextMeasurer {
     mode: MetricsMode,
 }
 
 impl MonospaceTextMeasurer {
-    /// 创建按字号比例估算的等宽测量器（默认字号 `14.0`，字符宽比 `0.6`，行高比 `1.5`）。
+    /// Creates a proportional measurer defaulting to font size `14.0` (`0.6` char width ratio, `1.5` line height ratio).
     pub fn new() -> Self {
         Self::default()
     }
 
-    /// 创建固定单元格宽高的等宽测量器（忽略 `Style::font_size`），适合确定性测试。
+    /// Creates a fixed-cell measurer that ignores `Style::font_size`.
     pub fn fixed(char_width: f32, line_height: f32) -> Self {
         Self {
             mode: MetricsMode::Fixed {
@@ -121,8 +118,6 @@ impl TextMeasurer for MonospaceTextMeasurer {
     }
 }
 
-/// 将单段不含 `\n` 的文本按最多 `max_chars`（>= 1）字符进行折行，返回 `(行数, 最宽行字符数)`。
-/// 优先按空白分词折行；单个超长词按字符硬切，确保永不死循环或 panic。
 fn wrap_paragraph(paragraph: &str, max_chars: usize) -> (usize, usize) {
     debug_assert!(max_chars >= 1);
 
@@ -220,25 +215,21 @@ mod tests {
     fn test_fixed_measurer_wrapping_and_edge_widths() {
         let measurer = MonospaceTextMeasurer::fixed(10.0, 20.0);
 
-        // Word wrap: "hello" (5) + "world" (5) at max 60 -> 2 lines of width 50
         assert_eq!(
             measurer.measure("hello world", None, Some(60.0)),
             Size::new(50.0, 40.0)
         );
 
-        // Long word character wrap: 10 chars at max 40 (4 chars/line) -> 3 lines
         assert_eq!(
             measurer.measure("abcdefghij", None, Some(40.0)),
             Size::new(40.0, 60.0)
         );
 
-        // Exact multiple long word: 8 chars at max 40 -> 2 lines
         assert_eq!(
             measurer.measure("abcdefgh", None, Some(40.0)),
             Size::new(40.0, 40.0)
         );
 
-        // Zero or narrower-than-char max_width: never panics, 1 char per line
         assert_eq!(
             measurer.measure("abc", None, Some(0.0)),
             Size::new(10.0, 60.0)

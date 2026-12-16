@@ -1,9 +1,3 @@
-//! Verifies `LayoutTree::compute` incremental hot-path optimizations:
-//! - explicit-dimension text nodes bypass redundant `TextMeasurer::measure` calls;
-//! - local dirty-subtree pruning (`force_full == false`) produces geometry & hit-test results
-//!   strictly equivalent to a fresh full `LayoutTree::compute` across style, text, overflow,
-//!   layout-mode, constraint, and measurer-fingerprint transitions.
-
 use std::cell::Cell;
 
 use ironside_core::geometry::{Insets, Size};
@@ -59,8 +53,6 @@ fn explicit_width_and_height_text_skips_text_measurer() {
     let fixed_text = WidgetId::new(2);
     let auto_text = WidgetId::new(3);
 
-    // With explicit width/height and explicit min_size (or Overflow::Clip), Taffy does not need
-    // ContentSize measurement and InherentSize PerformLayout skips `measurer.measure` completely.
     tree.upsert_leaf(
         fixed_text,
         Some(Style {
@@ -80,8 +72,6 @@ fn explicit_width_and_height_text_skips_text_measurer() {
     let rect = tree.geometry(fixed_text).unwrap().rect;
     assert_eq!((rect.width, rect.height), (120.0, 30.0));
 
-    // Even when min_size is Auto (Overflow::Visible), PerformLayout skips redundant measurement
-    // while ContentSize still runs so Flexbox automatic minimum size stays accurate.
     measurer.reset();
     tree.upsert_leaf(
         fixed_text,
@@ -101,7 +91,6 @@ fn explicit_width_and_height_text_skips_text_measurer() {
     let shrunk = tree.geometry(fixed_text).unwrap().rect;
     assert_eq!(shrunk.height, 20.0);
 
-    // Removing explicit height must invoke `measurer.measure` and update geometry.
     measurer.reset();
     tree.upsert_leaf(
         fixed_text,
@@ -137,19 +126,16 @@ fn first_compute_and_stable_fingerprint_avoid_redundant_remeasure() {
     let first_calls = measurer.calls();
     assert!(first_calls > 0);
 
-    // Repeating compute with unchanged tree and identical fingerprint hits Taffy cache.
     measurer.reset();
     tree.compute(viewport, &measurer);
     assert_eq!(measurer.calls(), 0);
 
-    // Changing fingerprint invalidates text cache and recomputes exact geometry.
     let updated_measurer = CountingMeasurer::new(10.0, 20.0, Some(99));
     tree.compute(viewport, &updated_measurer);
     assert!(updated_measurer.calls() > 0);
     let rect = tree.geometry(leaf).unwrap().rect;
     assert_eq!((rect.width, rect.height), (50.0, 20.0));
 
-    // A measurer returning `None` fingerprint always invalidates cached text measurements.
     let unstable_measurer = CountingMeasurer::new(12.0, 16.0, None);
     tree.compute(viewport, &unstable_measurer);
     assert!(unstable_measurer.calls() > 0);
@@ -255,7 +241,6 @@ fn local_dirty_subtree_update_matches_full_recompute_on_flex_stack_and_overflow_
     let mut inc = build_base(80.0, false, false, "initial");
     inc.compute(viewport, &measurer);
 
-    // Step 1: mutate ONLY `left_child` width -> `right_box` shifts origin (clean subtree must move).
     inc.upsert_leaf(
         left_child,
         Some(Style {
@@ -277,7 +262,6 @@ fn local_dirty_subtree_update_matches_full_recompute_on_flex_stack_and_overflow_
         );
     }
 
-    // Step 2: toggle `right_box` Flex -> Stack and Overflow::Clip with identical children.
     inc.upsert_container(
         right_box,
         Some(Style {
@@ -303,7 +287,6 @@ fn local_dirty_subtree_update_matches_full_recompute_on_flex_stack_and_overflow_
         );
     }
 
-    // Step 3: switch constraints from bounded to unconstrained while root has max_width.
     let c1 = Constraints {
         min_width: 0.0,
         max_width: 500.0,
@@ -347,8 +330,6 @@ fn leaf_mutation_strategy() -> impl Strategy<Value = LeafMutation> {
 }
 
 proptest! {
-    /// Local dirty-subtree updates (`force_full == false`) must remain bit-for-bit identical to a
-    /// fresh full `LayoutTree::compute` across arbitrary sequences of leaf style/text mutations.
     #[test]
     fn prop_local_dirty_subtree_recompute_equals_full_recompute(
         mutations in prop::collection::vec(leaf_mutation_strategy(), 1..12),

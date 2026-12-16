@@ -1,6 +1,10 @@
-use ironside_core::scene::{DrawCall, RenderScene};
+use ironside_core::geometry::Rect;
+use ironside_core::scene::{DrawCall, ImageId, RenderScene};
 
+use crate::image::ImageInstance;
 use crate::text::GlyphInstance;
+#[cfg(feature = "vector")]
+use crate::vector::rasterize::{VectorSegment, ViewBoxMapping, split_vector_segments};
 
 use super::GpuRenderer;
 use super::pipeline::{DrawBatch, RectInstance, ScissorRect, color_to_f32, upload_vertex_slice};
@@ -17,6 +21,7 @@ impl GpuRenderer {
     ) {
         let mut rect_instances: Vec<RectInstance> = Vec::new();
         let mut glyph_instances: Vec<GlyphInstance> = Vec::new();
+        let mut image_instances: Vec<ImageInstance> = Vec::new();
         let mut batches: Vec<DrawBatch> = Vec::new();
         let mut clip_stack: Vec<Option<ScissorRect>> =
             vec![Some(ScissorRect::full(target_w, target_h))];
@@ -46,13 +51,7 @@ impl GpuRenderer {
                     let Some(scissor) = active_clip else {
                         continue;
                     };
-                    if !rect.x.is_finite()
-                        || !rect.y.is_finite()
-                        || !rect.width.is_finite()
-                        || !rect.height.is_finite()
-                        || rect.width <= 0.0
-                        || rect.height <= 0.0
-                    {
+                    if !is_valid_positive_rect(*rect) {
                         continue;
                     }
                     let (border_color, border_width) = match border {
@@ -78,22 +77,7 @@ impl GpuRenderer {
                         border_color,
                         params: [radius, border_width, viewport[0], viewport[1]],
                     });
-                    if let Some(DrawBatch::Rects {
-                        scissor: prev,
-                        count,
-                        ..
-                    }) = batches.last_mut()
-                    {
-                        if *prev == scissor {
-                            *count += 1;
-                            continue;
-                        }
-                    }
-                    batches.push(DrawBatch::Rects {
-                        scissor,
-                        start,
-                        count: 1,
-                    });
+                    push_rect_batch(&mut batches, scissor, start);
                 }
                 DrawCall::Text {
                     position,
@@ -123,30 +107,145 @@ impl GpuRenderer {
                         viewport,
                         wrap_max,
                     );
-                    if glyphs.is_empty() {
+                    push_glyph_batch(&mut batches, &mut glyph_instances, scissor, glyphs);
+                }
+                DrawCall::Image { rect, image_id } => {
+                    let Some(scissor) = active_clip else {
+                        continue;
+                    };
+                    if !is_valid_positive_rect(*rect) {
                         continue;
                     }
-                    let start = glyph_instances.len() as u32;
-                    let added = glyphs.len() as u32;
-                    glyph_instances.extend(glyphs);
-                    if let Some(DrawBatch::Glyphs {
-                        scissor: prev,
-                        count,
-                        ..
-                    }) = batches.last_mut()
+                    let Some(premultiplied) = self.image_state.touch_premultiplied(*image_id)
+                    else {
+                        continue;
+                    };
+                    push_image_quad(
+                        &mut batches,
+                        &mut image_instances,
+                        scissor,
+                        *rect,
+                        *image_id,
+                        premultiplied,
+                        scale,
+                        viewport,
+                    );
+                }
+                DrawCall::Path {
+                    path,
+                    color,
+                    stroke_width,
+                } => {
+                    let Some(scissor) = active_clip else {
+                        continue;
+                    };
+                    #[cfg(feature = "vector")]
                     {
-                        if *prev == scissor {
-                            *count += added;
-                            continue;
+                        if let Some((logical_rect, image_id)) =
+                            self.vector_rasterizer.get_or_rasterize_path(
+                                &self.device,
+                                &self.queue,
+                                &mut self.image_state,
+                                path,
+                                *color,
+                                *stroke_width,
+                                scale,
+                                target_w,
+                                target_h,
+                            )
+                        {
+                            push_image_quad(
+                                &mut batches,
+                                &mut image_instances,
+                                scissor,
+                                logical_rect,
+                                image_id,
+                                true,
+                                scale,
+                                viewport,
+                            );
                         }
                     }
-                    batches.push(DrawBatch::Glyphs {
-                        scissor,
-                        start,
-                        count: added,
-                    });
+                    #[cfg(not(feature = "vector"))]
+                    {
+                        let _ = (scissor, path, color, stroke_width);
+                    }
                 }
-                DrawCall::Image { .. } | DrawCall::Path { .. } => {}
+                DrawCall::VectorGraphic { rect, data } => {
+                    let Some(scissor) = active_clip else {
+                        continue;
+                    };
+                    #[cfg(feature = "vector")]
+                    {
+                        let Some(mapping) = ViewBoxMapping::compute(data.view_box, *rect, scale)
+                        else {
+                            continue;
+                        };
+                        let Some(vg_scissor) = ScissorRect::from_logical(
+                            mapping.fitted_logical_rect,
+                            scale,
+                            target_w,
+                            target_h,
+                        )
+                        .and_then(|r| scissor.intersect(r)) else {
+                            continue;
+                        };
+
+                        for segment in split_vector_segments(data, &mapping) {
+                            match segment {
+                                VectorSegment::Raster { primitives } => {
+                                    if let Some(image_id) =
+                                        self.vector_rasterizer.get_or_rasterize_segment(
+                                            &self.device,
+                                            &self.queue,
+                                            &mut self.image_state,
+                                            primitives,
+                                            &mapping,
+                                        )
+                                    {
+                                        push_image_quad(
+                                            &mut batches,
+                                            &mut image_instances,
+                                            vg_scissor,
+                                            mapping.fitted_logical_rect,
+                                            image_id,
+                                            true,
+                                            scale,
+                                            viewport,
+                                        );
+                                    }
+                                }
+                                VectorSegment::Text {
+                                    position,
+                                    content,
+                                    color,
+                                    font_size,
+                                } => {
+                                    let glyphs = self.text_state.prepare_text(
+                                        &self.queue,
+                                        position,
+                                        content,
+                                        color,
+                                        font_size,
+                                        scale,
+                                        viewport,
+                                        None,
+                                    );
+                                    push_glyph_batch(
+                                        &mut batches,
+                                        &mut glyph_instances,
+                                        vg_scissor,
+                                        glyphs,
+                                    );
+                                }
+                            }
+                        }
+                    }
+                    #[cfg(not(feature = "vector"))]
+                    {
+                        let _ = (scissor, rect, data);
+                    }
+                }
             }
         }
 
@@ -161,6 +260,12 @@ impl GpuRenderer {
             &self.queue,
             "ironside-glyph-instances",
             &glyph_instances,
+        );
+        let image_buffer = upload_vertex_slice(
+            &self.device,
+            &self.queue,
+            "ironside-image-instances",
+            &image_instances,
         );
 
         let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
@@ -206,7 +311,126 @@ impl GpuRenderer {
                         pass.draw(0..6, start..(start + count));
                     }
                 }
+                DrawBatch::Images {
+                    scissor,
+                    image_id,
+                    start,
+                    count,
+                } => {
+                    if let (Some(buf), Some(bind_group)) =
+                        (&image_buffer, self.image_state.bind_group(image_id))
+                    {
+                        pass.set_pipeline(self.image_state.pipeline());
+                        pass.set_bind_group(0, bind_group, &[]);
+                        pass.set_vertex_buffer(0, buf.slice(..));
+                        pass.set_scissor_rect(scissor.x, scissor.y, scissor.width, scissor.height);
+                        pass.draw(0..6, start..(start + count));
+                    }
+                }
             }
         }
     }
+}
+
+fn is_valid_positive_rect(rect: Rect<f32>) -> bool {
+    rect.x.is_finite()
+        && rect.y.is_finite()
+        && rect.width.is_finite()
+        && rect.height.is_finite()
+        && rect.width > 0.0
+        && rect.height > 0.0
+}
+
+fn push_rect_batch(batches: &mut Vec<DrawBatch>, scissor: ScissorRect, start: u32) {
+    if let Some(DrawBatch::Rects {
+        scissor: prev,
+        count,
+        ..
+    }) = batches.last_mut()
+        && *prev == scissor
+    {
+        *count += 1;
+        return;
+    }
+    batches.push(DrawBatch::Rects {
+        scissor,
+        start,
+        count: 1,
+    });
+}
+
+fn push_glyph_batch(
+    batches: &mut Vec<DrawBatch>,
+    glyph_instances: &mut Vec<GlyphInstance>,
+    scissor: ScissorRect,
+    glyphs: Vec<GlyphInstance>,
+) {
+    if glyphs.is_empty() {
+        return;
+    }
+    let start = glyph_instances.len() as u32;
+    let added = glyphs.len() as u32;
+    glyph_instances.extend(glyphs);
+    if let Some(DrawBatch::Glyphs {
+        scissor: prev,
+        count,
+        ..
+    }) = batches.last_mut()
+        && *prev == scissor
+    {
+        *count += added;
+        return;
+    }
+    batches.push(DrawBatch::Glyphs {
+        scissor,
+        start,
+        count: added,
+    });
+}
+
+#[allow(clippy::too_many_arguments)]
+fn push_image_quad(
+    batches: &mut Vec<DrawBatch>,
+    image_instances: &mut Vec<ImageInstance>,
+    scissor: ScissorRect,
+    rect: Rect<f32>,
+    image_id: ImageId,
+    premultiplied: bool,
+    scale: f32,
+    viewport: [f32; 2],
+) {
+    let start = image_instances.len() as u32;
+    image_instances.push(ImageInstance {
+        rect: [
+            rect.x * scale,
+            rect.y * scale,
+            rect.width * scale,
+            rect.height * scale,
+        ],
+        uv: [0.0, 0.0, 1.0, 1.0],
+        params: [
+            viewport[0],
+            viewport[1],
+            if premultiplied { 1.0 } else { 0.0 },
+            1.0,
+        ],
+    });
+    if let Some(DrawBatch::Images {
+        scissor: prev_scissor,
+        image_id: prev_id,
+        count,
+        ..
+    }) = batches.last_mut()
+        && *prev_scissor == scissor
+        && *prev_id == image_id
+    {
+        *count += 1;
+        return;
+    }
+    batches.push(DrawBatch::Images {
+        scissor,
+        image_id,
+        start,
+        count: 1,
+    });
 }

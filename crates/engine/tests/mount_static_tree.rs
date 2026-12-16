@@ -192,7 +192,6 @@ fn mount_multi_level_nested_components_preserves_full_hierarchy() {
     let root_id = rt.mount(DeepRoot);
 
     let tree = rt.widget_tree().expect("tree should exist");
-    // DeepRoot(Container) -> DirectWrapper(Component) -> Label(Text)
     assert_eq!(tree.len(), 3);
 
     let level1 = tree.get(root_id).expect("level 1 exists");
@@ -280,15 +279,12 @@ fn all_widget_ids_are_unique_across_inline_and_keyed_components() {
     });
 
     let tree = rt.widget_tree().expect("tree should exist");
-    // Root(1) + Empty(1) + inline Text(1) + Placeholder(1) + nested Container(1)
-    // + keyed A(1) + keyed B(1) + component C(1) = 8 widgets
     assert_eq!(tree.len(), 8);
 
     let mut seen = HashSet::new();
     collect_all_ids(tree, root_id, &mut seen);
     assert_eq!(seen.len(), 8);
 
-    // Every component's BuildContext::widget_id() must be unique and present in the tree.
     let recorded = built_ids.borrow();
     assert_eq!(recorded.len(), 4);
     let recorded_set: HashSet<WidgetId> = recorded.iter().copied().collect();
@@ -297,7 +293,6 @@ fn all_widget_ids_are_unique_across_inline_and_keyed_components() {
         assert!(tree.get(*id).is_some());
     }
 
-    // Verify keyed components mounted in order inside the nested inline container.
     let root = tree.get(root_id).expect("root exists");
     let nested_container = tree
         .get(root.children()[3])
@@ -498,7 +493,6 @@ fn mount_panic_during_build_does_not_fire_on_mount_or_commit_partial_tree() {
     assert_eq!(sibling_mounts.get(), 0);
     assert!(events.borrow().is_empty());
 
-    // Subsequent mount still succeeds cleanly without stale unmount hooks.
     let recovery_mounts = Rc::new(Cell::new(0));
     let root_id = rt.mount(LifecycleComponent {
         name: "recovered",

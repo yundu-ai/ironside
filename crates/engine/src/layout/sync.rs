@@ -8,7 +8,7 @@ use crate::{WidgetMap, WidgetSet};
 use super::tree::LayoutTree;
 
 impl LayoutTree {
-    /// 从 `WidgetTree` 全量同步布局节点结构、样式与透明 `Component` 映射，并清理所有过期节点。
+    /// Rebuilds layout nodes, styles, and transparent `Component` aliases from `tree`, removing stale nodes.
     pub fn sync_widget_tree(&mut self, tree: &WidgetTree) {
         let mut active_concrete = WidgetSet::default();
         let mut new_aliases = WidgetMap::default();
@@ -39,9 +39,9 @@ impl LayoutTree {
         self.set_root(resolve_layout_target(tree, tree.root_id()));
     }
 
-    /// 根据 `Runtime` 产出的 `WidgetChanges` 增量同步节点增删与更新，并清理已卸载节点。
+    /// Incrementally synchronizes `WidgetChanges` into the layout tree and removes unmounted nodes.
     ///
-    /// 若当前 `LayoutTree` 为空（尚未初始化或此前全为 `Empty`），则自动回退至 `sync_widget_tree`。
+    /// Falls back to [`LayoutTree::sync_widget_tree`] when the layout tree is currently empty.
     pub fn sync_changes(&mut self, tree: &WidgetTree, changes: &WidgetChanges) {
         if self.is_empty() {
             self.sync_widget_tree(tree);
@@ -54,7 +54,6 @@ impl LayoutTree {
         let mut wrappers_to_refresh = WidgetSet::default();
         let mut containers_to_refresh = WidgetSet::default();
 
-        // 1. 彻底移除所有已卸载节点，同时识别失去布局目标但仍存活的透明包装节点。
         if !changes.removed.is_empty() {
             let mut surviving_orphaned_wrappers = Vec::new();
             for (&wrapper_id, &target_id) in &self.transparent_aliases {
@@ -81,7 +80,6 @@ impl LayoutTree {
             }
         }
 
-        // 2. 处理新增与重建节点：先更新叶子节点，并记录需要刷新别名或有效子节点列表的祖先。
         for &id in changes.added.iter().chain(changes.rebuilt.iter()) {
             let Some(widget) = tree.get(id) else {
                 continue;
@@ -115,7 +113,11 @@ impl LayoutTree {
                         &mut containers_to_refresh,
                     );
                 }
-                WidgetKind::Text(_) | WidgetKind::Placeholder { .. } | WidgetKind::Container => {
+                WidgetKind::Text(_)
+                | WidgetKind::Placeholder { .. }
+                | WidgetKind::Image { .. }
+                | WidgetKind::VectorGraphic(_)
+                | WidgetKind::Container => {
                     let was_concrete = self.contains_node(id);
                     let was_alias = self.transparent_aliases.remove(&id).is_some();
 
@@ -123,7 +125,9 @@ impl LayoutTree {
                         WidgetKind::Text(content) => {
                             self.upsert_leaf(id, widget.style().cloned(), Some(content.clone()));
                         }
-                        WidgetKind::Placeholder { .. } => {
+                        WidgetKind::Placeholder { .. }
+                        | WidgetKind::Image { .. }
+                        | WidgetKind::VectorGraphic(_) => {
                             self.upsert_leaf(id, widget.style().cloned(), None);
                         }
                         WidgetKind::Container => {
@@ -147,7 +151,6 @@ impl LayoutTree {
             }
         }
 
-        // 3. 刷新受影响的透明 Component 包装别名。
         for wrapper_id in wrappers_to_refresh {
             if matches!(
                 tree.get(wrapper_id).map(Widget::kind),
@@ -166,14 +169,12 @@ impl LayoutTree {
             }
         }
 
-        // 4. 按树深度自底向上刷新容器节点，确保子容器先于父容器落位，不产生临时占位节点。
         let mut sorted_containers: Vec<WidgetId> = containers_to_refresh.into_iter().collect();
         sorted_containers.sort_by_key(|&id| Reverse(tree.depth(id)));
         for container_id in sorted_containers {
             self.upsert_concrete_widget(tree, container_id);
         }
 
-        // 5. 更新有效布局根节点。
         self.set_root(resolve_layout_target(tree, tree.root_id()));
     }
 
@@ -186,7 +187,9 @@ impl LayoutTree {
             WidgetKind::Text(content) => {
                 self.upsert_leaf(id, style, Some(content.clone()));
             }
-            WidgetKind::Placeholder { .. } => {
+            WidgetKind::Placeholder { .. }
+            | WidgetKind::Image { .. }
+            | WidgetKind::VectorGraphic(_) => {
                 self.upsert_leaf(id, style, None);
             }
             WidgetKind::Container => {
@@ -198,7 +201,6 @@ impl LayoutTree {
     }
 }
 
-/// 沿 `WidgetKind::Component` 透明包装链解析出首个具体布局目标（`Empty` 返回 `None`）。
 pub(crate) fn resolve_layout_target(tree: &WidgetTree, start_id: WidgetId) -> Option<WidgetId> {
     let mut current = start_id;
     let max_steps = tree.len();
@@ -209,7 +211,11 @@ pub(crate) fn resolve_layout_target(tree: &WidgetTree, start_id: WidgetId) -> Op
                 current = *widget.children().first()?;
             }
             WidgetKind::Empty => return None,
-            WidgetKind::Container | WidgetKind::Text(_) | WidgetKind::Placeholder { .. } => {
+            WidgetKind::Container
+            | WidgetKind::Text(_)
+            | WidgetKind::Placeholder { .. }
+            | WidgetKind::Image { .. }
+            | WidgetKind::VectorGraphic(_) => {
                 return Some(current);
             }
         }
@@ -234,7 +240,11 @@ fn nearest_concrete_ancestor(tree: &WidgetTree, id: WidgetId) -> Option<WidgetId
             WidgetKind::Component => {
                 current = widget.parent()?;
             }
-            WidgetKind::Container | WidgetKind::Text(_) | WidgetKind::Placeholder { .. } => {
+            WidgetKind::Container
+            | WidgetKind::Text(_)
+            | WidgetKind::Placeholder { .. }
+            | WidgetKind::Image { .. }
+            | WidgetKind::VectorGraphic(_) => {
                 return Some(current);
             }
             WidgetKind::Empty => return None,
@@ -322,7 +332,10 @@ fn collect_widget_tree(
             }
             postorder_concrete.push(id);
         }
-        WidgetKind::Text(_) | WidgetKind::Placeholder { .. } => {
+        WidgetKind::Text(_)
+        | WidgetKind::Placeholder { .. }
+        | WidgetKind::Image { .. }
+        | WidgetKind::VectorGraphic(_) => {
             if active_concrete.insert(id) {
                 postorder_concrete.push(id);
             }

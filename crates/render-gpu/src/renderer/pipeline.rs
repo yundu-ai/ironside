@@ -1,5 +1,6 @@
 use bytemuck::{Pod, Zeroable};
 use ironside_core::geometry::Rect;
+use ironside_core::scene::ImageId;
 use ironside_core::style::Color;
 use ironside_core::types::Error;
 
@@ -106,6 +107,12 @@ pub(super) enum DrawBatch {
     },
     Glyphs {
         scissor: ScissorRect,
+        start: u32,
+        count: u32,
+    },
+    Images {
+        scissor: ScissorRect,
+        image_id: ImageId,
         start: u32,
         count: u32,
     },

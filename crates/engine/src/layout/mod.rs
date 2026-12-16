@@ -1,6 +1,4 @@
-//! Ironside 布局系统
-//!
-//! 基于 Taffy 的逻辑坐标 Flex / Stack 布局引擎、几何输出模型与可注入文本测量协议。
+//! Taffy-backed Flex/Stack layout engine in logical coordinates, scene building, and injectable text measurement.
 
 mod geometry;
 mod hit_test;

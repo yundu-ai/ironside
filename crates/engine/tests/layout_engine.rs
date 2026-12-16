@@ -84,7 +84,6 @@ fn flex_default_style_uses_column_direction() {
 fn flex_grow_and_shrink_respect_min_max_constraints() {
     let measurer = measurer_10x20();
 
-    // 1. flex_grow with max_width cap
     let mut grow_tree = LayoutTree::new();
     grow_tree.upsert_leaf(id(2), Some(fixed_box(80.0, 40.0)), None);
     grow_tree.upsert_leaf(
@@ -132,7 +131,6 @@ fn flex_grow_and_shrink_respect_min_max_constraints() {
         "grow child 2 capped by max_width",
     );
 
-    // 2. flex_shrink with min_width floor
     let mut shrink_tree = LayoutTree::new();
     shrink_tree.upsert_leaf(
         id(2),
@@ -176,7 +174,6 @@ fn flex_grow_and_shrink_respect_min_max_constraints() {
         "shrink child 2 absorbs remainder",
     );
 
-    // 3. min_height / max_height in Column
     let mut col_bounds_tree = LayoutTree::new();
     col_bounds_tree.upsert_leaf(
         id(2),

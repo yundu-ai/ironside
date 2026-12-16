@@ -11,7 +11,6 @@ use super::change::{ChangeNotifier, ChangeSubscription, WidgetChanges};
 use super::dispatch;
 use super::reconcile::{BuiltComponent, MountedEntry, Reconciler};
 
-/// Runtime 主结构
 pub struct Runtime {
     id_generator: IdGenerator,
     adapter: ReactiveAdapter,
@@ -23,7 +22,6 @@ pub struct Runtime {
 }
 
 impl Runtime {
-    /// 创建新的 Runtime
     pub fn new() -> Self {
         Self {
             id_generator: IdGenerator::new(),
@@ -36,7 +34,7 @@ impl Runtime {
         }
     }
 
-    /// 挂载根 Component，返回根 WidgetId
+    /// Mounts a root component, unmounting any existing tree first, and returns its `WidgetId`.
     pub fn mount<C: Component>(&mut self, root: C) -> WidgetId {
         self.unmount();
         let (root_id, plan) =
@@ -49,7 +47,7 @@ impl Runtime {
         root_id
     }
 
-    /// 显式卸载根 Component 及其全部后代 Widget，并清理所有 Signal 订阅
+    /// Unmounts the root component and all descendants in post-order, clearing focus and signal subscriptions.
     pub fn unmount(&mut self) {
         self.focused_widget = None;
         let mut unmounted = Vec::new();
@@ -143,17 +141,15 @@ impl Runtime {
         }
     }
 
-    /// 获取当前 Widget Tree 快照
     pub fn widget_tree(&self) -> Option<&WidgetTree> {
         self.widget_tree.as_ref()
     }
 
-    /// 按 WidgetId 查询已挂载的 Widget
     pub fn get_widget(&self, id: WidgetId) -> Option<&Widget> {
         self.widget_tree.as_ref().and_then(|tree| tree.get(id))
     }
 
-    /// 订阅每次 `update()` 刷新后的 Widget 变化通知（无变化时不触发）
+    /// Subscribes to post-`update()` widget changes; not invoked when no changes occurred.
     pub fn subscribe_changes(
         &self,
         listener: impl Fn(&WidgetChanges) + 'static,
@@ -161,22 +157,20 @@ impl Runtime {
         self.change_notifier.subscribe(listener)
     }
 
-    /// 向目标 WidgetId 分发事件，并沿祖先链冒泡（`WindowEvent` 不参与冒泡）
+    /// Dispatches an event to its target widget and bubbles up the ancestor chain (`WindowEvent` does not bubble).
     pub fn dispatch_event(&self, event: Event) -> Result<(), Error> {
         dispatch::dispatch_event(self.widget_tree.as_ref(), &self.mounted, event)
     }
 
-    /// 返回当前聚焦的 `WidgetId`（若有）。
     pub fn focused_widget(&self) -> Option<WidgetId> {
         self.focused_widget
     }
 
-    /// 查询指定 `WidgetId` 当前是否声明为可聚焦。
     pub fn is_focusable(&self, id: WidgetId) -> bool {
         self.mounted.get(&id).is_some_and(|entry| entry.focusable)
     }
 
-    /// 沿 `id -> parent -> ... -> root` 向上查找最近的可聚焦 `WidgetId`。
+    /// Walks upward from `id` (inclusive) to the root and returns the nearest focusable `WidgetId`.
     pub fn nearest_focusable(&self, id: WidgetId) -> Option<WidgetId> {
         let tree = self.widget_tree.as_ref()?;
         let mut current = Some(id);
@@ -190,7 +184,7 @@ impl Runtime {
         None
     }
 
-    /// 设置当前焦点目标；焦点变更时自动向旧焦点派发失焦事件、向新焦点派发聚焦事件。
+    /// Moves focus to `target`, dispatching a blur `FocusEvent` to the previous target and a focus event to the new one.
     pub fn set_focus(&mut self, target: Option<WidgetId>) -> Result<(), Error> {
         if let Some(id) = target {
             if self.get_widget(id).is_none() {
@@ -222,12 +216,12 @@ impl Runtime {
         Ok(())
     }
 
-    /// 按 `WidgetTree` 前序遍历顺序将焦点移动到下一个可聚焦节点（末尾循环到首个）。
+    /// Advances focus to the next focusable widget in pre-order traversal, wrapping from last to first.
     pub fn focus_next(&mut self) -> Option<WidgetId> {
         self.cycle_focus(true)
     }
 
-    /// 按 `WidgetTree` 前序遍历逆序将焦点移动到上一个可聚焦节点（首个循环到末尾）。
+    /// Moves focus to the previous focusable widget in pre-order traversal, wrapping from first to last.
     pub fn focus_prev(&mut self) -> Option<WidgetId> {
         self.cycle_focus(false)
     }
@@ -251,7 +245,8 @@ impl Runtime {
         Some(next)
     }
 
-    /// 路由无显式目标的键盘输入：`Tab` / `Shift+Tab` 执行焦点轮转，其余按键派发给当前焦点节点。
+    /// Routes untargeted keyboard input: `Tab`/`Shift+Tab` cycle focus; other keys dispatch to the
+    /// focused widget (returning `Ok(false)` if none).
     pub fn dispatch_keyboard(&mut self, key: Key, modifiers: Modifiers) -> Result<bool, Error> {
         if matches!(key, Key::Tab) {
             self.cycle_focus(!modifiers.shift);
@@ -291,7 +286,7 @@ impl Runtime {
         }
     }
 
-    /// 刷新并重建所有受 Signal 变化影响的 Widget（包含单轮内由钩子触发的级联更新，并设上限防环）
+    /// Rebuilds all widgets dirtied by signal writes, converging cascading hook updates up to a fixed pass limit.
     pub fn update(&mut self) {
         const MAX_UPDATE_PASSES: usize = 64;
 
@@ -309,7 +304,7 @@ impl Runtime {
                 self.adapter.clear();
                 return;
             };
-            // 按树深度自顶向下排序，保证祖先先于后代重建，避免同一轮刷新中重复构建已被对齐更新或移除的子树。
+            // Rebuild top-down by tree depth so dirty ancestors reconcile or unmount descendants before doomed children can rebuild.
             dirty_ids.sort_by_key(|&id| (tree.depth(id), id.as_u64()));
 
             let mut rebuilt_in_pass = WidgetSet::default();
@@ -337,7 +332,7 @@ impl Runtime {
             return;
         };
 
-        // 先将树状态、依赖订阅、事件处理器与 mounted 表原子提交到一致状态，再触发用户生命周期钩子。
+        // Commit tree, subscriptions, and mounted state before firing lifecycle hooks so hook re-entrancy or panics cannot leave partial state.
         self.adapter.set_dependencies(id, rebuild.deps);
         if let Some(entry) = self.mounted.get_mut(&id) {
             entry.event_handlers = rebuild.event_handlers;

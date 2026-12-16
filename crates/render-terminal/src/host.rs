@@ -1,4 +1,4 @@
-//! 终端输入映射、离线协调器（[`TerminalApp`]）与基于 `crossterm` 的真实 TTY 宿主（[`TerminalHost`]）。
+//! Terminal input mapping, offline [`TerminalApp`] coordinator, and `crossterm`-backed [`TerminalHost`].
 
 use std::cell::RefCell;
 use std::io::{self, Write};
@@ -23,24 +23,28 @@ use crate::color::TerminalColorMode;
 use crate::measurer::TerminalTextMeasurer;
 use crate::renderer::TerminalRenderer;
 
-/// 归一化后的终端输入事件（独立于具体 TTY 库）。
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum TerminalInput {
-    /// 键盘按键按下事件。
-    Key { key: Key, modifiers: Modifiers },
-    /// 鼠标点击事件（终端单元格坐标 `(col, row)`）。
+    Key {
+        key: Key,
+        modifiers: Modifiers,
+    },
+    /// Mouse click at terminal cell coordinates `(col, row)`.
     Click {
         col: u16,
         row: u16,
         button: PointerButton,
     },
-    /// 终端视口尺寸变更事件（列数与行数）。
-    Resize { cols: u16, rows: u16 },
+    Resize {
+        cols: u16,
+        rows: u16,
+    },
 }
 
-/// 将 `crossterm` 原始事件映射为 [`TerminalInput`]；不支持或应忽略的事件返回 `None`。
+/// Maps a `crossterm` event into [`TerminalInput`], returning `None` for unsupported events.
 ///
-/// 仅处理 [`KeyEventKind::Press`] 与 [`MouseEventKind::Down`]，避免 Windows 平台上的重复按键释放事件。
+/// Only [`KeyEventKind::Press`] and [`MouseEventKind::Down`] are accepted to avoid duplicate
+/// key-release events emitted by `crossterm` on Windows.
 pub fn map_crossterm_event(event: CrosstermEvent) -> Option<TerminalInput> {
     match event {
         CrosstermEvent::Key(key_event) => {
@@ -93,10 +97,8 @@ pub fn map_crossterm_event(event: CrosstermEvent) -> Option<TerminalInput> {
     }
 }
 
-/// 纯内存、零 TTY 依赖的终端应用协调器。
-///
-/// 串联 `Runtime`、`LayoutTree(TerminalTextMeasurer)`、`SceneBuilder` 与 `TerminalRenderer`，
-/// 负责将 [`TerminalInput`] 路由到焦点/事件闭环并按需刷新 [`TerminalRenderer`] 画布。
+/// In-memory, TTY-free terminal application coordinator connecting `Runtime`,
+/// `LayoutTree`, `SceneBuilder`, and [`TerminalRenderer`].
 pub struct TerminalApp {
     runtime: Runtime,
     layout: LayoutTree,
@@ -108,7 +110,7 @@ pub struct TerminalApp {
 }
 
 impl TerminalApp {
-    /// 挂载根组件并完成首帧布局与渲染。
+    /// Mounts `root` and renders the initial frame.
     pub fn new<C: Component>(root: C, cols: u16, rows: u16, color_mode: TerminalColorMode) -> Self {
         let mut runtime = Runtime::new();
         let pending_changes = Rc::new(RefCell::new(WidgetChanges::default()));
@@ -145,14 +147,14 @@ impl TerminalApp {
         app
     }
 
-    /// 将焦点移动到下一个可聚焦节点并在触发变更时刷新画面。
+    /// Advances focus to the next focusable widget and flushes the frame if anything changed.
     pub fn focus_next(&mut self) -> Option<ironside_core::types::WidgetId> {
         let next = self.runtime.focus_next();
         self.flush_frame();
         next
     }
 
-    /// 处理一条归一化终端输入事件；若画布已重新渲染则返回 `true`。
+    /// Dispatches a terminal input event; returns `true` when the cell buffer was re-rendered.
     pub fn handle_input(&mut self, input: TerminalInput) -> bool {
         match input {
             TerminalInput::Resize { cols, rows } => {
@@ -196,7 +198,7 @@ impl TerminalApp {
         }
     }
 
-    /// 执行一次 `Runtime::update()`；若产生 Widget 变更则增量同步布局并重绘画面，返回是否重绘。
+    /// Runs `Runtime::update()`, incrementally syncs layout on changes, and returns `true` if re-rendered.
     pub fn flush_frame(&mut self) -> bool {
         self.runtime.update();
         let changes = std::mem::take(&mut *self.pending_changes.borrow_mut());
@@ -219,28 +221,24 @@ impl TerminalApp {
         }
     }
 
-    /// 只读访问底层 [`Runtime`]。
     pub fn runtime(&self) -> &Runtime {
         &self.runtime
     }
 
-    /// 只读访问底层 [`LayoutTree`]。
     pub fn layout(&self) -> &LayoutTree {
         &self.layout
     }
 
-    /// 只读访问底层 [`TerminalRenderer`]。
     pub fn renderer(&self) -> &TerminalRenderer {
         &self.renderer
     }
 
-    /// 返回当前逻辑视口尺寸（列 × 行）。
+    /// Returns the viewport size in cell columns and rows.
     pub const fn viewport(&self) -> Size<f32> {
         self.viewport
     }
 }
 
-/// RAII 终端状态守卫：进入原始模式、备用屏幕与鼠标捕获，作用域退出或 panic 展开时可靠还原。
 struct TtyGuard;
 
 impl TtyGuard {
@@ -273,20 +271,20 @@ impl Drop for TtyGuard {
     }
 }
 
-/// 基于 `crossterm` 的真实 TTY 交互宿主。
+/// Interactive TTY host backed by `crossterm`.
 pub struct TerminalHost;
 
 impl TerminalHost {
-    /// 在当前终端启动交互式事件循环，按 `Esc` 或 `Ctrl+C` 干净退出并恢复终端状态。
+    /// Runs an interactive terminal loop until `Esc` or `Ctrl+C`, restoring terminal state on exit.
     pub fn run<C: Component>(root: C) -> io::Result<()> {
         let (_tx, rx) = mpsc::channel::<()>();
         Self::run_with_wakeup(root, rx, || false)
     }
 
-    /// 启动支持外部异步变更唤醒的终端交互循环（多路复用 TTY 输入与外部内核变更通知）。
+    /// Runs the interactive terminal loop while polling `wakeup_rx` for external state updates.
     ///
-    /// 当外部线程（例如 AI Agent 提交 `Action`）通过通道发送唤醒信号时，主循环立即调用
-    /// `on_external_wake` 同步本地快照并刷新画面，无需用户手动按键。
+    /// When a wakeup signal arrives, `on_external_wake` is invoked; if it returns `true`, the
+    /// runtime is flushed and redrawn without waiting for TTY input.
     pub fn run_with_wakeup<C, F>(
         root: C,
         wakeup_rx: mpsc::Receiver<()>,

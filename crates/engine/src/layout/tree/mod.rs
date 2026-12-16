@@ -11,7 +11,8 @@ use crate::{WidgetIdHasher, WidgetMap, WidgetSet};
 use super::geometry::ComputedGeometry;
 use super::taffy_map::{is_stack_layout, to_taffy_style};
 
-/// 精确 IEEE-754 无舍入误差的半开子树包围盒 `[min_x, max_x) × [min_y, max_y)`。
+// Stores exact [min_x, max_x) × [min_y, max_y) endpoints rather than width/height to avoid
+// IEEE-754 rounding drift in half-open hit-test bounds.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub(crate) struct SubtreeBounds {
     pub(crate) min_x: f32,
@@ -68,10 +69,8 @@ pub(super) struct NodeEntry {
     pub(super) parent_is_stack: bool,
 }
 
-/// 基于 Taffy 的逻辑坐标布局树。
-///
-/// 维护 `WidgetId` 到内部 Taffy 节点的映射，执行 Flex / Stack 布局计算，
-/// 并将每个可达节点的结果累加为全局逻辑坐标 `ComputedGeometry` 与子树包围盒。
+/// Taffy-backed layout tree producing global logical-coordinate `ComputedGeometry` and subtree
+/// bounds for each reachable `WidgetId`.
 pub struct LayoutTree {
     pub(super) taffy: taffy::TaffyTree<NodeContext>,
     pub(super) nodes: WidgetMap<NodeEntry>,
@@ -88,7 +87,7 @@ pub struct LayoutTree {
 }
 
 impl LayoutTree {
-    /// 创建空的布局树（关闭像素取整以保持逻辑坐标精度）。
+    /// Creates an empty layout tree with Taffy pixel rounding disabled to preserve logical-coordinate precision.
     pub fn new() -> Self {
         let mut taffy = taffy::TaffyTree::new();
         taffy.disable_rounding();
@@ -121,7 +120,6 @@ impl LayoutTree {
         }
     }
 
-    /// 插入或更新叶子节点（可选附着样式与待测文本）。
     pub fn upsert_leaf(&mut self, id: WidgetId, style: Option<Style>, text: Option<String>) {
         let context = text.map(|content| NodeContext {
             text: content,
@@ -188,7 +186,8 @@ impl LayoutTree {
         self.structure_changed = true;
     }
 
-    /// 插入或更新容器节点及其有序子节点列表（自动去重并阻止自环/祖先环，保持无环森林不变量）。
+    /// Inserts or updates a container and its ordered children, deduplicating IDs and dropping
+    /// self/ancestor cycles to preserve an acyclic forest.
     pub fn upsert_container(&mut self, id: WidgetId, style: Option<Style>, children: &[WidgetId]) {
         self.text_nodes.remove(&id);
         let new_is_stack = is_stack_layout(style.as_ref());
@@ -283,7 +282,6 @@ impl LayoutTree {
         self.mark_subtree_dirty(id);
     }
 
-    /// 从布局树与内部 Taffy 树中彻底移除节点。
     pub fn remove_node(&mut self, id: WidgetId) {
         self.transparent_aliases.remove(&id);
         let Some(entry) = self.nodes.remove(&id) else {
@@ -318,7 +316,6 @@ impl LayoutTree {
         }
     }
 
-    /// 设置当前布局树的根节点。
     pub fn set_root(&mut self, root: Option<WidgetId>) {
         if self.root != root {
             self.structure_changed = true;
@@ -329,14 +326,12 @@ impl LayoutTree {
         self.root = root;
     }
 
-    /// 获取当前根节点标识。
     pub fn root(&self) -> Option<WidgetId> {
         self.root
     }
 
-    /// 查询节点最近一次计算得到的全局逻辑坐标 `ComputedGeometry`。
-    ///
-    /// 若 `id` 为透明 `WidgetKind::Component` 包装节点，则返回其内部具体布局目标的几何结果。
+    /// Returns the last computed global logical-coordinate geometry for `id`, resolving
+    /// transparent `WidgetKind::Component` aliases to their concrete target.
     pub fn geometry(&self, id: WidgetId) -> Option<ComputedGeometry> {
         self.computed_entry(id).map(|entry| entry.geometry)
     }
@@ -353,12 +348,10 @@ impl LayoutTree {
             .copied()
     }
 
-    /// 当前布局树中注册的节点总数。
     pub fn len(&self) -> usize {
         self.nodes.len()
     }
 
-    /// 布局树是否为空。
     pub fn is_empty(&self) -> bool {
         self.nodes.is_empty()
     }

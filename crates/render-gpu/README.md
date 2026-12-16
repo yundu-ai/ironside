@@ -1,0 +1,61 @@
+# ironside-render-gpu
+
+**English** | [简体中文](README.zh-CN.md)
+
+Hardware-accelerated GPU rendering backend for the [Ironside](https://github.com/yundu-ai/ironside) framework, powered by `wgpu` and `cosmic-text`.
+
+`ironside-render-gpu` sits at **Layer 4** of the Ironside workspace architecture. It depends only on `ironside-core`, `ironside-engine`, `wgpu`, `bytemuck`, `pollster`, and `cosmic-text`, staying decoupled from window creation—surfaces are handed in as `wgpu::SurfaceTarget<'static>` by the platform host.
+
+## Key Capabilities
+
+- **Dual-mode GPU rendering**:
+  - **Headless offscreen mode (`GpuRenderer::new_headless` + `render_to_rgba`)**: Renders a `RenderScene` to an RGBA8 texture and reads back a `HeadlessFrame` for deterministic pixel assertions and CI regression testing.
+  - **Window surface mode (`GpuRenderer::new_with_surface` + `render_to_surface`)**: Presents frames to a host-owned `wgpu::Surface` with automatic recovery on lost/outdated surfaces.
+- **Surface lifecycle & HiDPI scaling**: `SurfaceLifecycle` and `SurfaceState` (`Ready`, `Resizing`, `Lost`, `Paused`) handle window resizing, scale-factor changes, and background pause/resume cleanly.
+- **Text shaping & layout measurement**: `CosmicTextMeasurer` implements `ironside_engine::layout::TextMeasurer`, and `GpuRenderer::register_font_bytes` accepts embedded TTF/OTF font data.
+- **Supported primitives**: Solid rectangles, rounded corners (`corner_radius`), borders, clip regions, text, HiDPI scaling, and headless readback (verified via `Renderer::supports`).
+
+## Public API
+
+| Symbol                              | Role                                                                       |
+| ----------------------------------- | -------------------------------------------------------------------------- |
+| `GpuRenderer`                       | `Renderer` implementation supporting headless and window-surface rendering |
+| `HeadlessFrame`                     | Offscreen RGBA8 pixel buffer with `(x, y)` pixel lookup                    |
+| `SurfaceLifecycle` / `SurfaceState` | GPU surface state machine and HiDPI physical-size tracking                 |
+| `CosmicTextMeasurer`                | `cosmic-text`-backed text measurer for `LayoutTree`                        |
+| `SurfaceTarget`                     | Re-export of `wgpu::SurfaceTarget` for platform host integration           |
+
+## Usage
+
+```rust
+use ironside_core::geometry::{Rect, Size};
+use ironside_core::scene::{Color, DrawCall, RenderScene};
+use ironside_render_gpu::GpuRenderer;
+
+let mut renderer = GpuRenderer::new_headless()?;
+
+let mut scene = RenderScene::new();
+scene.add_draw_call(DrawCall::Rectangle {
+    rect: Rect::new(10.0, 20.0, 40.0, 30.0),
+    color: Color::rgb(220, 40, 80),
+    corner_radius: 4.0,
+    border: None,
+});
+
+let frame = renderer.render_to_rgba(&scene, Size::new(100.0, 80.0), 1.0)?;
+assert_eq!(frame.width, 100);
+assert_eq!(frame.height, 80);
+# Ok::<(), ironside_core::types::Error>(())
+```
+
+## Testing
+
+```bash
+cargo test -p ironside-render-gpu --locked
+```
+
+> **Note for headless Linux environments**: Headless GPU tests require a compatible `wgpu` adapter. On servers or CI runners without a physical GPU, install Mesa's software Vulkan driver (for example `mesa-vulkan-drivers libvulkan1` on Debian/Ubuntu).
+
+## License
+
+Licensed under the [Apache License 2.0](https://github.com/yundu-ai/ironside/blob/main/LICENSE).

@@ -6,12 +6,19 @@ edition.workspace = true
 license.workspace = true
 repository.workspace = true
 rust-version.workspace = true
+readme = "README.md"
+
+[features]
+default = []
+svg = ["dep:roxmltree", "dep:svgtypes"]
 
 [dependencies]
 ironside-core.workspace = true
 ironside-kernel = { workspace = true, features = ["async-handle"] }
 ironside-reactivity.workspace = true
+roxmltree = { version = "0.20", optional = true }
 serde_json.workspace = true
+svgtypes = { version = "0.15", optional = true }
 taffy = "0.16"
 
 [dev-dependencies]

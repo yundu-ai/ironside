@@ -14,10 +14,6 @@ use ironside_engine::runtime::{
 };
 use ironside_reactivity::{Signal, signal};
 
-// ============================================================================
-// Slice 1: 前序绘制顺序 + 纯结构容器与 Empty 零绘制指令
-// ============================================================================
-
 struct PreorderPage;
 
 impl Component for PreorderPage {
@@ -172,14 +168,12 @@ fn structural_containers_empty_and_unstyled_placeholders_emit_zero_draw_calls() 
     let scene = SceneBuilder::build(tree, &layout);
     assert!(scene.draw_calls.is_empty());
 
-    // Pure structural wrappers around one visible leaf emit ONLY that leaf's draw call.
     let root_id = rt.mount(StructuralWithSingleVisibleText);
     let tree = rt.widget_tree().expect("mounted tree");
     let inner_container_id = tree.get(root_id).unwrap().children()[1];
     let text_id = tree.get(inner_container_id).unwrap().children()[0];
 
     layout.sync_widget_tree(tree);
-    // Before compute(), missing geometry safely produces empty scene.
     assert!(SceneBuilder::build(tree, &layout).draw_calls.is_empty());
 
     layout.compute(Size::new(200.0, 120.0), &measurer);
@@ -194,10 +188,6 @@ fn structural_containers_empty_and_unstyled_placeholders_emit_zero_draw_calls() 
         }]
     );
 }
-
-// ============================================================================
-// Slice 2: 视觉属性透传与透明 Component 样式转发
-// ============================================================================
 
 struct VisualAttributesShowcase;
 
@@ -220,7 +210,6 @@ impl Component for VisualAttributesShowcase {
         };
 
         WidgetNode::container(vec![
-            // Border-only container with transparent fill and corner radius
             WidgetNode::container(vec![]).with_style(Style {
                 width: Some(80.0),
                 height: Some(30.0),
@@ -228,7 +217,6 @@ impl Component for VisualAttributesShowcase {
                 corner_radius: Some(6.0),
                 ..Style::empty()
             }),
-            // Text with its own background, border, corner radius, custom color & font_size
             WidgetNode::text("Styled").with_style(Style {
                 background_color: Some(Color::rgb(240, 245, 255)),
                 border: Some(dotted_border),
@@ -237,17 +225,14 @@ impl Component for VisualAttributesShowcase {
                 font_size: Some(18.0),
                 ..Style::empty()
             }),
-            // Text with only custom color -> default font_size (14.0)
             WidgetNode::text("DefaultSize").with_style(Style {
                 color: Some(Color::rgb(10, 150, 30)),
                 ..Style::empty()
             }),
-            // Text with only custom font_size -> default color (black)
             WidgetNode::text("DefaultColor").with_style(Style {
                 font_size: Some(22.0),
                 ..Style::empty()
             }),
-            // Styled placeholder emits Rectangle
             WidgetNode::placeholder("avatar").with_style(Style {
                 width: Some(32.0),
                 height: Some(32.0),
@@ -255,7 +240,6 @@ impl Component for VisualAttributesShowcase {
                 corner_radius: Some(16.0),
                 ..Style::empty()
             }),
-            // Empty text with background emits ONLY its background Rectangle
             WidgetNode::text("").with_style(Style {
                 width: Some(20.0),
                 height: Some(10.0),
@@ -331,7 +315,6 @@ fn visual_attributes_passthrough_covers_border_corner_radius_text_styles_and_pla
                     style: BorderStyle::Dashed,
                 }),
             },
-            // Text background/border emitted BEFORE the Text draw call itself
             DrawCall::Rectangle {
                 rect: layout.geometry(styled_text_id).unwrap().rect,
                 color: Color::rgb(240, 245, 255),
@@ -464,10 +447,6 @@ fn transparent_component_wrapper_forwards_styles_and_emits_inner_draw_calls() {
     );
 }
 
-// ============================================================================
-// Slice 3: Overflow::Clip 裁剪区配对、嵌套裁剪与无视觉子节点剪除冗余裁剪对
-// ============================================================================
-
 struct NestedClipPage;
 
 impl Component for NestedClipPage {
@@ -587,7 +566,6 @@ struct EmptyClipContainers;
 impl Component for EmptyClipContainers {
     fn build(&self, _ctx: &mut BuildContext) -> WidgetNode {
         WidgetNode::container(vec![
-            // Clipped container with no background and no visual children (only nested empty clip)
             WidgetNode::container(vec![
                 WidgetNode::empty(),
                 WidgetNode::text(""),
@@ -604,7 +582,6 @@ impl Component for EmptyClipContainers {
                 overflow: Some(Overflow::Clip),
                 ..Style::empty()
             }),
-            // Clipped container WITH background but NO visual children -> only own Rectangle
             WidgetNode::container(vec![
                 WidgetNode::empty(),
                 WidgetNode::container(vec![]).with_style(Style {
@@ -654,10 +631,6 @@ fn overflow_clip_without_visual_children_omits_redundant_empty_clip_pair() {
         }]
     );
 }
-
-// ============================================================================
-// Slice 4: Signal 响应式更新 → Runtime::update → LayoutTree::sync_changes → SceneBuilder
-// ============================================================================
 
 #[derive(Clone)]
 struct BannerState {
@@ -763,7 +736,6 @@ fn reactive_signal_update_refreshes_layout_and_render_scene() {
         ]
     );
 
-    // Update Signal: grow height 40 -> 80, change text/colors/font_size, enable Overflow::Clip
     state.set(BannerState {
         label: "Active".to_string(),
         height: 80.0,
@@ -866,7 +838,6 @@ fn padded_text_offsets_draw_position_and_invisible_styles_emit_no_redundant_draw
     let text_rect = layout.geometry(text_id).unwrap().rect;
 
     let scene = SceneBuilder::build(tree, &layout);
-    // Invisible child + empty clipped container emit ZERO draw calls or clips; only the padded text emits Rectangle + Text.
     assert_eq!(
         scene.draw_calls,
         vec![
@@ -972,6 +943,93 @@ fn hit_test_event_dispatch_updates_layout_and_rebuilt_render_scene() {
                 text: "Clicks:1".to_string(),
                 color: Color::white(),
                 font_size: 16.0,
+            },
+        ]
+    );
+}
+
+#[test]
+fn scene_builder_emits_image_and_vector_graphic_draw_calls_with_hit_test() {
+    use std::sync::Arc;
+
+    use ironside_core::scene::ImageId;
+    use ironside_core::semantic::{VectorGraphicData, VectorPrimitive};
+
+    struct MediaLeavesPage {
+        graphic: Arc<VectorGraphicData>,
+    }
+
+    impl Component for MediaLeavesPage {
+        fn build(&self, _ctx: &mut BuildContext) -> WidgetNode {
+            WidgetNode::container(vec![
+                WidgetNode::image_with_alt(ImageId::new(7), "Video Frame").with_style(Style {
+                    width: Some(120.0),
+                    height: Some(60.0),
+                    background_color: Some(Color::rgb(10, 20, 30)),
+                    ..Style::empty()
+                }),
+                WidgetNode::vector_graphic(Arc::clone(&self.graphic)).with_style(Style {
+                    width: Some(80.0),
+                    height: Some(40.0),
+                    ..Style::empty()
+                }),
+            ])
+            .with_style(Style {
+                layout: Some(LayoutMode::Flex(FlexLayout::column())),
+                ..Style::empty()
+            })
+        }
+    }
+
+    let graphic = Arc::new(VectorGraphicData {
+        title: "Badge".into(),
+        description: None,
+        view_box: [0.0, 0.0, 80.0, 40.0],
+        primitives: vec![VectorPrimitive::Rect {
+            x: 4.0,
+            y: 4.0,
+            width: 72.0,
+            height: 32.0,
+            fill: Some(Color::rgb(255, 100, 0)),
+            stroke: None,
+            stroke_width: None,
+            label: Some("bg".into()),
+        }],
+    });
+
+    let mut rt = Runtime::new();
+    let root_id = rt.mount(MediaLeavesPage {
+        graphic: Arc::clone(&graphic),
+    });
+    let tree = rt.widget_tree().expect("mounted tree");
+    let children = tree.get(root_id).unwrap().children();
+    let (img_id, vg_id) = (children[0], children[1]);
+
+    let measurer = MonospaceTextMeasurer::fixed(8.0, 16.0);
+    let mut layout = LayoutTree::new();
+    layout.sync_widget_tree(tree);
+    layout.compute(Size::new(200.0, 150.0), &measurer);
+
+    assert_eq!(layout.hit_test(tree, Point::new(10.0, 10.0)), Some(img_id));
+    assert_eq!(layout.hit_test(tree, Point::new(10.0, 70.0)), Some(vg_id));
+
+    let scene = SceneBuilder::build(tree, &layout);
+    assert_eq!(
+        scene.draw_calls,
+        vec![
+            DrawCall::Rectangle {
+                rect: Rect::new(0.0, 0.0, 120.0, 60.0),
+                color: Color::rgb(10, 20, 30),
+                corner_radius: 0.0,
+                border: None,
+            },
+            DrawCall::Image {
+                rect: Rect::new(0.0, 0.0, 120.0, 60.0),
+                image_id: ImageId::new(7),
+            },
+            DrawCall::VectorGraphic {
+                rect: Rect::new(0.0, 60.0, 80.0, 40.0),
+                data: graphic,
             },
         ]
     );

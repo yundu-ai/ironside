@@ -6,13 +6,8 @@ use ironside_reactivity::{Subscription, with_observer};
 
 use crate::{WidgetMap, WidgetSet};
 
-/// 某次组件构建期间自动收集的依赖句柄（对 Runtime 保持不透明）。
 pub(crate) struct TrackedDependencies(Subscription);
 
-/// ADR-002 Reactivity ↔ Runtime Adapter
-///
-/// 隔离 `ironside-reactivity` 细节：在组件构建期间建立观察者作用域，
-/// 托管每个 Widget 的订阅生命周期，并将信号变化转换为对应 Widget 的脏标记。
 pub(crate) struct ReactiveAdapter {
     dirty: Rc<RefCell<WidgetSet>>,
     subscriptions: WidgetMap<Subscription>,

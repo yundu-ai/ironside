@@ -84,7 +84,6 @@ fn signal_write_does_not_rebuild_until_explicit_update() {
         &WidgetKind::Text("count=1".into())
     );
 
-    // Writing to the Signal marks dirty lazily without immediately rebuilding.
     count.set(2);
     assert_eq!(builds.get(), 1);
     assert_eq!(
@@ -92,7 +91,6 @@ fn signal_write_does_not_rebuild_until_explicit_update() {
         &WidgetKind::Text("count=1".into())
     );
 
-    // Explicit update() triggers rebuild and refreshes the WidgetTree snapshot.
     rt.update();
     assert_eq!(builds.get(), 2);
     assert_eq!(
@@ -100,7 +98,6 @@ fn signal_write_does_not_rebuild_until_explicit_update() {
         &WidgetKind::Text("count=2".into())
     );
 
-    // Calling update() again without further writes is a no-op.
     rt.update();
     assert_eq!(builds.get(), 2);
 }
@@ -208,7 +205,6 @@ fn updating_one_signal_rebuilds_only_dependent_sibling_and_ignores_unsubscribed_
     assert_eq!(children.len(), 3);
     let (id_a, id_b, id_static) = (children[0], children[1], children[2]);
 
-    // Writing an unused signal causes zero rebuilds.
     unused_sig.set(1000);
     rt.update();
     assert_eq!(parent_builds.get(), 1);
@@ -216,7 +212,6 @@ fn updating_one_signal_rebuilds_only_dependent_sibling_and_ignores_unsubscribed_
     assert_eq!(b_builds.get(), 1);
     assert_eq!(static_builds.get(), 1);
 
-    // Updating sig_a rebuilds only Sibling A; Parent, Sibling B, and Static stay untouched.
     sig_a.set(11);
     rt.update();
     assert_eq!(parent_builds.get(), 1);
@@ -242,7 +237,6 @@ fn updating_one_signal_rebuilds_only_dependent_sibling_and_ignores_unsubscribed_
         &WidgetKind::Text("static".into())
     );
 
-    // Updating sig_b rebuilds only Sibling B.
     sig_b.set(22);
     rt.update();
     assert_eq!(parent_builds.get(), 1);
@@ -288,7 +282,6 @@ fn multiple_writes_to_same_or_multiple_signals_before_update_rebuild_widget_once
         &WidgetKind::Text("sum=11".into())
     );
 
-    // Multiple writes to both signals before a single update().
     a.set(2);
     a.set(3);
     a.set(4);
@@ -379,8 +372,6 @@ fn ancestor_and_descendants_sharing_signal_rebuild_once_each_top_down() {
     assert_eq!(mid_builds.get(), 1);
     assert_eq!(leaf_builds.get(), 8);
 
-    // Updating the shared signal marks Root, Mid, and all 8 Leaves dirty.
-    // Top-down ordering rebuilds each level exactly once in one pass.
     shared.set(2);
     rt.update();
 
@@ -388,7 +379,6 @@ fn ancestor_and_descendants_sharing_signal_rebuild_once_each_top_down() {
     assert_eq!(mid_builds.get(), 2);
     assert_eq!(leaf_builds.get(), 16);
 
-    // Snapshot reflects new values across all levels.
     let tree = rt.widget_tree().unwrap();
     let root = tree.get(root_id).unwrap();
     assert_eq!(
@@ -404,7 +394,6 @@ fn ancestor_and_descendants_sharing_signal_rebuild_once_each_top_down() {
         tree.get(mid.children()[1]).unwrap().kind(),
         &WidgetKind::Text("leaf=2".into())
     );
-    // Root(1) + inline text(1) + Mid(1) + inline text(1) + 8 Leaves = 12 widgets.
     assert_eq!(tree.len(), 12);
 }
 
@@ -447,12 +436,10 @@ fn conditional_branch_recomputes_dependencies_and_unsubscribes_inactive_signals(
         &WidgetKind::Text("A:1".into())
     );
 
-    // While show_a is true, writing b must not trigger a rebuild.
     b.set(101);
     rt.update();
     assert_eq!(builds.get(), 1);
 
-    // Writing a triggers a rebuild.
     a.set(2);
     rt.update();
     assert_eq!(builds.get(), 2);
@@ -461,7 +448,6 @@ fn conditional_branch_recomputes_dependencies_and_unsubscribes_inactive_signals(
         &WidgetKind::Text("A:2".into())
     );
 
-    // Switch branch to B.
     show_a.set(false);
     rt.update();
     assert_eq!(builds.get(), 3);
@@ -470,7 +456,6 @@ fn conditional_branch_recomputes_dependencies_and_unsubscribes_inactive_signals(
         &WidgetKind::Text("B:101".into())
     );
 
-    // After switching to B, writes to a must no longer trigger rebuilds.
     a.set(3);
     a.set(4);
     rt.update();
@@ -480,7 +465,6 @@ fn conditional_branch_recomputes_dependencies_and_unsubscribes_inactive_signals(
         &WidgetKind::Text("B:101".into())
     );
 
-    // Writes to b now trigger rebuilds.
     b.set(200);
     rt.update();
     assert_eq!(builds.get(), 4);
@@ -489,7 +473,6 @@ fn conditional_branch_recomputes_dependencies_and_unsubscribes_inactive_signals(
         &WidgetKind::Text("B:200".into())
     );
 
-    // Switch back to A: sees latest value of a and stops tracking b.
     show_a.set(true);
     rt.update();
     assert_eq!(builds.get(), 5);
@@ -588,7 +571,6 @@ fn switching_child_component_type_stops_old_child_from_reacting_to_its_signal() 
     assert_eq!(first.builds(), 1);
     assert_eq!(second.builds(), 0);
 
-    // Replace FirstBranchChild with SecondBranchChild via parent rebuild.
     use_first.set(false);
     rt.update();
 
@@ -599,13 +581,11 @@ fn switching_child_component_type_stops_old_child_from_reacting_to_its_signal() 
         &WidgetKind::Text("second:10".into())
     );
 
-    // Writes to first_sig must no longer rebuild the replaced child.
     first_sig.set(999);
     rt.update();
     assert_eq!(first.builds(), 1);
     assert_eq!(second.builds(), 1);
 
-    // Writes to second_sig rebuild only the active second child.
     second_sig.set(20);
     rt.update();
     assert_eq!(first.builds(), 1);
@@ -668,7 +648,6 @@ fn multiple_runtimes_update_independently_with_shared_and_local_signals() {
     let rt1_children = rt1.get_widget(root1).unwrap().children().to_vec();
     let rt2_children = rt2.get_widget(root2).unwrap().children().to_vec();
 
-    // Writing shared signal marks both runtimes dirty, but updating rt1 does not touch rt2.
     shared.set(2);
     rt1.update();
 
@@ -685,7 +664,6 @@ fn multiple_runtimes_update_independently_with_shared_and_local_signals() {
         &WidgetKind::Text("count=1".into())
     );
 
-    // Now updating rt2 catches up independently without affecting rt1.
     rt2.update();
     assert_eq!(rt1_shared_builds.get(), 2);
     assert_eq!(rt2_shared_builds.get(), 2);
@@ -694,7 +672,6 @@ fn multiple_runtimes_update_independently_with_shared_and_local_signals() {
         &WidgetKind::Text("count=2".into())
     );
 
-    // Updating local1 affects only rt1.
     local1.set(11);
     rt2.update();
     assert_eq!(rt1_local_builds.get(), 1);
@@ -773,26 +750,22 @@ fn panic_during_update_preserves_previous_widget_tree_and_subscriptions() {
         &WidgetKind::Text("first:1".into())
     );
 
-    // Trigger a rebuild that partially builds a sibling and then panics.
     trigger_panic.set(true);
     let res = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
         rt.update();
     }));
     assert!(res.is_err());
 
-    // Previous WidgetTree remains intact, old child was not unmounted, aborted sibling never mounted.
     assert_eq!(rt.widget_tree(), Some(&snapshot_before));
     assert_eq!(old.unmounts(), 0);
     assert_eq!(aborted.builds(), 1);
     assert_eq!(aborted.mounts(), 0);
 
-    // Subscription from the aborted sibling was cleaned up on unwind.
     aborted_sibling_sig.set(200);
     rt.update();
     assert_eq!(aborted.builds(), 1);
     assert_eq!(old.builds(), 1);
 
-    // Existing child subscription still works normally after the failed update.
     old_child_sig.set(2);
     rt.update();
     assert_eq!(old.builds(), 2);
@@ -801,7 +774,6 @@ fn panic_during_update_preserves_previous_widget_tree_and_subscriptions() {
         &WidgetKind::Text("first:2".into())
     );
 
-    // Parent subscription also survived the panic and can rebuild cleanly once fixed.
     trigger_panic.set(false);
     rt.update();
     let recovered_child_id = rt.get_widget(root_id).unwrap().children()[0];
@@ -865,7 +837,6 @@ fn panic_in_one_dirty_widget_does_not_lose_other_dirty_widgets_in_same_batch() {
     let second_id = rt.get_widget(root_id).unwrap().children()[1];
     assert_eq!(second_builds.get(), 1);
 
-    // Dirty both siblings; the first panics during update().
     first_panic.set(true);
     second_count.set(99);
     let res = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
@@ -873,7 +844,6 @@ fn panic_in_one_dirty_widget_does_not_lose_other_dirty_widgets_in_same_batch() {
     }));
     assert!(res.is_err());
 
-    // The second sibling's pending dirty state was preserved and applies on the next update().
     rt.update();
     assert_eq!(second_builds.get(), 2);
     assert_eq!(

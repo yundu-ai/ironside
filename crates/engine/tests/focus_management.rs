@@ -75,18 +75,15 @@ fn set_focus_dispatches_blur_then_focus_ignores_duplicate_and_rejects_invalid_id
     assert!(rt.is_focusable(b_id));
     assert!(!rt.is_focusable(root_id));
 
-    // Focus A -> dispatches focused=true to A.
     rt.set_focus(Some(a_id)).unwrap();
     assert_eq!(rt.focused_widget(), Some(a_id));
     assert_eq!(*log.borrow(), vec![format!("a:{a_id:?}:focused=true")]);
 
-    // Setting the same focus is a no-op (no duplicate FocusEvent).
     log.borrow_mut().clear();
     rt.set_focus(Some(a_id)).unwrap();
     assert_eq!(rt.focused_widget(), Some(a_id));
     assert!(log.borrow().is_empty());
 
-    // Invalid WidgetId returns WidgetError and keeps current focus untouched.
     assert!(matches!(
         rt.set_focus(Some(missing)),
         Err(Error::WidgetError(_))
@@ -94,7 +91,6 @@ fn set_focus_dispatches_blur_then_focus_ignores_duplicate_and_rejects_invalid_id
     assert_eq!(rt.focused_widget(), Some(a_id));
     assert!(log.borrow().is_empty());
 
-    // Switch focus A -> B dispatches blur to A, then focus to B.
     rt.set_focus(Some(b_id)).unwrap();
     assert_eq!(rt.focused_widget(), Some(b_id));
     assert_eq!(
@@ -105,7 +101,6 @@ fn set_focus_dispatches_blur_then_focus_ignores_duplicate_and_rejects_invalid_id
         ]
     );
 
-    // Clear focus -> dispatches blur to B; clearing again is a no-op.
     log.borrow_mut().clear();
     rt.set_focus(None).unwrap();
     assert_eq!(rt.focused_widget(), None);
@@ -163,7 +158,6 @@ impl Component for ToggleFocusableChildParent {
 
 #[test]
 fn unmounting_or_disabling_focusable_clears_focused_widget() {
-    // 1. Explicit Runtime::unmount clears focus.
     let mut rt = Runtime::new();
     let log = Rc::new(RefCell::new(Vec::new()));
     let root_id = rt.mount(TwoBoxes {
@@ -176,7 +170,6 @@ fn unmounting_or_disabling_focusable_clears_focused_widget() {
     rt.unmount();
     assert_eq!(rt.focused_widget(), None);
 
-    // 2. Detaching focused subtree via rebuild clears focus.
     let show_child = signal(true);
     let root_id = rt.mount(ConditionalFocusTree {
         show_child: show_child.clone(),
@@ -190,7 +183,6 @@ fn unmounting_or_disabling_focusable_clears_focused_widget() {
     rt.update();
     assert_eq!(rt.focused_widget(), None);
 
-    // 3. Self rebuild becoming non-focusable clears focus.
     let self_focusable = signal(true);
     let self_id = rt.mount(ToggleFocusableSelf {
         focusable: self_focusable.clone(),
@@ -204,7 +196,6 @@ fn unmounting_or_disabling_focusable_clears_focused_widget() {
     assert!(!rt.is_focusable(self_id));
     assert_eq!(rt.focused_widget(), None);
 
-    // 4. Matched child rebuilt by parent becoming non-focusable clears focus.
     let child_focusable = signal(true);
     let parent_id = rt.mount(ToggleFocusableChildParent {
         child_focusable: child_focusable.clone(),
@@ -224,10 +215,6 @@ fn unmounting_or_disabling_focusable_clears_focused_widget() {
     assert!(!rt.is_focusable(matched_child_id));
     assert_eq!(rt.focused_widget(), None);
 }
-
-// ============================================================================
-// Slice 2: focus_next / focus_prev、Tab/Shift+Tab 键盘路由与 nearest_focusable
-// ============================================================================
 
 struct KeyRecordingControl {
     label: &'static str,
@@ -264,8 +251,6 @@ struct NestedFocusForm {
 
 impl Component for NestedFocusForm {
     fn build(&self, _ctx: &mut BuildContext) -> WidgetNode {
-        // Pre-order focusables: [first, second, third]
-        // Non-focusable wrapper & header nodes are skipped.
         WidgetNode::container(vec![
             WidgetNode::text("Header"),
             WidgetNode::component(KeyRecordingControl {
@@ -343,21 +328,18 @@ fn focus_next_prev_and_tab_cycle_focusables_in_preorder_and_route_keyboard_event
     let group_children = rt.get_widget(group_id).unwrap().children().to_vec();
     let second_id = group_children[1];
 
-    // No focus yet -> non-Tab keyboard event returns Ok(false) and fires nothing.
     assert_eq!(
         rt.dispatch_keyboard(Key::Character("a".into()), Modifiers::default()),
         Ok(false)
     );
     assert!(log.borrow().is_empty());
 
-    // Tab cycles forward: None -> first -> second -> third -> first.
     assert_eq!(
         rt.dispatch_keyboard(Key::Tab, Modifiers::default()),
         Ok(true)
     );
     assert_eq!(rt.focused_widget(), Some(first_id));
 
-    // Character, Backspace, Enter route to currently focused widget.
     log.borrow_mut().clear();
     assert_eq!(
         rt.dispatch_keyboard(Key::Character("x".into()), Modifiers::default()),
@@ -380,7 +362,6 @@ fn focus_next_prev_and_tab_cycle_focusables_in_preorder_and_route_keyboard_event
         ]
     );
 
-    // Continue forward cycling via Tab and focus_next.
     assert_eq!(
         rt.dispatch_keyboard(Key::Tab, Modifiers::default()),
         Ok(true)
@@ -393,7 +374,6 @@ fn focus_next_prev_and_tab_cycle_focusables_in_preorder_and_route_keyboard_event
     assert_eq!(rt.focus_next(), Some(first_id));
     assert_eq!(rt.focused_widget(), Some(first_id));
 
-    // Shift+Tab and focus_prev cycle backward with wrap-around.
     let shift = Modifiers {
         shift: true,
         ..Modifiers::default()
@@ -404,14 +384,11 @@ fn focus_next_prev_and_tab_cycle_focusables_in_preorder_and_route_keyboard_event
     assert_eq!(rt.focus_prev(), Some(second_id));
     assert_eq!(rt.focused_widget(), Some(second_id));
 
-    // Starting from unfocused, focus_prev selects the last focusable widget.
     rt.set_focus(None).unwrap();
     assert_eq!(rt.focus_prev(), Some(third_id));
 
-    // Non-focusable header has no focusable ancestor.
     assert_eq!(rt.nearest_focusable(header_id), None);
 
-    // Tree with no focusable widgets clears any programmatic focus and returns None.
     let static_root = rt.mount(NoFocusablePage);
     rt.set_focus(Some(static_root)).unwrap();
     assert_eq!(rt.focus_next(), None);
@@ -434,14 +411,12 @@ fn nearest_focusable_walks_up_from_inline_descendants_and_respects_innermost_foc
     let inner_focusable_id = group_children[1];
     let inner_inline_text_id = rt.get_widget(inner_focusable_id).unwrap().children()[0];
 
-    // Self when already focusable.
     assert_eq!(rt.nearest_focusable(group_id), Some(group_id));
     assert_eq!(
         rt.nearest_focusable(inner_focusable_id),
         Some(inner_focusable_id)
     );
 
-    // Walks up through nested inline nodes to nearest focusable ancestor.
     assert_eq!(rt.nearest_focusable(inline_container_id), Some(group_id));
     assert_eq!(rt.nearest_focusable(deep_inline_text_id), Some(group_id));
     assert_eq!(
@@ -449,10 +424,8 @@ fn nearest_focusable_walks_up_from_inline_descendants_and_respects_innermost_foc
         Some(inner_focusable_id)
     );
 
-    // Missing ID returns None.
     assert_eq!(rt.nearest_focusable(WidgetId::new(9999)), None);
 
-    // Pre-order traversal visits focusable parent before focusable child.
     assert_eq!(rt.focus_next(), Some(group_id));
     assert_eq!(rt.focus_next(), Some(inner_focusable_id));
     assert_eq!(rt.focus_next(), Some(group_id));

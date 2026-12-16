@@ -218,7 +218,6 @@ fn component_outer_style_merges_with_child_style_and_survives_child_rebuild() {
     let card_id = children[0];
     let slot_only_id = children[1];
 
-    // 初始合并：保留子组件自身 background_color / color，应用父级 flex_grow / margin，父级 padding 覆盖子级 padding。
     let card = rt.get_widget(card_id).expect("card");
     assert_eq!(
         card.style(),
@@ -239,7 +238,6 @@ fn component_outer_style_merges_with_child_style_and_survives_child_rebuild() {
         })
     );
 
-    // 仅子组件自身 Signal 变更触发局部重建：父级槽位样式不能丢失。
     let observed = Rc::new(RefCell::new(Vec::<WidgetChanges>::new()));
     let observed_ref = Rc::clone(&observed);
     let _sub = rt.subscribe_changes(move |changes| {
@@ -271,7 +269,6 @@ fn component_outer_style_merges_with_child_style_and_survives_child_rebuild() {
     assert_eq!(notifications[0].rebuilt, HashSet::from([card_id]));
     drop(notifications);
 
-    // 父组件 Signal 更新槽位样式：保持 card_id 不变，更新合并后的外层字段。
     observed.borrow_mut().clear();
     grow.set(3.0);
     rt.update();
@@ -341,7 +338,6 @@ fn direct_wrapper_component_stays_transparent_and_forwards_outer_style_to_inner_
         })
     );
 
-    // Updating the outer style on the wrapper updates the forwarded inner widget style.
     width.set(240.0);
     rt.update();
     let updated_inner = rt.get_widget(inner_id).expect("inner after update");
@@ -422,7 +418,6 @@ fn inline_style_change_updates_snapshot_and_reports_only_changed_nodes_rebuilt()
         observed_ref.borrow_mut().push(changes.clone());
     });
 
-    // 仅变更第一个内联文本的样式（文本内容不变）。
     active.set(true);
     rt.update();
 
@@ -451,7 +446,6 @@ fn inline_style_change_updates_snapshot_and_reports_only_changed_nodes_rebuilt()
     );
     drop(notifications);
 
-    // 移除 Placeholder 的样式（Some -> None）：应更新为 None 并报告 rebuilt。
     observed.borrow_mut().clear();
     show_placeholder_style.set(false);
     rt.update();

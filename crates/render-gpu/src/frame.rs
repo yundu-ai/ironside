@@ -1,4 +1,4 @@
-/// 无头离屏 GPU 渲染回读的 RGBA8 像素帧。
+/// RGBA8 pixel buffer read back from a headless offscreen GPU render.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct HeadlessFrame {
     pub width: u32,
@@ -7,7 +7,7 @@ pub struct HeadlessFrame {
 }
 
 impl HeadlessFrame {
-    /// 读取物理像素坐标 `(x, y)` 处的 `[r, g, b, a]` 值。
+    /// Returns the `[r, g, b, a]` pixel at physical coordinates `(x, y)`. Panics if out of bounds.
     pub fn pixel(&self, x: u32, y: u32) -> [u8; 4] {
         assert!(
             x < self.width && y < self.height,

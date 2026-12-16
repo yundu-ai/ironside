@@ -1,17 +1,22 @@
-//! Ironside 核心引擎：响应式 Runtime、Taffy 布局与 Hit Test、共享 SceneBuilder、
-//! 语义默认渲染映射面（`semantic_surface`）以及内存渲染器。
+//! Ironside core engine: reactive runtime, Taffy layout and hit testing, shared scene builder,
+//! semantic surface projection, and memory renderer.
 
 use std::collections::{HashMap, HashSet};
 use std::hash::{BuildHasherDefault, Hasher};
 
 use ironside_core::types::WidgetId;
 
+pub use ironside_kernel;
+pub use serde_json;
+
 pub mod layout;
+pub mod media;
 pub mod memory_renderer;
 pub mod runtime;
 pub mod semantic_surface;
+#[cfg(feature = "svg")]
+pub mod vector;
 
-/// 针对密集单调 `WidgetId(u64)` 键的轻量零依赖快速哈希器（供 `layout` 与 `runtime` 共享）。
 #[derive(Default)]
 pub(crate) struct WidgetIdHasher(u64);
 
