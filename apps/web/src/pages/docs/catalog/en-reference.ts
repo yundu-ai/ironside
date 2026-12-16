@@ -212,11 +212,11 @@ export const DOC_PAGES_EN_REFERENCE: DocPage[] = [
     order: 8,
     tag: "08 // DECISIONS",
     title: "Architecture Decision Records",
-    summary: "Complete index of ADR-001 through ADR-014 stored under docs/adr/ in the repository.",
+    summary: "Complete index of ADR-001 through ADR-017 stored under docs/adr/ in the repository.",
     sections: [
       {
         id: "adr-catalog",
-        heading: "ADR-001 to ADR-014 index",
+        heading: "ADR-001 to ADR-017 index",
         paragraphs: [
           "Every major architectural boundary in Ironside is recorded in docs/adr/ with rationale, options considered and consequences.",
         ],
@@ -264,6 +264,21 @@ export const DOC_PAGES_EN_REFERENCE: DocPage[] = [
               "ADR-014",
               "External contract standards baseline & 11-crate five-layer workspace topology",
               "docs/adr/0014-external-contract-standards-and-workspace-topology.md",
+            ],
+            [
+              "ADR-015",
+              "App component API, the ironside-widget control library, and widget semantic projection",
+              "docs/adr/0015-app-component-api-and-controls-ownership.md",
+            ],
+            [
+              "ADR-016",
+              "Input event model: pointer lifecycle, wheel, IME, drag and drop, shortcuts, and clipboard",
+              "docs/adr/0016-input-event-model.md",
+            ],
+            [
+              "ADR-017",
+              "Overlay stack, absolute positioning, and anchored placement",
+              "docs/adr/0017-overlay-stack-and-layering.md",
             ],
           ],
         },

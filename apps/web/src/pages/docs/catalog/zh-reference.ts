@@ -184,11 +184,11 @@ export const DOC_PAGES_ZH_REFERENCE: DocPage[] = [
     order: 8,
     tag: "08 // 架构决策",
     title: "架构决策记录（ADR）",
-    summary: "仓库 docs/adr/ 目录下 ADR-001 至 ADR-014 完整架构决策索引。",
+    summary: "仓库 docs/adr/ 目录下 ADR-001 至 ADR-017 完整架构决策索引。",
     sections: [
       {
         id: "adr-catalog",
-        heading: "ADR-001 至 ADR-014 索引",
+        heading: "ADR-001 至 ADR-017 索引",
         paragraphs: ["Ironside 的每一项核心架构边界均在 docs/adr/ 中记录了背景、候选方案取舍与决策影响。"],
         table: {
           headers: ["编号", "决策主题", "源文件"],
@@ -231,6 +231,17 @@ export const DOC_PAGES_ZH_REFERENCE: DocPage[] = [
               "外部接入权威规范基线与 11 包五层 Workspace 拓扑",
               "docs/adr/0014-external-contract-standards-and-workspace-topology.md",
             ],
+            [
+              "ADR-015",
+              "应用开发者组件 API、ironside-widget 控件库与组件语义投影",
+              "docs/adr/0015-app-component-api-and-controls-ownership.md",
+            ],
+            [
+              "ADR-016",
+              "输入事件模型：指针生命周期、滚轮、IME、拖放、快捷键与剪贴板",
+              "docs/adr/0016-input-event-model.md",
+            ],
+            ["ADR-017", "覆盖层栈、绝对定位与锚定定位", "docs/adr/0017-overlay-stack-and-layering.md"],
           ],
         },
       },
