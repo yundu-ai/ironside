@@ -1,9 +1,11 @@
 # ADR-006: Theme 运行时切换与 Dark Mode 自动切换
 
 ## 状态
+
 已批准 - 2026-09-22
 
 ## 背景
+
 Ironside 需要支持运行时主题切换和系统 Dark Mode 自动适配。
 
 ## 决策
@@ -54,6 +56,7 @@ enum ThemeMode {
 ```
 
 **平台检测：**
+
 - Windows: 注册表/系统设置
 - macOS: NSAppearance
 - Linux: GTK 设置/环境变量
@@ -63,12 +66,12 @@ enum ThemeMode {
 
 ### 4. 切换触发点
 
-| 场景 | 触发方式 |
-|------|----------|
-| 应用内切换 | `Runtime::set_theme()` |
-| 系统 Dark Mode 变化 | 平台事件监听 |
-| 应用启动 | 读取保存的偏好 |
-| 用户手动选择 | 应用设置界面 |
+| 场景                | 触发方式               |
+| ------------------- | ---------------------- |
+| 应用内切换          | `Runtime::set_theme()` |
+| 系统 Dark Mode 变化 | 平台事件监听           |
+| 应用启动            | 读取保存的偏好         |
+| 用户手动选择        | 应用设置界面           |
 
 ### 5. 切换影响范围
 
@@ -89,14 +92,15 @@ Theme Change
 
 ### 7. 主题来源
 
-| 来源 | 优先级 | 可覆盖 |
-|------|--------|--------|
-| 应用默认主题 | 1 | 用户偏好 |
-| 用户保存主题 | 2 | 系统 Dark Mode |
-| 系统 Dark Mode | 3 | 应用指定 |
-| 主题插件 | 4 | 运行时指定 |
+| 来源           | 优先级 | 可覆盖         |
+| -------------- | ------ | -------------- |
+| 应用默认主题   | 1      | 用户偏好       |
+| 用户保存主题   | 2      | 系统 Dark Mode |
+| 系统 Dark Mode | 3      | 应用指定       |
+| 主题插件       | 4      | 运行时指定     |
 
 ## 实施计划
+
 1. `ironside-theme` - Theme/DesignTokens 数据结构
 2. 主题切换 Runtime API
 3. 平台 Dark Mode 检测
@@ -104,6 +108,7 @@ Theme Change
 5. 渲染器颜色更新
 
 ## 参考
+
 - Ironside Architecture v0.3.0 第 5.5 章
 - Material Design Theming
 - Apple Human Interface Guidelines

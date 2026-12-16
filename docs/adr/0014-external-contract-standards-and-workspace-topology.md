@@ -23,15 +23,15 @@
 
 任何新增外部接口（Agent、CLI、Plugin、远端网关）必须先落入对应权威规范，并配套“协议行为 + 机器可读契约校验 + 真实输入输出实例回归”三层测试，禁止设计无规范的私有临时格式：
 
-| 外部接入边界 | 冻结权威规范基线 | 分阶段落地 |
-|---|---|---|
-| 通用数据契约（`Action` 入参/出参、`Custom` 节点、`Plugin Manifest`、CLI JSON） | **JSON Schema Draft 2020-12**（采用标准 validator，同步验证 meta-schema 与真实实例） | 首版（阶段 1） |
-| 本地 IPC 与外部 Agent 接入 | **JSON-RPC 2.0** + **Model Context Protocol (MCP)**（锁定规范版本日期） | 首版（阶段 1） |
-| 语义树、媒体轨道与增量补丁 | **WAI-ARIA 1.2/1.3** + **WHATWG HTML Elements 语义分类** + **W3C WebVTT** + **RFC 6902（JSON Patch）** | 首版（阶段 1，媒体 Provider 阶段 2） |
-| CLI 命令行接口 | **POSIX / GNU 约定** + **clig.dev** + 标准退出码 + `--json`（受 JSON Schema 约束，`stdout` 仅输出数据） | 首版（阶段 1） |
-| 审计与跨边界链路追踪 | **W3C Trace Context**（`traceparent`）+ **OpenTelemetry** 语义约定 | 首版预留字段，逐步接入 |
-| HTTP / SSE 远端接入网关 | **RFC 9110** + **OpenAPI（锁定 3.1/3.2.1 工具链基线）** + **RFC 9457**（Problem Details）+ **WHATWG SSE** | 按需启用（阶段 2+） |
-| 运行期跨语言沙箱插件 | **WebAssembly Component Model + WIT (WASI Preview 2)** + **SemVer 2.0.0** + **SPDX** | 按需启用（阶段 2+） |
+| 外部接入边界                                                                   | 冻结权威规范基线                                                                                          | 分阶段落地                           |
+| ------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------- | ------------------------------------ |
+| 通用数据契约（`Action` 入参/出参、`Custom` 节点、`Plugin Manifest`、CLI JSON） | **JSON Schema Draft 2020-12**（采用标准 validator，同步验证 meta-schema 与真实实例）                      | 首版（阶段 1）                       |
+| 本地 IPC 与外部 Agent 接入                                                     | **JSON-RPC 2.0** + **Model Context Protocol (MCP)**（锁定规范版本日期）                                   | 首版（阶段 1）                       |
+| 语义树、媒体轨道与增量补丁                                                     | **WAI-ARIA 1.2/1.3** + **WHATWG HTML Elements 语义分类** + **W3C WebVTT** + **RFC 6902（JSON Patch）**    | 首版（阶段 1，媒体 Provider 阶段 2） |
+| CLI 命令行接口                                                                 | **POSIX / GNU 约定** + **clig.dev** + 标准退出码 + `--json`（受 JSON Schema 约束，`stdout` 仅输出数据）   | 首版（阶段 1）                       |
+| 审计与跨边界链路追踪                                                           | **W3C Trace Context**（`traceparent`）+ **OpenTelemetry** 语义约定                                        | 首版预留字段，逐步接入               |
+| HTTP / SSE 远端接入网关                                                        | **RFC 9110** + **OpenAPI（锁定 3.1/3.2.1 工具链基线）** + **RFC 9457**（Problem Details）+ **WHATWG SSE** | 按需启用（阶段 2+）                  |
+| 运行期跨语言沙箱插件                                                           | **WebAssembly Component Model + WIT (WASI Preview 2)** + **SemVer 2.0.0** + **SPDX**                      | 按需启用（阶段 2+）                  |
 
 ## Considered Options
 

@@ -1,4 +1,4 @@
-<p>
+<p style="margin: 0 auto; text-align: center;">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/assets/brand/ironside-logo-dark.svg">
     <source media="(prefers-color-scheme: light)" srcset="docs/assets/brand/ironside-logo-light.svg">
@@ -26,16 +26,16 @@ Ironside is a **Rust-first, zero-Web-runtime, cross-platform application and hyb
 
 ## Target Platforms
 
-| Platform | Status | Renderer |
-|----------|--------|----------|
+| Platform             | Status       | Renderer                        |
+| -------------------- | ------------ | ------------------------------- |
 | Headless / CLI / MCP | Experimental | Agent Kernel + Protocol Adapter |
-| Windows | Experimental | GPU / Native |
-| macOS | Experimental | GPU / Native |
-| Linux | Experimental | GPU / Native |
-| Android | Experimental | GPU / Native |
-| iOS | Experimental | GPU / Native |
-| HarmonyOS | Experimental | GPU / ArkUI |
-| Terminal | Experimental | Terminal Cell |
+| Windows              | Experimental | GPU / Native                    |
+| macOS                | Experimental | GPU / Native                    |
+| Linux                | Experimental | GPU / Native                    |
+| Android              | Experimental | GPU / Native                    |
+| iOS                  | Experimental | GPU / Native                    |
+| HarmonyOS            | Experimental | GPU / ArkUI                     |
+| Terminal             | Experimental | Terminal Cell                   |
 
 ## Project Structure
 

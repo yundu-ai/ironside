@@ -8,7 +8,7 @@
 > **仓库策略：** Monorepo + Cargo Workspace + 独立 Crate 发布\
 > **适用范围：** Ironside 官方核心项目及其社区扩展
 
-------------------------------------------------------------------------
+---
 
 ## 1. 项目定位
 
@@ -20,15 +20,15 @@ Ironside 不应只是一个封闭的 UI 框架。其基础模块应具备独立�
 
 ### 1.1 官方目标环境
 
-| 环境类别 | 目标平台 | 主要 Host / 系统接入 | 默认呈现策略 |
-|---|---|---|---|
-| Desktop | Windows | Rust + Win32 / 必要平台绑定 | GPU 自绘，可选原生控件 |
-| Desktop | macOS | Rust + AppKit / Objective-C 桥接 | GPU 自绘，可选原生控件 |
-| Desktop | Linux | Rust + Wayland / X11 | GPU 自绘，可选 GTK 等原生控件 |
-| Mobile | Android | Rust + NDK / JNI 或必要 Java/Kotlin 桥接 | GPU 自绘，可选 Android Views |
-| Mobile | iOS | Rust + UIKit / Objective-C 或 Swift 桥接 | GPU 自绘，可选 UIKit 控件 |
-| Mobile | HarmonyOS | Rust + NAPI / FFI，最小必要 ArkTS / ArkUI 胶水 | GPU 自绘与 ArkUI 原生控件，按能力验证 |
-| Terminal | Terminal / TUI | 终端输入输出与事件接口 | Terminal Cell Renderer |
+| 环境类别 | 目标平台       | 主要 Host / 系统接入                           | 默认呈现策略                          |
+| -------- | -------------- | ---------------------------------------------- | ------------------------------------- |
+| Desktop  | Windows        | Rust + Win32 / 必要平台绑定                    | GPU 自绘，可选原生控件                |
+| Desktop  | macOS          | Rust + AppKit / Objective-C 桥接               | GPU 自绘，可选原生控件                |
+| Desktop  | Linux          | Rust + Wayland / X11                           | GPU 自绘，可选 GTK 等原生控件         |
+| Mobile   | Android        | Rust + NDK / JNI 或必要 Java/Kotlin 桥接       | GPU 自绘，可选 Android Views          |
+| Mobile   | iOS            | Rust + UIKit / Objective-C 或 Swift 桥接       | GPU 自绘，可选 UIKit 控件             |
+| Mobile   | HarmonyOS      | Rust + NAPI / FFI，最小必要 ArkTS / ArkUI 胶水 | GPU 自绘与 ArkUI 原生控件，按能力验证 |
+| Terminal | Terminal / TUI | 终端输入输出与事件接口                         | Terminal Cell Renderer                |
 
 Ironside 的核心组件、状态管理、布局模型、事件语义和业务逻辑以 Rust 实现。HarmonyOS 可以使用最小必要的 ArkTS / ArkUI 胶水连接系统能力，但不应将核心 UI 逻辑迁移到 ArkTS。
 
@@ -67,7 +67,7 @@ Ironside 的核心组件、状态管理、布局模型、事件语义和业务�
 12. **Plugin First-class**：插件拥有正式的 API、生命周期、版本兼容、能力声明、权限授予和故障隔离机制。
 13. **Community Driven**：通过公开 RFC、Issue、PR 和讨论进行治理。
 
-------------------------------------------------------------------------
+---
 
 ## 2. GitHub 仓库与组织策略
 
@@ -82,7 +82,7 @@ Monorepo 解决的是源代码协作、跨模块修改、统一 CI
 
 建议组织结构：
 
-``` text
+```text
 ironside-rs/
 ├── ironside/                 # 核心 Monorepo
 ├── ironside-website/         # 官网（可后续建立）
@@ -185,16 +185,16 @@ ironside/
 默认留在
 Monorepo。只有出现以下情况之一，才考虑把某个模块迁移到独立仓库：
 
--   模块拥有独立的维护团队和发布节奏。
--   模块被大量非 Ironside 项目使用，需要独立治理。
--   模块的 CI、平台矩阵或发布流程与主仓库明显不同。
--   模块需要独立的安全响应或合规流程。
--   仓库规模或协作权限已经成为实际瓶颈。
+- 模块拥有独立的维护团队和发布节奏。
+- 模块被大量非 Ironside 项目使用，需要独立治理。
+- 模块的 CI、平台矩阵或发布流程与主仓库明显不同。
+- 模块需要独立的安全响应或合规流程。
+- 仓库规模或协作权限已经成为实际瓶颈。
 
 迁移 Git 仓库不应改变 Crate 的名称、公共 API 或 crates.io
 包名。仓库位置不是包身份。
 
-------------------------------------------------------------------------
+---
 
 ## 3. Crate 设计与依赖规范
 
@@ -202,12 +202,12 @@ Monorepo。只有出现以下情况之一，才考虑把某个模块迁移到独
 
 每个 Crate 都应具备：
 
--   明确的职责和边界。
--   独立的 `Cargo.toml`。
--   独立的文档和测试。
--   明确的公共 API。
--   自己的依赖清单。
--   可独立构建和发布的能力（若其定位为公开发布包）。
+- 明确的职责和边界。
+- 独立的 `Cargo.toml`。
+- 独立的文档和测试。
+- 明确的公共 API。
+- 自己的依赖清单。
+- 可独立构建和发布的能力（若其定位为公开发布包）。
 
 不要仅为了目录整齐而拆分
 Crate。若两个模块总是一起变化、没有独立使用价值，且拆分会增加复杂度，可以先放在同一个
@@ -343,7 +343,7 @@ ironside-types / ironside-geometry / ironside-reactivity
 
 该图表达逻辑边界。实际 Cargo 依赖应通过 trait、协议 crate、数据传递或 Host 注入避免循环依赖。
 
-------------------------------------------------------------------------
+---
 
 ## 4. Reactivity：共享基础与可选集成
 
@@ -354,28 +354,28 @@ ironside-types / ironside-geometry / ironside-reactivity
 
 它应允许以下使用方式：
 
--   独立 Rust 应用直接使用。
--   CLI 或后台任务使用。
--   其他 GUI 框架通过 Adapter 使用。
--   Ironside Runtime 选择性集成。
--   社区项目基于它构建更高层的状态管理工具。
+- 独立 Rust 应用直接使用。
+- CLI 或后台任务使用。
+- 其他 GUI 框架通过 Adapter 使用。
+- Ironside Runtime 选择性集成。
+- 社区项目基于它构建更高层的状态管理工具。
 
 ### 4.2 独立性要求
 
 `ironside-reactivity`：
 
--   不依赖 `ironside-ui`。
--   不依赖 Renderer 或 Platform。
--   不要求使用 Ironside Component Tree。
--   不要求使用 Ironside Runtime。
--   不要求使用某个特定 UI 框架。
--   应拥有独立测试、文档、示例和发布流程。
+- 不依赖 `ironside-ui`。
+- 不依赖 Renderer 或 Platform。
+- 不要求使用 Ironside Component Tree。
+- 不要求使用 Ironside Runtime。
+- 不要求使用某个特定 UI 框架。
+- 应拥有独立测试、文档、示例和发布流程。
 
 ### 4.3 可选集成方式
 
 建议通过独立 Adapter 或可选 Feature 连接 UI Runtime：
 
-``` text
+```text
 Other Rust Applications
          |
          v
@@ -398,32 +398,32 @@ Other Rust Applications
 
 可研究并评估以下能力：
 
--   Signal / ReadSignal / WriteSignal
--   Memo / Computed
--   Effect
--   Watch
--   Batch
--   Untrack
--   Cleanup
--   Scope
--   Async Resource
+- Signal / ReadSignal / WriteSignal
+- Memo / Computed
+- Effect
+- Watch
+- Batch
+- Untrack
+- Cleanup
+- Scope
+- Async Resource
 
 以上是候选能力，不是已经承诺的稳定 API。
 
 Rust 实现不应机械复制 JavaScript Proxy 模型。应重点设计：
 
--   所有权和生命周期。
--   依赖追踪与订阅关系。
--   单线程 UI 与多线程场景。
--   `Send` / `Sync` 的边界。
--   Effect 调度与清理。
--   批量更新和一致性。
--   Panic、取消和资源释放行为。
+- 所有权和生命周期。
+- 依赖追踪与订阅关系。
+- 单线程 UI 与多线程场景。
+- `Send` / `Sync` 的边界。
+- Effect 调度与清理。
+- 批量更新和一致性。
+- Panic、取消和资源释放行为。
 
 不要为了追求统一而强制所有响应式值都实现
 `Send + Sync`。应根据使用场景评估本地线程与线程安全 API 的取舍。
 
-------------------------------------------------------------------------
+---
 
 ## 5. UI Runtime、Renderer 与 Platform 架构
 
@@ -431,10 +431,10 @@ Rust 实现不应机械复制 JavaScript Proxy 模型。应重点设计：
 
 Ironside 官方规划三类呈现后端：
 
-| Renderer | 职责 | 主要场景 | 默认策略 |
-|---|---|---|---|
-| GPU Renderer | 使用 GPU 绘制 Ironside RenderScene | 桌面与移动端 | 默认 Renderer |
-| Native Renderer | 创建和管理真实操作系统原生控件 | 桌面与移动端 | 按组件或区域选择 |
+| Renderer          | 职责                                     | 主要场景       | 默认策略          |
+| ----------------- | ---------------------------------------- | -------------- | ----------------- |
+| GPU Renderer      | 使用 GPU 绘制 Ironside RenderScene       | 桌面与移动端   | 默认 Renderer     |
+| Native Renderer   | 创建和管理真实操作系统原生控件           | 桌面与移动端   | 按组件或区域选择  |
 | Terminal Renderer | 将组件语义和布局映射为终端 Cell / Buffer | Terminal / TUI | Terminal 环境默认 |
 
 同一组件 API 可以选择不同 Renderer，但不应假设每个组件在每种 Renderer 中都能拥有完全一致的外观、行为或能力。应建立组件能力矩阵，标记完全支持、近似支持、降级和不支持。
@@ -604,21 +604,20 @@ Winit 可以作为部分桌面平台的窗口候选，但不能代替 Ironside P
 
 以下均为候选或研究对象，不在未完成 POC 前视为不可替换的架构承诺：
 
-| 领域 | 候选 | 使用边界 |
-|---|---|---|
-| GPU API | WGPU | 内部后端，不泄漏公共 API |
-| 2D 场景绘制 | Vello | 需验证设备能力和移动端表现 |
-| 路径几何 | Lyon | 可替换的图形基础设施 |
-| 文本排版 | cosmic-text | 需验证 IME、字体和编辑集成 |
-| 窗口 | Winit / 平台原生 Host | 按平台选择，不作为唯一 Host |
-| 无障碍 | AccessKit + 移动平台桥接 | 分平台验证完整能力 |
-| 布局算法 | Taffy 或自研 | 公共 API 必须是 Ironside 自有模型 |
-| Terminal | Ratatui 技术研究 | 不让其类型成为核心组件协议 |
+| 领域        | 候选                     | 使用边界                          |
+| ----------- | ------------------------ | --------------------------------- |
+| GPU API     | WGPU                     | 内部后端，不泄漏公共 API          |
+| 2D 场景绘制 | Vello                    | 需验证设备能力和移动端表现        |
+| 路径几何    | Lyon                     | 可替换的图形基础设施              |
+| 文本排版    | cosmic-text              | 需验证 IME、字体和编辑集成        |
+| 窗口        | Winit / 平台原生 Host    | 按平台选择，不作为唯一 Host       |
+| 无障碍      | AccessKit + 移动平台桥接 | 分平台验证完整能力                |
+| 布局算法    | Taffy 或自研             | 公共 API 必须是 Ironside 自有模型 |
+| Terminal    | Ratatui 技术研究         | 不让其类型成为核心组件协议        |
 
 任何第三方依赖在采用前都必须评估维护状态、许可证、平台覆盖、性能、线程模型、API 稳定性和替换成本。
 
-
-------------------------------------------------------------------------
+---
 
 ## 6. Plugin System：可插拔扩展平台
 
@@ -643,16 +642,16 @@ Ironside 应提供正式的插件系统，使应用开发者、第三方团队�
 
 建议先定义统一插件模型，再逐步开放不同类型的扩展点：
 
-| 插件类别 | 可提供的扩展 | 初始信任级别 | 主要限制 |
-|---|---|---|---|
-| UI / Widget Plugin | Widget、组件工厂、属性面板、应用扩展视图 | 可支持受限运行期插件 | 只能注册到宿主开放的扩展槽位；遵守 Widget / Layout / Accessibility 协议 |
-| Theme / Design Plugin | Theme、Design Tokens、图标、样式预设 | 可支持受限运行期插件 | 不得引入 CSS；资源需声明和校验 |
-| Asset Plugin | 图片、字体、资源格式解码或导入器 | 受限或可信，按执行方式决定 | 解码器应限制资源占用，避免恶意文件导致崩溃或资源耗尽 |
-| Command / Workflow Plugin | 命令、快捷操作、菜单项、上下文动作、工作流 | 可支持受限运行期插件 | 命令需声明权限、输入输出类型和执行策略 |
-| Integration Plugin | 网络服务、数据库、文件格式、外部工具集成 | 可支持受限运行期插件 | 网络、文件系统、凭据等必须通过受控 Host API 访问 |
-| Developer Tool Plugin | Inspector、调试面板、诊断器、代码生成与开发命令 | 优先作为开发工具插件 | 不得默认进入终端用户应用；开发权限与生产权限分离 |
-| Renderer Plugin | 自定义 Render Backend 或绘制能力 | 可信扩展，初期优先静态链接 | 需要线程、GPU 资源、Surface 和生命周期契约；不能由不可信插件直接接管核心呈现链路 |
-| Platform Provider Plugin | 自定义 Platform Host 能力或系统服务适配器 | 可信扩展，初期优先静态链接 | 需要平台 API、FFI 和系统权限；只能在匹配平台加载 |
+| 插件类别                  | 可提供的扩展                                    | 初始信任级别               | 主要限制                                                                         |
+| ------------------------- | ----------------------------------------------- | -------------------------- | -------------------------------------------------------------------------------- |
+| UI / Widget Plugin        | Widget、组件工厂、属性面板、应用扩展视图        | 可支持受限运行期插件       | 只能注册到宿主开放的扩展槽位；遵守 Widget / Layout / Accessibility 协议          |
+| Theme / Design Plugin     | Theme、Design Tokens、图标、样式预设            | 可支持受限运行期插件       | 不得引入 CSS；资源需声明和校验                                                   |
+| Asset Plugin              | 图片、字体、资源格式解码或导入器                | 受限或可信，按执行方式决定 | 解码器应限制资源占用，避免恶意文件导致崩溃或资源耗尽                             |
+| Command / Workflow Plugin | 命令、快捷操作、菜单项、上下文动作、工作流      | 可支持受限运行期插件       | 命令需声明权限、输入输出类型和执行策略                                           |
+| Integration Plugin        | 网络服务、数据库、文件格式、外部工具集成        | 可支持受限运行期插件       | 网络、文件系统、凭据等必须通过受控 Host API 访问                                 |
+| Developer Tool Plugin     | Inspector、调试面板、诊断器、代码生成与开发命令 | 优先作为开发工具插件       | 不得默认进入终端用户应用；开发权限与生产权限分离                                 |
+| Renderer Plugin           | 自定义 Render Backend 或绘制能力                | 可信扩展，初期优先静态链接 | 需要线程、GPU 资源、Surface 和生命周期契约；不能由不可信插件直接接管核心呈现链路 |
+| Platform Provider Plugin  | 自定义 Platform Host 能力或系统服务适配器       | 可信扩展，初期优先静态链接 | 需要平台 API、FFI 和系统权限；只能在匹配平台加载                                 |
 
 不是每种插件都必须在第一版开放。首批建议开放 Command / Workflow、Theme / Asset、受限 UI Extension；Renderer 与 Platform Provider 应在核心协议稳定后再逐步开放。
 
@@ -727,12 +726,12 @@ extension_points = ["app.sidebar", "app.command"]
 
 Ironside 不应把所有插件都绑定到单一加载技术。建议定义统一 Plugin API，再由不同 Loader 提供执行实现：
 
-| 加载方式 | 适用范围 | 优点 | 风险 / 限制 | 建议定位 |
-|---|---|---|---|---|
-| Static / Compile-time | 内建插件、Renderer、Platform Provider、对启动和性能敏感的扩展 | 简单、可静态检查、平台覆盖最直接 | 不能由终端用户独立安装和卸载；更新需重新构建应用 | 第一阶段必须支持 |
-| WASM / WASI Sandbox | 受限第三方插件、命令、业务集成和部分 UI 扩展 | 可定义受限 Host Import、相对清晰的跨平台包边界 | 运行时体积、宿主调用开销、线程/异步/系统能力支持和各平台实现需验证 | 运行期插件首选 POC 方向，不提前承诺全平台 |
-| Native Dynamic Plugin | 可信插件、平台专属高性能扩展 | 可直接使用 Rust / 平台生态，性能与系统能力接近宿主 | 原生代码拥有进程级权限；ABI、编译器、目标平台和依赖兼容复杂；崩溃可影响宿主 | 后期可选，仅面向明确可信插件 |
-| Out-of-process Plugin | 需要更强隔离的系统集成或工具插件 | OS 进程边界有利于故障和权限隔离 | IPC、部署、生命周期和移动平台支持成本较高 | 按平台与场景评估 |
+| 加载方式              | 适用范围                                                      | 优点                                               | 风险 / 限制                                                                 | 建议定位                                  |
+| --------------------- | ------------------------------------------------------------- | -------------------------------------------------- | --------------------------------------------------------------------------- | ----------------------------------------- |
+| Static / Compile-time | 内建插件、Renderer、Platform Provider、对启动和性能敏感的扩展 | 简单、可静态检查、平台覆盖最直接                   | 不能由终端用户独立安装和卸载；更新需重新构建应用                            | 第一阶段必须支持                          |
+| WASM / WASI Sandbox   | 受限第三方插件、命令、业务集成和部分 UI 扩展                  | 可定义受限 Host Import、相对清晰的跨平台包边界     | 运行时体积、宿主调用开销、线程/异步/系统能力支持和各平台实现需验证          | 运行期插件首选 POC 方向，不提前承诺全平台 |
+| Native Dynamic Plugin | 可信插件、平台专属高性能扩展                                  | 可直接使用 Rust / 平台生态，性能与系统能力接近宿主 | 原生代码拥有进程级权限；ABI、编译器、目标平台和依赖兼容复杂；崩溃可影响宿主 | 后期可选，仅面向明确可信插件              |
+| Out-of-process Plugin | 需要更强隔离的系统集成或工具插件                              | OS 进程边界有利于故障和权限隔离                    | IPC、部署、生命周期和移动平台支持成本较高                                   | 按平台与场景评估                          |
 
 WASM / WASI 只是候选插件执行环境，不是 Ironside 的 UI 渲染技术，也不代表支持 Web 应用。沙箱只允许通过受控 Host Import 使用文件、网络、时钟、日志、UI 贡献等能力；不能默认访问宿主文件系统、网络、环境变量、进程或设备。
 
@@ -866,7 +865,7 @@ crates/plugin/
 
 **POC-06：受限运行期插件**。至少验证插件发现、Manifest 校验、API 版本检查、能力请求与拒绝、Extension Registry 注册 / 撤销、插件失败隔离和跨平台构建。若采用 WASM，还必须验证 Host Import 权限边界、资源配额、异步调用与目标平台运行情况。POC 通过前，不将 WASM 或 Native Dynamic Plugin 标记为正式稳定能力。
 
-------------------------------------------------------------------------
+---
 
 ## 7. Cargo Workspace 与依赖管理
 
@@ -875,35 +874,35 @@ crates/plugin/
 根目录使用 Cargo Workspace 统一管理成员 Crate。建议使用 workspace
 继承统一维护常见元数据：
 
-``` toml
+```toml
 [workspace]
 resolver = "2"
 members = [
-    "crates/foundation/ironside-types",
-    "crates/foundation/ironside-geometry",
-    "crates/foundation/ironside-core",
-    "crates/foundation/ironside-reactivity",
-    "crates/component/ironside-component",
-    "crates/component/ironside-widget",
-    "crates/runtime/ironside-runtime",
-    "crates/runtime/ironside-scheduler",
-    "crates/runtime/ironside-events",
-    "crates/layout/ironside-layout",
-    "crates/styling/ironside-style",
-    "crates/styling/ironside-theme",
-    "crates/graphics/ironside-scene",
-    "crates/text/ironside-text",
-    "crates/text/ironside-text-input",
-    "crates/render/ironside-render",
-    "crates/render/ironside-render-gpu",
-    "crates/render/ironside-render-native",
-    "crates/render/ironside-render-terminal",
-    "crates/platform/ironside-platform",
-    "crates/plugin/ironside-plugin-api",
-    "crates/plugin/ironside-plugin-manifest",
-    "crates/plugin/ironside-plugin-runtime",
-    "crates/accessibility/ironside-a11y",
-    "crates/ironside-ui",
+  "crates/foundation/ironside-types",
+  "crates/foundation/ironside-geometry",
+  "crates/foundation/ironside-core",
+  "crates/foundation/ironside-reactivity",
+  "crates/component/ironside-component",
+  "crates/component/ironside-widget",
+  "crates/runtime/ironside-runtime",
+  "crates/runtime/ironside-scheduler",
+  "crates/runtime/ironside-events",
+  "crates/layout/ironside-layout",
+  "crates/styling/ironside-style",
+  "crates/styling/ironside-theme",
+  "crates/graphics/ironside-scene",
+  "crates/text/ironside-text",
+  "crates/text/ironside-text-input",
+  "crates/render/ironside-render",
+  "crates/render/ironside-render-gpu",
+  "crates/render/ironside-render-native",
+  "crates/render/ironside-render-terminal",
+  "crates/platform/ironside-platform",
+  "crates/plugin/ironside-plugin-api",
+  "crates/plugin/ironside-plugin-manifest",
+  "crates/plugin/ironside-plugin-runtime",
+  "crates/accessibility/ironside-a11y",
+  "crates/ironside-ui",
 ]
 
 [workspace.package]
@@ -921,7 +920,7 @@ rust-version = "待项目确定"
 
 Crate 使用 workspace 继承：
 
-``` toml
+```toml
 [package]
 name = "ironside-reactivity"
 version = "0.1.0"
@@ -933,19 +932,19 @@ rust-version.workspace = true
 
 ### 7.2 第三方依赖规范
 
--   优先选择维护活跃、许可证兼容、平台支持清晰的依赖。
--   避免重复引入功能相同的依赖。
--   尽可能在 Workspace 层集中管理共同依赖版本。
--   不要为了统一版本而强行统一无关依赖。
--   新增依赖应说明必要性、许可证和维护状况。
--   核心 Crate 应尽量减少依赖数量。
--   默认 Feature 应保持精简。
--   平台专属依赖应使用 Target-specific Dependencies。
--   可选后端应使用 Optional Dependencies 和 Features。
+- 优先选择维护活跃、许可证兼容、平台支持清晰的依赖。
+- 避免重复引入功能相同的依赖。
+- 尽可能在 Workspace 层集中管理共同依赖版本。
+- 不要为了统一版本而强行统一无关依赖。
+- 新增依赖应说明必要性、许可证和维护状况。
+- 核心 Crate 应尽量减少依赖数量。
+- 默认 Feature 应保持精简。
+- 平台专属依赖应使用 Target-specific Dependencies。
+- 可选后端应使用 Optional Dependencies 和 Features。
 
 示例：
 
-``` toml
+```toml
 [features]
 default = []
 renderer-gpu = ["dep:some-gpu-backend"]
@@ -968,7 +967,7 @@ some-wasm-runtime = { version = "待确定", optional = true }
 
 此处依赖名称和版本仅用于展示 Feature 组织方式，不代表选定了具体第三方库。Renderer Feature 与 Platform Target 必须分开：启用 GPU Renderer 不应隐式启用某个特定操作系统；平台绑定应使用 Target-specific Dependencies 或独立 Platform Crate。Plugin Feature 也必须与 Renderer / Platform Feature 分开；普通应用默认不应被迫引入 Plugin Runtime、WASM Runtime 或原生动态加载器。Native Renderer 的平台绑定由对应 Platform Adapter 提供，不应在通用 Renderer Crate 中引入所有平台 SDK。
 
-------------------------------------------------------------------------
+---
 
 ## 8. 版本管理与发布策略
 
@@ -976,7 +975,7 @@ some-wasm-runtime = { version = "待确定", optional = true }
 
 建议项目初期使用统一版本号，例如：
 
-``` text
+```text
 Ironside 0.1.0
 ├── ironside-core 0.1.0
 ├── ironside-reactivity 0.1.0
@@ -995,7 +994,7 @@ Ironside 0.1.0
 
 当模块边界、API 和维护节奏稳定后，可以按 Crate 独立发布：
 
-``` text
+```text
 ironside-reactivity 1.x
 ironside-layout     1.x
 ironside-render     0.x
@@ -1008,9 +1007,9 @@ ironside-ui         0.x
 
 遵循语义化版本：
 
--   **PATCH**：向后兼容的 Bug 修复、文档修正和内部优化。
--   **MINOR**：向后兼容的新功能和新 API。
--   **MAJOR**：不兼容的公共 API 变更。
+- **PATCH**：向后兼容的 Bug 修复、文档修正和内部优化。
+- **MINOR**：向后兼容的新功能和新 API。
+- **MAJOR**：不兼容的公共 API 变更。
 
 对于 `0.x` 阶段，应明确标记 API 仍可能变化，并在 Release Notes
 中记录破坏性修改。
@@ -1035,13 +1034,13 @@ ironside-ui         0.x
 
 ### 8.5 依赖兼容策略
 
--   公共 Crate 应明确记录其依赖的其他 Ironside Crate 版本范围。
--   发布时优先保证同一兼容版本线的组合可用。
--   不应依赖 Git 分支作为普通用户的长期依赖方式。
--   Git 依赖可用于开发、临时测试和未发布功能验证。
--   发布后的依赖应使用明确的版本约束。
+- 公共 Crate 应明确记录其依赖的其他 Ironside Crate 版本范围。
+- 发布时优先保证同一兼容版本线的组合可用。
+- 不应依赖 Git 分支作为普通用户的长期依赖方式。
+- Git 依赖可用于开发、临时测试和未发布功能验证。
+- 发布后的依赖应使用明确的版本约束。
 
-------------------------------------------------------------------------
+---
 
 ## 9. API 稳定性与兼容性
 
@@ -1049,10 +1048,10 @@ ironside-ui         0.x
 
 每个 Crate 应明确区分：
 
--   稳定公共 API。
--   实验性 API。
--   内部实现。
--   平台专属扩展。
+- 稳定公共 API。
+- 实验性 API。
+- 内部实现。
+- 平台专属扩展。
 
 内部模块不应无意中暴露为公共 API。
 
@@ -1062,11 +1061,11 @@ Feature 应表达清晰、可组合的能力，不应出现大量互相矛盾或
 
 建议：
 
--   默认 Feature 尽可能少。
--   可选 Renderer 使用独立 Feature。
--   平台 Feature 与 Renderer Feature 分开。
--   不要让启用一个普通基础能力就引入整个 UI 框架。
--   文档说明 Feature 之间的兼容关系。
+- 默认 Feature 尽可能少。
+- 可选 Renderer 使用独立 Feature。
+- 平台 Feature 与 Renderer Feature 分开。
+- 不要让启用一个普通基础能力就引入整个 UI 框架。
+- 文档说明 Feature 之间的兼容关系。
 
 ### 9.3 弃用策略
 
@@ -1079,7 +1078,7 @@ Feature 应表达清晰、可组合的能力，不应出现大量互相矛盾或
 
 安全问题、严重缺陷或无法继续维护的情况可以采用例外流程，但必须公开说明原因。
 
-------------------------------------------------------------------------
+---
 
 ## 10. 社区贡献与治理
 
@@ -1087,28 +1086,28 @@ Feature 应表达清晰、可组合的能力，不应出现大量互相矛盾或
 
 建议所有贡献通过核心仓库的公开流程进入：
 
--   GitHub Issues：Bug、功能请求和问题讨论。
--   GitHub Discussions：设计讨论和使用交流。
--   Pull Requests：代码、文档和测试贡献。
--   RFC：架构、公共 API 和重大设计变更。
--   Security Advisory：安全问题的私下报告渠道。
+- GitHub Issues：Bug、功能请求和问题讨论。
+- GitHub Discussions：设计讨论和使用交流。
+- Pull Requests：代码、文档和测试贡献。
+- RFC：架构、公共 API 和重大设计变更。
+- Security Advisory：安全问题的私下报告渠道。
 
 ### 10.2 RFC 流程
 
 以下改动建议必须经过 RFC：
 
--   新增核心 Crate。
--   修改 Crate 依赖层级。
--   修改 Runtime 或 Component Model。
--   引入新的 Renderer 类型。
--   修改 Platform 抽象。
--   对外承诺新的官方目标平台。
--   大范围修改公共 API。
--   改变版本、发布或治理政策。
+- 新增核心 Crate。
+- 修改 Crate 依赖层级。
+- 修改 Runtime 或 Component Model。
+- 引入新的 Renderer 类型。
+- 修改 Platform 抽象。
+- 对外承诺新的官方目标平台。
+- 大范围修改公共 API。
+- 改变版本、发布或治理政策。
 
 建议 RFC 状态：
 
-``` text
+```text
 Draft
   |
   v
@@ -1126,31 +1125,31 @@ Final
 
 RFC 应至少包含：
 
--   背景与问题。
--   目标和非目标。
--   设计方案。
--   API 或架构示例。
--   替代方案。
--   兼容性影响。
--   性能与安全影响。
--   实施计划。
--   未解决的问题。
+- 背景与问题。
+- 目标和非目标。
+- 设计方案。
+- API 或架构示例。
+- 替代方案。
+- 兼容性影响。
+- 性能与安全影响。
+- 实施计划。
+- 未解决的问题。
 
 ### 10.3 Pull Request 规范
 
 PR 应：
 
--   说明修改目的和背景。
--   尽量保持改动范围聚焦。
--   添加或更新测试。
--   更新受影响的文档。
--   说明公共 API 是否发生变化。
--   说明 Feature 和平台支持影响。
--   关联相关 Issue 或 RFC。
+- 说明修改目的和背景。
+- 尽量保持改动范围聚焦。
+- 添加或更新测试。
+- 更新受影响的文档。
+- 说明公共 API 是否发生变化。
+- 说明 Feature 和平台支持影响。
+- 关联相关 Issue 或 RFC。
 
 建议采用 Conventional Commits 风格，例如：
 
-``` text
+```text
 feat(reactivity): add memo support
 fix(layout): correct flex sizing
 docs(core): improve component guide
@@ -1164,37 +1163,37 @@ Commit 格式是推荐规范，不应成为拒绝有价值贡献的无谓门槛�
 
 建议采用以下审查规则：
 
--   所有代码通过 Pull Request 合并。
--   核心架构、公共 API 和安全相关修改需要更严格审查。
--   涉及多个 Crate 的改动应检查依赖边界。
--   平台相关代码应尽可能由熟悉该平台的维护者审查。
--   未解决的重大 Review 意见不得直接合并。
--   维护者应解释拒绝或要求修改的技术理由。
+- 所有代码通过 Pull Request 合并。
+- 核心架构、公共 API 和安全相关修改需要更严格审查。
+- 涉及多个 Crate 的改动应检查依赖边界。
+- 平台相关代码应尽可能由熟悉该平台的维护者审查。
+- 未解决的重大 Review 意见不得直接合并。
+- 维护者应解释拒绝或要求修改的技术理由。
 
 ### 10.5 维护者与决策权
 
 项目初期由核心维护者负责：
 
--   项目方向和 Roadmap。
--   RFC 评审。
--   公共 API 设计。
--   版本发布。
--   安全响应。
--   维护者任命。
+- 项目方向和 Roadmap。
+- RFC 评审。
+- 公共 API 设计。
+- 版本发布。
+- 安全响应。
+- 维护者任命。
 
 随着生态发展，可以建立按领域划分的 Maintainer：
 
--   Foundation Maintainer
--   Reactivity Maintainer
--   Layout Maintainer
--   Runtime Maintainer
--   Renderer Maintainer
--   Platform Maintainer
--   Release Maintainer
+- Foundation Maintainer
+- Reactivity Maintainer
+- Layout Maintainer
+- Runtime Maintainer
+- Renderer Maintainer
+- Platform Maintainer
+- Release Maintainer
 
 维护者权限应基于持续贡献、技术判断和社区协作能力授予，而不是仅依据贡献数量。
 
-------------------------------------------------------------------------
+---
 
 ## 11. 许可证与知识产权
 
@@ -1204,7 +1203,7 @@ Ironside 官方项目采用 **Apache License 2.0**。
 
 所有官方 Crate 默认使用：
 
-``` toml
+```toml
 [package]
 license = "Apache-2.0"
 ```
@@ -1216,11 +1215,11 @@ license = "Apache-2.0"
 
 引入第三方依赖前，应检查：
 
--   许可证类型。
--   是否存在许可证冲突。
--   是否包含额外分发义务。
--   是否存在专利或商标限制。
--   是否适合 Ironside 的分发场景。
+- 许可证类型。
+- 是否存在许可证冲突。
+- 是否包含额外分发义务。
+- 是否存在专利或商标限制。
+- 是否适合 Ironside 的分发场景。
 
 应建立依赖许可证审计流程，并在发布前执行检查。
 
@@ -1229,7 +1228,7 @@ license = "Apache-2.0"
 建议采用 Developer Certificate of
 Origin（DCO）作为初期贡献者来源确认机制，要求贡献者在提交中签署：
 
-``` text
+```text
 Signed-off-by: Contributor Name <email@example.com>
 ```
 
@@ -1238,7 +1237,7 @@ Signed-off-by: Contributor Name <email@example.com>
 Apache-2.0
 包含明确的专利授权条款。项目应保持许可证文本完整，不应自行删改其法律内容。
 
-------------------------------------------------------------------------
+---
 
 ## 12. CI、测试与质量保障
 
@@ -1246,7 +1245,7 @@ Apache-2.0
 
 每个 PR 至少执行：
 
-``` bash
+```bash
 cargo fmt --all -- --check
 cargo check --workspace
 cargo test --workspace
@@ -1258,26 +1257,28 @@ cargo clippy --workspace --all-targets
 
 ### 12.2 测试分层
 
-  测试类型            主要目标
-  ------------------- ----------------------
-  Unit Tests          Crate 内部逻辑
-  API Tests           公共接口和兼容性
-  Integration Tests   多 Crate 协作
-  Renderer Tests      不同后端的行为
-  Platform Tests      平台 API 和生命周期
-  Snapshot Tests      布局、绘制或终端输出
-  Benchmarks          性能和资源使用
-  Examples CI         示例代码持续可编译
+测试类型 主要目标
+
+---
+
+Unit Tests Crate 内部逻辑
+API Tests 公共接口和兼容性
+Integration Tests 多 Crate 协作
+Renderer Tests 不同后端的行为
+Platform Tests 平台 API 和生命周期
+Snapshot Tests 布局、绘制或终端输出
+Benchmarks 性能和资源使用
+Examples CI 示例代码持续可编译
 
 ### 12.3 平台 CI
 
 建议分阶段增加平台测试：
 
--   Linux：初期主要 CI 环境。
--   Windows / macOS：桌面构建和测试。
--   Android / iOS：交叉编译、模拟器和设备测试。
--   HarmonyOS：在具备对应 SDK 和构建环境后建立专项 CI。
--   Terminal：使用伪终端或快照测试验证输出和交互。
+- Linux：初期主要 CI 环境。
+- Windows / macOS：桌面构建和测试。
+- Android / iOS：交叉编译、模拟器和设备测试。
+- HarmonyOS：在具备对应 SDK 和构建环境后建立专项 CI。
+- Terminal：使用伪终端或快照测试验证输出和交互。
 
 不能仅凭交叉编译成功就宣称平台完整支持。正式支持状态还应考虑真实运行、输入、窗口生命周期、无障碍和发布流程。
 
@@ -1285,33 +1286,33 @@ cargo clippy --workspace --all-targets
 
 建议对平台能力使用明确等级：
 
--   **Experimental**：实验性，API 和行为可能变化。
--   **Preview**：主要能力可用，但仍有已知限制。
--   **Stable**：达到正式支持要求。
--   **Deprecated**：不再建议使用，准备移除。
+- **Experimental**：实验性，API 和行为可能变化。
+- **Preview**：主要能力可用，但仍有已知限制。
+- **Stable**：达到正式支持要求。
+- **Deprecated**：不再建议使用，准备移除。
 
 平台支持等级应按 Renderer
 和具体能力分别记录，避免简单地给整个操作系统贴一个过于笼统的标签。
 
-------------------------------------------------------------------------
+---
 
 ## 13. 安全与维护
 
 仓库应提供：
 
--   `SECURITY.md`：漏洞报告流程。
--   `CODE_OF_CONDUCT.md`：社区行为准则。
--   Dependabot 或等效依赖更新机制。
--   定期依赖许可证审计。
--   对不可信输入、FFI、平台桥接和资源释放的安全审查。
--   对插件 Manifest、依赖解析、包解压、签名验证、权限检查和更新机制进行安全审查。
--   对插件沙箱逃逸、资源耗尽、宿主 API 越权、原生插件供应链和恶意更新建立威胁模型。
--   对影响多个 Crate 的安全问题建立协调发布流程。
+- `SECURITY.md`：漏洞报告流程。
+- `CODE_OF_CONDUCT.md`：社区行为准则。
+- Dependabot 或等效依赖更新机制。
+- 定期依赖许可证审计。
+- 对不可信输入、FFI、平台桥接和资源释放的安全审查。
+- 对插件 Manifest、依赖解析、包解压、签名验证、权限检查和更新机制进行安全审查。
+- 对插件沙箱逃逸、资源耗尽、宿主 API 越权、原生插件供应链和恶意更新建立威胁模型。
+- 对影响多个 Crate 的安全问题建立协调发布流程。
 
 安全漏洞不应要求报告者先公开创建
 Issue。应提供私下报告方式，并在确认后协调修复和公告。
 
-------------------------------------------------------------------------
+---
 
 ## 14. 建议的实施阶段与技术验证
 
@@ -1414,7 +1415,7 @@ POC 的顺序应按架构风险而不是控件数量决定：
 
 任何 POC 未通过验收前，不应把对应能力描述为已实现或稳定支持。
 
-------------------------------------------------------------------------
+---
 
 ## 15. 不可违反的架构约束
 
@@ -1451,47 +1452,47 @@ POC 的顺序应按架构风险而不是控件数量决定：
 29. Plugin Runtime、WASM Runtime 和 Native Loader 必须为可选依赖，不得成为普通 Ironside UI 应用的强制依赖。
 30. 插件不得依赖 HTML、CSS、DOM、WebView 或浏览器运行时构建 Ironside UI。
 
-------------------------------------------------------------------------
+---
 
 ## 16. 最终决策记录
 
-| 决策项 | 已确定方案 |
-|---|---|
-| 项目定位 | Rust-first 跨平台混合渲染 UI Framework 与模块化 UI 基础设施生态 |
-| GitHub 策略 | Monorepo |
-| 包管理 | Cargo Workspace |
-| 模块边界 | 独立 Crate，按真实边界拆分 |
-| 发布方式 | Crate 可独立发布 |
-| 早期版本策略 | 统一版本节奏 |
-| 成熟后版本策略 | 允许独立版本 |
-| Reactivity | 共享基础，提供可选集成 |
-| 许可证 | Apache-2.0 |
-| 桌面平台 | Windows / macOS / Linux |
-| 移动平台 | Android / iOS / HarmonyOS |
-| 终端环境 | Terminal / TUI |
-| 默认渲染 | GPU 自绘 |
-| 可选渲染 | 平台原生控件 |
-| 终端渲染 | 独立 Terminal Renderer |
-| 混合机制 | Native View Island + Capability Negotiation |
-| UI 模型 | Ironside 自有 Component / Widget Tree / RenderScene |
-| Layout | 独立 Rust Layout Engine |
-| Styling | Rust 类型化样式与 Theme，不使用 CSS |
-| Text | 独立 Text Engine + IME Protocol |
-| Accessibility | 独立语义树 + 平台桥接 |
-| Web Static Site | 不支持 |
-| Web SSR | 不支持 |
-| Hydration | 不支持 |
-| HTML / CSS / DOM | 官方 UI 核心与 Renderer 禁止 |
-| WebView | 官方 UI 运行时禁止 |
-| 核心语言 | Rust |
-| HarmonyOS 胶水 | 允许最小必要 ArkTS / ArkUI |
-| 技术选型 | WGPU、Vello、cosmic-text、AccessKit 等均先经 POC 验证，不提前锁死 |
-| 插件系统 | 一等能力；编译期静态扩展 + 可选运行期插件 |
-| 插件 API | 独立、最小化、版本化协议；不暴露 Ironside 内部实现 |
-| 插件权限 | Capability-based、Default Deny，由宿主显式授权 |
-| 运行期沙箱 | WASM / WASI 为优先 POC 方向，未验证前不承诺全平台支持 |
-| 原生动态插件 | 非首发必需；仅可信插件，禁止直接依赖 Rust ABI |
-| 插件市场 | 可独立部署的可选分发服务，不是核心 Runtime 依赖 |
+| 决策项           | 已确定方案                                                        |
+| ---------------- | ----------------------------------------------------------------- |
+| 项目定位         | Rust-first 跨平台混合渲染 UI Framework 与模块化 UI 基础设施生态   |
+| GitHub 策略      | Monorepo                                                          |
+| 包管理           | Cargo Workspace                                                   |
+| 模块边界         | 独立 Crate，按真实边界拆分                                        |
+| 发布方式         | Crate 可独立发布                                                  |
+| 早期版本策略     | 统一版本节奏                                                      |
+| 成熟后版本策略   | 允许独立版本                                                      |
+| Reactivity       | 共享基础，提供可选集成                                            |
+| 许可证           | Apache-2.0                                                        |
+| 桌面平台         | Windows / macOS / Linux                                           |
+| 移动平台         | Android / iOS / HarmonyOS                                         |
+| 终端环境         | Terminal / TUI                                                    |
+| 默认渲染         | GPU 自绘                                                          |
+| 可选渲染         | 平台原生控件                                                      |
+| 终端渲染         | 独立 Terminal Renderer                                            |
+| 混合机制         | Native View Island + Capability Negotiation                       |
+| UI 模型          | Ironside 自有 Component / Widget Tree / RenderScene               |
+| Layout           | 独立 Rust Layout Engine                                           |
+| Styling          | Rust 类型化样式与 Theme，不使用 CSS                               |
+| Text             | 独立 Text Engine + IME Protocol                                   |
+| Accessibility    | 独立语义树 + 平台桥接                                             |
+| Web Static Site  | 不支持                                                            |
+| Web SSR          | 不支持                                                            |
+| Hydration        | 不支持                                                            |
+| HTML / CSS / DOM | 官方 UI 核心与 Renderer 禁止                                      |
+| WebView          | 官方 UI 运行时禁止                                                |
+| 核心语言         | Rust                                                              |
+| HarmonyOS 胶水   | 允许最小必要 ArkTS / ArkUI                                        |
+| 技术选型         | WGPU、Vello、cosmic-text、AccessKit 等均先经 POC 验证，不提前锁死 |
+| 插件系统         | 一等能力；编译期静态扩展 + 可选运行期插件                         |
+| 插件 API         | 独立、最小化、版本化协议；不暴露 Ironside 内部实现                |
+| 插件权限         | Capability-based、Default Deny，由宿主显式授权                    |
+| 运行期沙箱       | WASM / WASI 为优先 POC 方向，未验证前不承诺全平台支持             |
+| 原生动态插件     | 非首发必需；仅可信插件，禁止直接依赖 Rust ABI                     |
+| 插件市场         | 可独立部署的可选分发服务，不是核心 Runtime 依赖                   |
 
 ### 16.1 尚待 RFC / POC 决定的事项
 
@@ -1514,7 +1515,7 @@ POC 的顺序应按架构风险而不是控件数量决定：
 
 这些决策应由独立 RFC、可运行原型和平台验证报告确定，而不是仅凭架构图冻结实现细节。
 
-------------------------------------------------------------------------
+---
 
 ## 17. 结语
 

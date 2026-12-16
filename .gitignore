@@ -10,7 +10,7 @@ node_modules/
 .taste-skill/
 .tanstack/
 .cloudflare/
-.scratch/
+# .scratch/
 
 logo-design/
 
@@ -42,4 +42,3 @@ rustc-ice-*.txt
 # IDE
 .idea/
 .vscode/
-crates-publish/

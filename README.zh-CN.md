@@ -26,16 +26,16 @@ Ironside 是一个**面向人类与 AI Agent 双主体的 Rust-first 跨平台�
 
 ## 目标平台
 
-| 平台 | 状态 | Renderer |
-|------|------|----------|
+| 平台                 | 状态         | Renderer                        |
+| -------------------- | ------------ | ------------------------------- |
 | Headless / CLI / MCP | Experimental | Agent Kernel + Protocol Adapter |
-| Windows | Experimental | GPU / Native |
-| macOS | Experimental | GPU / Native |
-| Linux | Experimental | GPU / Native |
-| Android | Experimental | GPU / Native |
-| iOS | Experimental | GPU / Native |
-| HarmonyOS | Experimental | GPU / ArkUI |
-| Terminal | Experimental | Terminal Cell |
+| Windows              | Experimental | GPU / Native                    |
+| macOS                | Experimental | GPU / Native                    |
+| Linux                | Experimental | GPU / Native                    |
+| Android              | Experimental | GPU / Native                    |
+| iOS                  | Experimental | GPU / Native                    |
+| HarmonyOS            | Experimental | GPU / ArkUI                     |
+| Terminal             | Experimental | Terminal Cell                   |
 
 ## 项目结构
 
