@@ -40,7 +40,7 @@ export const zhSite = {
       signalTitle: "Signal 响应式内核",
       signalDesc: "零依赖细粒度状态内核",
       workspaceTitle: "五层扁平工作区",
-      workspaceDesc: "11 个 Crate，严格单向依赖",
+      workspaceDesc: "10 个 Crate，严格单向依赖",
       quickStartTitle: "快速开始",
       quickStartDesc: "运行 Agent CLI、MCP、GPU 与终端示例",
       renderingHeading: "渲染与宿主",
@@ -87,7 +87,7 @@ export const zhSite = {
     linkPlatforms: "目标平台",
     linkQuestions: "常见问题",
     linkGithubRepo: "GitHub 仓库",
-    linkReleaseCli: "发版 CLI",
+    linkReleaseCli: "质量门禁",
     copyright: "© 2026 Ironside · Apache License 2.0",
     trademark: "提及的产品名称与标识归各自所有者所有",
   },
@@ -101,12 +101,13 @@ export const zhSite = {
     ctaPrimary: "阅读文档",
     ctaSecondary: "查看 3D 分层架构",
     zeroRuntimeTitle: "01 // 零 WEB 运行时",
-    zeroRuntimeBody: "11 个 Crate · 5 层单向依赖 · Apache-2.0",
+    zeroRuntimeBody: "10 个 Crate · 5 层单向依赖 · Apache-2.0",
     scrollCue: "向下滚动展开五层引擎架构",
   },
   marquee: {
     top: "AGENT KERNEL · 统一 SEMANTIC TREE · MCP 与 JSON SCHEMA 2020-12 · WGPU · TAFFY 布局 · CROSSTERM CELLBUFFER · ",
-    bottom: "SIGNAL 响应式内核 · RENDERSCENE · WGSL 与 SLANG · 11 个 CRATE · 8 个发布包 · 5 层架构 · RUST EDITION 2024 · ",
+    bottom:
+      "SIGNAL 响应式内核 · RENDERSCENE · WGSL 与 SLANG · 10 个 CRATE · 8 个发布包 · 5 层架构 · RUST EDITION 2024 · ",
   },
   scene: {
     pauseWebgl: "暂停 3D WebGL 场景",
@@ -117,7 +118,7 @@ export const zhSite = {
     badgeToolchain: "Rust 1.85 · Edition 2024",
     title: "Ironside 开发文档",
     summary:
-      "与 11 包 Agent-First 工作区实时同步的 Agent Kernel 与 Semantic Tree 指南、协议适配契约、渲染后端、领域术语表、ADR-001 至 ADR-014 归档与发版工作流。",
+      "与 10 包 Agent-First 框架架构同步的 Agent Kernel 与 Semantic Tree 指南、协议适配契约、渲染后端、领域术语表、ADR-001 至 ADR-014 归档与 CI 质量门禁。",
     searchLabel: "搜索文档",
     searchPlaceholder: "筛选指南、Agent Kernel、Semantic Tree、MCP、WGSL、ADR...",
     fastestStart: "// 最快上手",

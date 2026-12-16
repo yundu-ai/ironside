@@ -86,8 +86,8 @@ fn main() {
     group: "core-architecture",
     order: 2,
     tag: "02 // 工作区架构",
-    title: "十一包五层扁平工作区架构",
-    summary: "按功能域划分的 11 个 Crate，严格遵守自上而下的五层单向依赖，第 4 层彼此零横向耦合。",
+    title: "十包五层扁平工作区架构",
+    summary: "按功能域划分的 10 个框架 Crate，严格遵守自上而下的五层单向依赖，第 4 层彼此零横向耦合。",
     sections: [
       {
         id: "layer-model",
@@ -98,7 +98,12 @@ fn main() {
         table: {
           headers: ["层级", "包含 Crate", "核心职责", "发布到 crates.io"],
           rows: [
-            ["第 1 层", "ironside-reactivity", "零依赖 Signal、ReadSignal、WriteSignal 与 Observer 响应式内核", "是（1/1）"],
+            [
+              "第 1 层",
+              "ironside-reactivity",
+              "零依赖 Signal、ReadSignal、WriteSignal 与 Observer 响应式内核",
+              "是（1/1）",
+            ],
             [
               "第 2 层",
               "ironside-core",
@@ -117,12 +122,7 @@ fn main() {
               "系统窗口与 Native View Island、wgpu + cosmic-text、crossterm CellBuffer、统一 Capability 插件运行时，以及 JSON Schema 2020-12 / MCP / CLI 协议适配层",
               "5 个中的 4 个",
             ],
-            [
-              "第 5 层",
-              "ironside-ui, ironside-xtask",
-              "DesktopHost、移动端 AppController、TodoKernelApp 多端协同示例与 cargo release 一键发版 CLI",
-              "否（0/2）",
-            ],
+            ["第 5 层", "ironside-ui", "DesktopHost、移动端 AppController 与 TodoKernelApp 多端协同示例", "否（0/1）"],
           ],
         },
       },

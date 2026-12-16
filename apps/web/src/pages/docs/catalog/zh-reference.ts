@@ -84,7 +84,8 @@ export const DOC_PAGES_ZH_REFERENCE: DocPage[] = [
     order: 6,
     tag: "06 // 扩展与移动壳",
     title: "插件系统与移动端薄壳",
-    summary: "正式的运行期插件清单协议、与 Agent Kernel 共用的默认拒绝 Capability 模型与移动端 AppController 薄壳桥接。",
+    summary:
+      "正式的运行期插件清单协议、与 Agent Kernel 共用的默认拒绝 Capability 模型与移动端 AppController 薄壳桥接。",
     sections: [
       {
         id: "plugin-runtime",
@@ -121,19 +122,40 @@ export const DOC_PAGES_ZH_REFERENCE: DocPage[] = [
         table: {
           headers: ["术语", "规范定义"],
           rows: [
-            ["Agent Kernel", "模型无关、可无头独立运行的确定性状态与交互核心，维护 Semantic Tree、调度 Action 并执行 Capability 与 Approval 治理。"],
-            ["Semantic Tree", "与布局几何和具体 Renderer 解耦的统一语义真相源，包含 8 大标准语义族，同时服务 AI Agent、无头自动化与无障碍投影。"],
+            [
+              "Agent Kernel",
+              "模型无关、可无头独立运行的确定性状态与交互核心，维护 Semantic Tree、调度 Action 并执行 Capability 与 Approval 治理。",
+            ],
+            [
+              "Semantic Tree",
+              "与布局几何和具体 Renderer 解耦的统一语义真相源，包含 8 大标准语义族，同时服务 AI Agent、无头自动化与无障碍投影。",
+            ],
             ["SemanticKey", "赋予 Semantic Tree 节点的声明式稳定语义路径标识，用于跨刷新与跨会话确定性寻址。"],
-            ["Actor", "向 Agent Kernel 发起观测或操作的主体身份（人类、AI Agent、系统或插件），用于归因、并发控制、鉴权与审计。"],
-            ["Action", "携带类型化 Schema 契约与 Actor 归因的语义操作原语，是驱动 Agent Kernel 状态变更的唯一正式入口。"],
+            [
+              "Actor",
+              "向 Agent Kernel 发起观测或操作的主体身份（人类、AI Agent、系统或插件），用于归因、并发控制、鉴权与审计。",
+            ],
+            [
+              "Action",
+              "携带类型化 Schema 契约与 Actor 归因的语义操作原语，是驱动 Agent Kernel 状态变更的唯一正式入口。",
+            ],
             ["Revision", "每次成功提交 Action 后单调递增的状态版本号，用于乐观并发校验、冲突检测与增量补丁同步。"],
-            ["EditLease", "渲染面为人类正在聚焦编辑的语义节点声明的 TTL 软性租约，防止并发 Action 静默覆盖进行中的人工编辑。"],
+            [
+              "EditLease",
+              "渲染面为人类正在聚焦编辑的语义节点声明的 TTL 软性租约，防止并发 Action 静默覆盖进行中的人工编辑。",
+            ],
             ["Capability", "Agent Kernel 与 Plugin 共用的默认拒绝权限单元，约束可观测语义范围与可执行 Action。"],
             ["Approval", "高风险 Action 触发确认策略时由 Agent Kernel 原生创建的挂起审批单及其裁决状态机。"],
             ["Action Log", "按 Revision 顺序记录的确定性变更与审计日志，支持 NDJSON 离线回放与断线增量追赶。"],
             ["KernelApp", "零界面依赖的语义优先应用定义，封装状态、带契约 Action 处理器及 Semantic Tree 投影。"],
-            ["Protocol Adapter", "位于 Agent Kernel 外围的权威规范接入层（ironside-protocol），负责 JSON Schema 2020-12、MCP 与 CLI 校验映射。"],
-            ["MediaTrack", "附属于音视频语义节点的带时间戳轨道元数据（字幕、章节、音频描述），供 Agent 与终端直接读取。"],
+            [
+              "Protocol Adapter",
+              "位于 Agent Kernel 外围的权威规范接入层（ironside-protocol），负责 JSON Schema 2020-12、MCP 与 CLI 校验映射。",
+            ],
+            [
+              "MediaTrack",
+              "附属于音视频语义节点的带时间戳轨道元数据（字幕、章节、音频描述），供 Agent 与终端直接读取。",
+            ],
             ["VectorGraphic", "由结构化矢量图元与语义元数据组成的图形节点，兼顾跨端渲染与 Agent 语义理解。"],
           ],
         },
@@ -171,7 +193,11 @@ export const DOC_PAGES_ZH_REFERENCE: DocPage[] = [
         table: {
           headers: ["编号", "决策主题", "源文件"],
           rows: [
-            ["ADR-001", "Widget Tree、Layer Tree 与 RenderScene 分离", "docs/adr/001-widget-tree-layer-tree-render-scene.md"],
+            [
+              "ADR-001",
+              "Widget Tree、Layer Tree 与 RenderScene 分离",
+              "docs/adr/001-widget-tree-layer-tree-render-scene.md",
+            ],
             ["ADR-002", "异步响应式模型与独立响应式内核", "docs/adr/002-async-reactivity.md"],
             ["ADR-003", "插件系统技术选型与运行期边界", "docs/adr/003-plugin-system-technology.md"],
             ["ADR-004", "GPU 渲染器按需重绘策略", "docs/adr/004-gpu-renderer-redraw.md"],
@@ -180,11 +206,31 @@ export const DOC_PAGES_ZH_REFERENCE: DocPage[] = [
             ["ADR-007", "与现有 Rust 及跨平台 UI 框架对比", "docs/adr/007-comparison-with-existing-frameworks.md"],
             ["ADR-008", "PoC 概念验证计划", "docs/adr/008-poc-validation-plan.md"],
             ["ADR-009", "自包含样式化 Widget 树模型", "docs/adr/0009-self-contained-styled-widget-tree.md"],
-            ["ADR-010", "渲染器宿主边界与终端后端协议", "docs/adr/0010-renderer-host-boundaries-and-terminal-backend.md"],
-            ["ADR-011", "Native Island Z-order 合成与移动端 AppController", "docs/adr/0011-native-island-zorder-and-mobile-app-controller.md"],
-            ["ADR-012", "9 包扁平工作区收敛整合（已由 ADR-014 演进替代）", "docs/adr/0012-flat-workspace-consolidation.md"],
-            ["ADR-013", "Agent-First 无头确定性内核、统一语义树与 Sans-I/O 并发模型", "docs/adr/0013-agent-first-headless-kernel-and-semantic-tree.md"],
-            ["ADR-014", "外部接入权威规范基线与 11 包五层 Workspace 拓扑", "docs/adr/0014-external-contract-standards-and-workspace-topology.md"],
+            [
+              "ADR-010",
+              "渲染器宿主边界与终端后端协议",
+              "docs/adr/0010-renderer-host-boundaries-and-terminal-backend.md",
+            ],
+            [
+              "ADR-011",
+              "Native Island Z-order 合成与移动端 AppController",
+              "docs/adr/0011-native-island-zorder-and-mobile-app-controller.md",
+            ],
+            [
+              "ADR-012",
+              "9 包扁平工作区收敛整合（已由 ADR-014 演进替代）",
+              "docs/adr/0012-flat-workspace-consolidation.md",
+            ],
+            [
+              "ADR-013",
+              "Agent-First 无头确定性内核、统一语义树与 Sans-I/O 并发模型",
+              "docs/adr/0013-agent-first-headless-kernel-and-semantic-tree.md",
+            ],
+            [
+              "ADR-014",
+              "外部接入权威规范基线与 11 包五层 Workspace 拓扑",
+              "docs/adr/0014-external-contract-standards-and-workspace-topology.md",
+            ],
           ],
         },
       },
@@ -208,14 +254,16 @@ export const DOC_PAGES_ZH_REFERENCE: DocPage[] = [
     slug: "release",
     group: "reference",
     order: 9,
-    tag: "09 // 门禁与发布",
-    title: "CI 质量门禁与 cargo release",
-    summary: "本地一键复现全量工作区质量门禁，并按拓扑顺序发布 8 个核心 Crate。",
+    tag: "09 // 质量门禁",
+    title: "CI 质量门禁与发布包清单",
+    summary: "在本地复现全量工作区质量门禁，并了解按拓扑顺序发布到 crates.io 的 8 个核心 Crate。",
     sections: [
       {
         id: "quality-gates",
         heading: "提交前必跑质量门禁",
-        paragraphs: ["Linux 与 Windows 平台门控 Native View Island 代码通过三目标 Clippy 与全量测试、示例构建及前端门禁一并校验。"],
+        paragraphs: [
+          "Linux 与 Windows 平台门控 Native View Island 代码通过三目标 Clippy 与全量测试、示例构建及前端门禁一并校验。",
+        ],
         code: {
           filename: "ci-gates.sh",
           lang: "bash",
@@ -228,19 +276,16 @@ cargo build -p ironside-ui --examples --locked`,
         },
       },
       {
-        id: "release-cli",
-        heading: "自动化发版 CLI（crates/xtask）",
+        id: "published-crates",
+        heading: "crates.io 发布包清单",
         paragraphs: [
-          "零外部依赖的 ironside-xtask 统一编排版本号升级、Cargo.lock 同步、全量质量门禁与 GitHub Actions 发布流程，按拓扑顺序自动发布 8 个核心 Crate：ironside-reactivity、ironside-core、ironside-kernel、ironside-engine、ironside-platform、ironside-render-gpu、ironside-render-terminal 与 ironside-protocol；ironside-plugins、ironside-ui 与 ironside-xtask 通过 publish = false 跳过。",
+          "8 个核心 Crate 按分层拓扑顺序发布至 crates.io：ironside-reactivity、ironside-core、ironside-kernel、ironside-engine、ironside-platform、ironside-render-gpu、ironside-render-terminal 与 ironside-protocol；ironside-plugins 与 ironside-ui 通过 publish = false 保持工作区内部使用。",
         ],
         code: {
-          filename: "release.sh",
+          filename: "package-check.sh",
           lang: "bash",
-          code: `# 本地演练（升级版本、同步锁文件、执行全量门禁与打包干跑，结束后自动还原）
-cargo release 0.4.1 --dry-run
-
-# 正式发布（改版本 -> 全量门禁 -> commit -> 打 v0.4.1 标签 -> 推送触发 GitHub Actions）
-cargo release 0.4.1 --push`,
+          code: `# 校验全部可发布 Crate 的 crates.io 打包完整性
+cargo publish --workspace --dry-run --locked`,
         },
       },
     ],

@@ -2,16 +2,19 @@
   "name": "@ironside/web",
   "version": "0.0.1",
   "description": "Ironside Rust-first cross-platform UI framework website and documentation portal",
+  "keywords": [],
+  "license": "Apache-2.0",
+  "author": "CyrusDoyle",
+  "type": "module",
   "scripts": {
     "dev": "vite --host --open",
     "build": "vite build",
     "preview": "vite preview --host --port 3000",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run"
+    "test": "vitest run",
+    "fmt": "oxfmt",
+    "lint:fix": "oxlint --fix ."
   },
-  "keywords": [],
-  "author": "CyrusDoyle",
-  "license": "Apache-2.0",
   "dependencies": {
     "@base-ui/react": "catalog:",
     "@fontsource-variable/geist": "catalog:",
@@ -59,6 +62,5 @@
   "engines": {
     "node": ">=26"
   },
-  "packageManager": "pnpm@12.29.0",
-  "type": "module"
+  "packageManager": "pnpm@12.29.0"
 }

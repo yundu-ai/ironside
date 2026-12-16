@@ -40,7 +40,7 @@ export const enSite = {
       signalTitle: "Signal reactivity",
       signalDesc: "Zero-dependency state kernel",
       workspaceTitle: "Five-layer workspace",
-      workspaceDesc: "11 crates, unidirectional deps",
+      workspaceDesc: "10 crates, unidirectional deps",
       quickStartTitle: "Quick start",
       quickStartDesc: "Run Agent CLI, MCP, GPU & TUI demos",
       renderingHeading: "Rendering",
@@ -87,7 +87,7 @@ export const enSite = {
     linkPlatforms: "Platforms",
     linkQuestions: "Questions",
     linkGithubRepo: "GitHub repository",
-    linkReleaseCli: "Release CLI",
+    linkReleaseCli: "Quality gates",
     copyright: "© 2026 Ironside · Apache License 2.0",
     trademark: "Product names and logos are trademarks of their owners",
   },
@@ -101,12 +101,13 @@ export const enSite = {
     ctaPrimary: "Read the docs",
     ctaSecondary: "Inspect 3D architecture",
     zeroRuntimeTitle: "01 // ZERO WEB RUNTIME",
-    zeroRuntimeBody: "11 crates · 5 strict layers · Apache-2.0",
+    zeroRuntimeBody: "10 crates · 5 strict layers · Apache-2.0",
     scrollCue: "SCROLL TO EXPLODE 5-LAYER ENGINE",
   },
   marquee: {
     top: "AGENT KERNEL · SEMANTIC TREE · MCP & JSON SCHEMA 2020-12 · WGPU · TAFFY LAYOUT · CROSSTERM CELLBUFFER · ",
-    bottom: "SIGNAL REACTIVITY · RENDERSCENE · WGSL & SLANG · 11 CRATES · 8 PUBLISHED · 5 LAYERS · RUST EDITION 2024 · ",
+    bottom:
+      "SIGNAL REACTIVITY · RENDERSCENE · WGSL & SLANG · 10 CRATES · 8 PUBLISHED · 5 LAYERS · RUST EDITION 2024 · ",
   },
   scene: {
     pauseWebgl: "Pause 3D WebGL scene",
@@ -117,7 +118,7 @@ export const enSite = {
     badgeToolchain: "Rust 1.85 · Edition 2024",
     title: "Ironside documentation",
     summary:
-      "Agent Kernel and Semantic Tree guides, protocol adapter contracts, rendering backends, domain glossary, ADR-001 to ADR-014 archive and release workflows synced with the 11-crate workspace.",
+      "Agent Kernel and Semantic Tree guides, protocol adapter contracts, rendering backends, domain glossary, ADR-001 to ADR-014 archive and CI gates synced with the 10-crate architecture.",
     searchLabel: "Search documentation",
     searchPlaceholder: "Filter guides, Agent Kernel, Semantic Tree, MCP, WGSL, ADR...",
     fastestStart: "// FASTEST START",
@@ -132,8 +133,7 @@ export const enSite = {
       reference: "Reference",
     },
     emptyTitle: "No matching guides",
-    emptyDescription:
-      'No documentation page matched "{{query}}". Clear the search or switch back to All groups.',
+    emptyDescription: 'No documentation page matched "{{query}}". Clear the search or switch back to All groups.',
     resetFilter: "Reset filter",
     sectionsCount: "{{count}} sections",
     notFoundHeading: "Documentation page not found",

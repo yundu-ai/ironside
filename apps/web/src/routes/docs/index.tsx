@@ -9,7 +9,7 @@ export const Route = createFileRoute("/docs/")({
       {
         name: "description",
         content:
-          "Agent Kernel, Semantic Tree, protocol adapters, 11-crate five-layer workspace reference, GPU and Terminal backends, glossary and ADR-001 to ADR-014 for Ironside v0.4.0.",
+          "Agent Kernel, Semantic Tree, protocol adapters, 10-crate five-layer workspace reference, GPU and Terminal backends, glossary and ADR-001 to ADR-014 for Ironside v0.4.0.",
       },
     ],
   }),

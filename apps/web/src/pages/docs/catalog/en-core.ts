@@ -89,9 +89,9 @@ fn main() {
     group: "core-architecture",
     order: 2,
     tag: "02 // WORKSPACE",
-    title: "Five-Layer 11-Crate Workspace",
+    title: "Five-Layer 10-Crate Architecture",
     summary:
-      "Eleven crates organized by functional domain with strict five-layer unidirectional dependencies and zero lateral Layer 4 coupling.",
+      "Ten framework crates organized by functional domain with strict five-layer unidirectional dependencies and zero lateral Layer 4 coupling.",
     sections: [
       {
         id: "layer-model",
@@ -128,9 +128,9 @@ fn main() {
             ],
             [
               "Layer 5",
-              "ironside-ui, ironside-xtask",
-              "DesktopHost, mobile AppController, TodoKernelApp multi-surface examples and cargo release CLI",
-              "No (0/2)",
+              "ironside-ui",
+              "DesktopHost, mobile AppController, and TodoKernelApp multi-surface examples",
+              "No (0/1)",
             ],
           ],
         },
@@ -179,14 +179,42 @@ fn main() {
         table: {
           headers: ["Family", "Coverage", "Highlights"],
           rows: [
-            ["Document & Landmarks", "App regions, navigation, headings, banners", "Stable structural outline for summaries"],
+            [
+              "Document & Landmarks",
+              "App regions, navigation, headings, banners",
+              "Stable structural outline for summaries",
+            ],
             ["Text & Inline", "Paragraphs, code, links, status badges", "Direct semantic text extraction"],
-            ["Structured Data", "Lists, tables, trees, key-value records", "Collection collapse + paginated subtree queries"],
-            ["Forms & Interactive", "Buttons, inputs, toggles, selects, sliders", "Typed Actions + EditLease focus protection"],
-            ["Overlays & Live", "Dialogs, popovers, toasts, live alerts", "Priority announcements and approval surfaces"],
-            ["Media & MediaTrack", "Audio/video nodes + timed WebVTT tracks", "Agent & Terminal readable captions/chapters"],
-            ["VectorGraphic & Canvas", "Structured vector primitives + metadata", "Inspectable icons & charts across renderers"],
-            ["Island & Custom", "Native View Island + schema-typed Custom", "Bounded host interop with Draft 2020-12 contracts"],
+            [
+              "Structured Data",
+              "Lists, tables, trees, key-value records",
+              "Collection collapse + paginated subtree queries",
+            ],
+            [
+              "Forms & Interactive",
+              "Buttons, inputs, toggles, selects, sliders",
+              "Typed Actions + EditLease focus protection",
+            ],
+            [
+              "Overlays & Live",
+              "Dialogs, popovers, toasts, live alerts",
+              "Priority announcements and approval surfaces",
+            ],
+            [
+              "Media & MediaTrack",
+              "Audio/video nodes + timed WebVTT tracks",
+              "Agent & Terminal readable captions/chapters",
+            ],
+            [
+              "VectorGraphic & Canvas",
+              "Structured vector primitives + metadata",
+              "Inspectable icons & charts across renderers",
+            ],
+            [
+              "Island & Custom",
+              "Native View Island + schema-typed Custom",
+              "Bounded host interop with Draft 2020-12 contracts",
+            ],
           ],
         },
       },

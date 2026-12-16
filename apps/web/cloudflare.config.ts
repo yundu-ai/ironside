@@ -1,7 +1,7 @@
 import { bindings, defineConfig } from "cf/config"
 
 const LOCAL_SITE_URL = "http://localhost:3000"
-const PROD_DOMAIN = "ironside.yunduapi.dev"
+const PROD_DOMAIN = "ironside.rs"
 const PROD_SITE_URL = `https://${PROD_DOMAIN}`
 const GITHUB_REPO_SLUG = "yundu-ai/ironside"
 
@@ -10,9 +10,9 @@ export default defineConfig(({ mode }) => {
 
   return {
     worker: {
-      name: "ironside-web",
+      name: "ironside-rs",
       entrypoint: "@tanstack/react-start/server-entry",
-      compatibilityDate: "2026-12-08",
+      compatibilityDate: "2026-12-16",
       compatibilityFlags: ["nodejs_compat"],
       domains: [PROD_DOMAIN],
       observability: {

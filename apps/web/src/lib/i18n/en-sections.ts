@@ -42,9 +42,9 @@ export const enSections = {
       {
         index: 4,
         code: "LAYER 05",
-        crateName: "ironside-ui · ironside-xtask",
-        title: "Application facade & cargo release CLI",
-        body: "DesktopHost, mobile AppController bridge, TodoKernelApp multi-surface examples (CLI/MCP/TUI/GPU) and the automated workspace release and gate CLI.",
+        crateName: "ironside-ui",
+        title: "Application facade & cross-platform examples",
+        body: "DesktopHost, mobile AppController bridge, and TodoKernelApp multi-surface examples (CLI/MCP/TUI/GPU).",
         tag: "v0.4.0",
       },
     ],
@@ -74,7 +74,7 @@ export const enSections = {
     terminalActive: "{{count}} active",
     terminalFilter: "filter: {{filter}}",
     terminalHint: "Click any task on the left to watch both surfaces reconcile from the same reactive state.",
-    statusVerified: "11 workspace crates verified · 0 warnings",
+    statusVerified: "10 framework crates verified · 0 warnings",
   },
   backends: {
     eyebrow: "// 03 · SUBSYSTEMS & PROTOCOLS",
@@ -94,29 +94,46 @@ export const enSections = {
     card2Title: "Defines components in plain Rust",
     card2Desc: "Compose declarative WidgetNode trees or project KernelApp Semantic Trees with Rust Edition 2024.",
     card3Title: "Embeds OS controls & governance gates",
-    card3Desc: "Opt into Native View Islands and enforce Default-Deny Capabilities shared across Agent Kernel and plugins.",
+    card3Desc:
+      "Opt into Native View Islands and enforce Default-Deny Capabilities shared across Agent Kernel and plugins.",
     hostCapabilities: "Host & Kernel capabilities",
     capabilitiesEnabled: "{{active}} of {{total}} enabled",
     capabilityToggles: [
       { id: "appkit", label: "macOS AppKit Native Island", detail: "Z-order clipped host slot", initial: true },
       { id: "mcp", label: "MCP & Headless CLI Protocol", detail: "JSON Schema 2020-12 · JSON-RPC 2.0", initial: true },
-      { id: "plugin-ui", label: "Unified Default-Deny Capability", detail: "Shared by Agent Kernel & plugins", initial: true },
-      { id: "a11y", label: "Semantic -> Accessibility Projection", detail: "ironside-core::semantic -> a11y", initial: false },
+      {
+        id: "plugin-ui",
+        label: "Unified Default-Deny Capability",
+        detail: "Shared by Agent Kernel & plugins",
+        initial: true,
+      },
+      {
+        id: "a11y",
+        label: "Semantic -> Accessibility Projection",
+        detail: "ironside-core::semantic -> a11y",
+        initial: false,
+      },
     ],
     card4Title: "Verifies every crate before publish",
-    card4Desc: "The zero-dependency xtask CLI runs format, three-target Clippy, tests and crates.io dry runs.",
+    card4Desc:
+      "CI quality gates verify formatting, three-target Clippy, workspace tests, examples and crates.io dry runs.",
     gatesBadge: "5 gates",
     releaseGates: [
       { step: "Format", cmd: "cargo fmt --all -- --check", icon: "/icons/rust.svg", status: "Passed" },
       { step: "Clippy", cmd: "cargo clippy --workspace --all-targets", icon: "/icons/rust.svg", status: "Passed" },
       { step: "Tests", cmd: "cargo test --workspace --locked", icon: "/icons/cargo.svg", status: "Passed" },
-      { step: "Examples", cmd: "cargo build -p ironside-ui --examples", icon: "/icons/file-rust.svg", status: "Passed" },
+      {
+        step: "Examples",
+        cmd: "cargo build -p ironside-ui --examples",
+        icon: "/icons/file-rust.svg",
+        status: "Passed",
+      },
       { step: "Publish", cmd: "cargo publish --workspace --dry-run", icon: "/icons/cargo.svg", status: "8 crates" },
     ],
   },
   crates: {
-    eyebrow: "// 04 · FLAT 11-CRATE WORKSPACE",
-    title: "Eleven Rust crates in five layers",
+    eyebrow: "// 04 · FLAT 10-CRATE WORKSPACE",
+    title: "Ten Rust crates in five layers",
     subtitle:
       "Select a layer to highlight its crates and isolate its slab in the 3D WebGL stack. Dependencies flow strictly downward with zero lateral Layer 4 coupling.",
     cta: "Browse crate reference",
@@ -124,7 +141,7 @@ export const enSections = {
     badgePublished: "crates.io",
     badgeWorkspace: "workspace",
     layerFilters: [
-      { id: 0, label: "All 11 crates" },
+      { id: 0, label: "All 10 crates" },
       { id: 1, label: "L1 Reactivity" },
       { id: 2, label: "L2 Core" },
       { id: 3, label: "L3 Kernel & Engine" },
@@ -144,7 +161,8 @@ export const enSections = {
         name: "ironside-core",
         layer: 2,
         layerLabel: "L2 · Core",
-        summary: "Pure types, geometry, styles, unified Semantic Tree (8 families), Agent protocols, RenderScene and a11y projection.",
+        summary:
+          "Pure types, geometry, styles, unified Semantic Tree (8 families), Agent protocols, RenderScene and a11y projection.",
         deps: "serde (optional schema feature)",
         published: true,
       },
@@ -152,7 +170,8 @@ export const enSections = {
         name: "ironside-kernel",
         layer: 3,
         layerLabel: "L3 · Agent Kernel",
-        summary: "Sans-I/O deterministic Agent Kernel, KernelApp, Action pipeline, Revision, EditLease, Capability, Approval and Action Log.",
+        summary:
+          "Sans-I/O deterministic Agent Kernel, KernelApp, Action pipeline, Revision, EditLease, Capability, Approval and Action Log.",
         deps: "core (optional async handle)",
         published: true,
       },
@@ -160,7 +179,8 @@ export const enSections = {
         name: "ironside-engine",
         layer: 3,
         layerLabel: "L3 · UI Engine",
-        summary: "Component reconciliation, Taffy layout, Hit Test, SceneBuilder, Semantic Tree default surface mapping and memory renderer.",
+        summary:
+          "Component reconciliation, Taffy layout, Hit Test, SceneBuilder, Semantic Tree default surface mapping and memory renderer.",
         deps: "core · reactivity · kernel · taffy",
         published: true,
       },
@@ -200,7 +220,8 @@ export const enSections = {
         name: "ironside-protocol",
         layer: 4,
         layerLabel: "L4 · Protocol",
-        summary: "JSON Schema Draft 2020-12 contract validation, JSON-RPC 2.0 / MCP stdio adapter and standardized headless CLI.",
+        summary:
+          "JSON Schema Draft 2020-12 contract validation, JSON-RPC 2.0 / MCP stdio adapter and standardized headless CLI.",
         deps: "core · kernel · jsonschema",
         published: true,
       },
@@ -208,21 +229,14 @@ export const enSections = {
         name: "ironside-ui",
         layer: 5,
         layerLabel: "L5 · Facade",
-        summary: "Unified application facade with DesktopHost, AppController, TodoKernelApp and cross-surface examples.",
+        summary:
+          "Unified application facade with DesktopHost, AppController, TodoKernelApp and cross-surface examples.",
         deps: "all core, runtime & backend layers",
-        published: false,
-      },
-      {
-        name: "ironside-xtask",
-        layer: 5,
-        layerLabel: "L5 · Release CLI",
-        summary: "Zero-dependency cargo release orchestrator running fmt, cross-target clippy, tests and crates.io publish.",
-        deps: "std only",
         published: false,
       },
     ],
     proofCounts: [
-      { value: 11, label: "Cargo workspace crates" },
+      { value: 10, label: "Framework crates" },
       { value: 8, label: "Published crates.io packages" },
       { value: 5, label: "Unidirectional layers" },
       { value: 0, label: "WebViews or DOM nodes" },
@@ -246,7 +260,12 @@ export const enSections = {
       { label: "macOS Native Island", cmd: "cargo run -p ironside-ui --example native-island-macos" },
     ],
     list: [
-      { name: "Headless / CLI / MCP", host: "AgentKernel", renderer: "Protocol Adapter (JSON Schema 2020-12 / MCP)", status: "Experimental" },
+      {
+        name: "Headless / CLI / MCP",
+        host: "AgentKernel",
+        renderer: "Protocol Adapter (JSON Schema 2020-12 / MCP)",
+        status: "Experimental",
+      },
       { name: "Windows", host: "DesktopHost", renderer: "GPU (wgpu) / Win32 Native Island", status: "Experimental" },
       { name: "macOS", host: "DesktopHost", renderer: "GPU (wgpu) / AppKit Native Island", status: "Experimental" },
       { name: "Linux", host: "DesktopHost", renderer: "GPU (wgpu) / Wayland & X11", status: "Experimental" },
@@ -266,7 +285,7 @@ export const enSections = {
     title: "Questions",
     subtitle: "Agent-First boundaries, ADR-001 through ADR-014 rationale, 8 published crates and v0.4.0 status.",
     linkAdrs: "Read the architecture decisions",
-    linkRelease: "View CI gates and cargo release CLI",
+    linkRelease: "View CI gates and crates.io packages",
     items: [
       {
         q: "How do AI Agents and humans collaborate in Ironside?",

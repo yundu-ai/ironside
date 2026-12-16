@@ -28,19 +28,19 @@ export function nextLocale(current: Locale): Locale {
 const i18next = createInstance()
 
 void i18next.use(initReactI18next).init({
-    resources,
-    lng: "en",
-    fallbackLng: "en",
-    defaultNS: "translation",
-    initAsync: false,
-    returnNull: false,
-    interpolation: {
-      escapeValue: false,
-    },
-    react: {
-      useSuspense: false,
-    },
-  })
+  resources,
+  lng: "en",
+  fallbackLng: "en",
+  defaultNS: "translation",
+  initAsync: false,
+  returnNull: false,
+  interpolation: {
+    escapeValue: false,
+  },
+  react: {
+    useSuspense: false,
+  },
+})
 
 declare module "i18next" {
   interface CustomTypeOptions {

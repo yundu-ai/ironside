@@ -33,4 +33,12 @@ describe("bilingual docs catalog", () => {
     expect(zhAdrRows.some((row) => row[0] === "ADR-013")).toBe(true)
     expect(zhAdrRows.some((row) => row[0] === "ADR-014")).toBe(true)
   })
+
+  it("omits internal ironside-xtask tooling from public docs", () => {
+    for (const locale of ["en", "zh-CN"] as const) {
+      const serialized = JSON.stringify(getDocPages(locale))
+      expect(serialized).not.toContain("ironside-xtask")
+      expect(serialized).not.toContain("crates/xtask")
+    }
+  })
 })

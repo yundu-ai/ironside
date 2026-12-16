@@ -1,195 +1,164 @@
 import { useGSAP } from "@gsap/react"
-import { ArrowDownIcon, ArrowRightIcon } from "@phosphor-icons/react"
-import { Link } from "@tanstack/react-router"
-import { gsap } from "gsap"
+import gsap from "gsap"
 import { ScrollTrigger } from "gsap/ScrollTrigger"
-import { useRef } from "react"
-import { useTranslation } from "react-i18next"
+import { useEffect, useRef, useState } from "react"
 
-import { Magnetic } from "@/components/site/magnetic"
-import { Badge } from "@/components/ui/badge"
-import { Button } from "@/components/ui/button"
-
-import { resetSceneState, sceneState } from "./scene-state"
+import { RollButton } from "@/components/site/roll-button"
+import { mountMeshScene } from "@/lib/mesh-renderer"
+import { buildHeroSculptureMesh } from "@/lib/mesh3d"
 
 gsap.registerPlugin(useGSAP, ScrollTrigger)
 
 export function Hero() {
-  const { t } = useTranslation()
-  const heroRef = useRef<HTMLElement>(null)
+  const sectionRef = useRef<HTMLElement>(null)
+  const canvasRef = useRef<HTMLCanvasElement>(null)
+  const [ready, setReady] = useState(false)
+
+  const rigRef = useRef({ camDist: 4.9, spin: 0, ptrX: 0, ptrY: 0 })
+
+  useEffect(() => {
+    const canvas = canvasRef.current
+    if (!canvas) return
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return
+
+    const ptrXTo = gsap.quickTo(rigRef.current, "ptrX", { duration: 0.55, ease: "power3.out" })
+    const ptrYTo = gsap.quickTo(rigRef.current, "ptrY", { duration: 0.55, ease: "power3.out" })
+
+    function onPointerMove(e: PointerEvent) {
+      if (e.pointerType !== "mouse") return
+      ptrXTo((e.clientX / Math.max(window.innerWidth, 1) - 0.5) * 2)
+      ptrYTo((e.clientY / Math.max(window.innerHeight, 1) - 0.5) * 2)
+    }
+
+    window.addEventListener("pointermove", onPointerMove, { passive: true })
+
+    const geometry = buildHeroSculptureMesh()
+    const unmount = mountMeshScene({
+      canvas,
+      geometry,
+      theme: 0,
+      clearColor: [0.024, 0.027, 0.036],
+      withStars: true,
+      onReady: () => setReady(true),
+      getTransform: (elapsed) => ({
+        rotX: 0.24 + Math.sin(elapsed * 0.45) * 0.14 + rigRef.current.ptrY * 0.35,
+        rotY: elapsed * 0.34 + rigRef.current.spin * 1.4 + rigRef.current.ptrX * 0.45,
+        rotZ: Math.cos(elapsed * 0.3) * 0.08,
+        posX: 0,
+        posY: Math.sin(elapsed * 0.8) * 0.06,
+        posZ: 0,
+        camDist: rigRef.current.camDist,
+        scroll: rigRef.current.spin * 0.4,
+      }),
+    })
+
+    return () => {
+      window.removeEventListener("pointermove", onPointerMove)
+      unmount()
+    }
+  }, [])
 
   useGSAP(
     () => {
-      document.documentElement.classList.add("m-enter-done")
       const mm = gsap.matchMedia()
+      mm.add("(prefers-reduced-motion: no-preference)", () => {
+        const tl = gsap.timeline({ defaults: { ease: "power4.out" } })
+        tl.from(".hero-line", { yPercent: 110, duration: 0.95, stagger: 0.08 }, 0.05).from(
+          ".hero-fade",
+          { y: 16, autoAlpha: 0, duration: 0.72, stagger: 0.07, ease: "power3.out" },
+          0.25,
+        )
 
-      mm.add(
-        {
-          reduceMotion: "(prefers-reduced-motion: reduce)",
-          isDesktop: "(min-width: 1024px)",
-        },
-        (ctx) => {
-          const reduceMotion = Boolean(ctx.conditions?.reduceMotion)
-          const isDesktop = Boolean(ctx.conditions?.isDesktop)
-          if (reduceMotion) {
-            resetSceneState()
-            return
-          }
-
-          // Master entrance timeline: 3D camera swoops in while masked headline lines rise
-          sceneState.camDist = 5.6
-          sceneState.explode = 0.42
-          sceneState.camYaw = 0.15
-          sceneState.offsetX = isDesktop ? 0.24 : 0.0
-          sceneState.dim = 0.0
-          sceneState.cellMorph = 0.0
-          sceneState.focusLayer = -1.0
-
-          const introTl = gsap.timeline({ defaults: { ease: "power4.out" } })
-          introTl
-            .to(
-              sceneState,
-              {
-                camDist: 3.75,
-                explode: 0.08,
-                camYaw: 0.52,
-                offsetX: isDesktop ? 0.24 : 0.0,
-                duration: 1.5,
-                ease: "power3.out",
-              },
-              0,
-            )
-            .from(
-              ".hero-line",
-              {
-                yPercent: 115,
-                duration: 1.05,
-                stagger: 0.1,
-              },
-              0.1,
-            )
-            .from(
-              ".hero-fade",
-              {
-                y: 22,
-                autoAlpha: 0,
-                duration: 0.78,
-                stagger: 0.08,
-                ease: "power3.out",
-              },
-              0.42,
-            )
-
-          // Continuous scroll exit from Hero into Marquee + Pinned 3D Architecture
-          gsap.to(sceneState, {
-            camPitch: 0.42,
-            ringSpin: 1.1,
-            ease: "none",
-            scrollTrigger: {
-              trigger: heroRef.current,
-              start: "top top",
-              end: "bottom top",
-              scrub: 1,
-            },
-          })
-
-          // Subtle floating scroll-cue indicator
-          gsap.to(".hero-scroll-dot", {
-            y: 6,
-            duration: 1.1,
-            repeat: -1,
-            yoyo: true,
-            ease: "sine.inOut",
-          })
-        },
-      )
-
+        gsap.to(rigRef.current, {
+          camDist: 3.7,
+          spin: 1.5,
+          ease: "none",
+          scrollTrigger: {
+            trigger: sectionRef.current,
+            start: "top top",
+            end: "bottom top",
+            scrub: 0.35,
+          },
+        })
+      })
       return () => mm.revert()
     },
-    { scope: heroRef },
+    { scope: sectionRef },
   )
 
   return (
     <section
-      ref={heroRef}
-      className="relative z-10 flex min-h-svh flex-col justify-between pbs-[calc(var(--nav-h)+28px)] pbe-8 sm:pbs-[calc(var(--nav-h)+40px)] sm:pbe-10"
-      data-enter=""
+      ref={sectionRef}
+      className="relative flex min-h-svh flex-col justify-between bg-background pt-[calc(var(--nav-h)+28px)] pb-7 sm:pt-[calc(var(--nav-h)+36px)]"
       aria-labelledby="hero-h"
     >
-      {/* Top industrial telemetry bar */}
-      <div className="wrap flex items-center justify-between gap-4 font-mono text-[13px] text-foreground/80">
-        <span className="hero-fade flex items-center gap-3">
-          <span className="text-primary">+</span>
-          <span>{t("hero.versionTag")}</span>
-        </span>
-        <div className="hero-fade hidden items-center gap-2 sm:flex">
-          <Badge variant="accent">[GPU: WGPU]</Badge>
-          <Badge variant="outline">[TERM: CELL]</Badge>
-          <Badge variant="outline">[ISLAND: NATIVE]</Badge>
+      <div className="wrap grid grid-cols-12 items-end gap-6 pb-6 sm:pb-8">
+        <div className="col-span-12 lg:col-span-7">
+          <h1
+            id="hero-h"
+            className="text-[clamp(36px,3.8vw+16px,66px)] leading-[1.02] font-normal tracking-[-0.04em] text-foreground"
+          >
+            <span className="block overflow-hidden pb-0.5">
+              <span className="hero-line block">Rust UI framework</span>
+            </span>
+            <span className="block overflow-hidden pb-0.5">
+              <span className="hero-line block text-foreground/75">built without a Web runtime</span>
+            </span>
+          </h1>
         </div>
-        <span className="hero-fade hidden font-mono text-muted-foreground lg:inline">{t("hero.rustTag")}</span>
-      </div>
 
-      {/* Center-left kinetic headline framed over the live 3D titanium monolith */}
-      <div className="wrap my-auto py-12 sm:py-16">
-        <div className="hero-text grid grid-cols-12 items-end gap-6">
-          <div className="col-span-12 flex flex-col gap-6 lg:col-span-8">
-            <h1
-              id="hero-h"
-              className="text-[clamp(42px,5.2vw+18px,92px)] leading-[1.04] font-medium tracking-[-0.04em] text-foreground"
-            >
-              <span className="block overflow-clip pbe-1">
-                <span className="hero-line block">{t("hero.headlineLine1")}</span>
-              </span>
-              <span className="block overflow-clip pbe-1">
-                <span className="hero-line block text-foreground/88">{t("hero.headlineLine2")}</span>
-              </span>
-            </h1>
-
-            <p className="hero-fade max-w-[44ch] text-[clamp(17px,0.35vw+15.5px,21px)] leading-relaxed text-foreground/90">
-              {t("hero.subtitle")}
-            </p>
-
-            <div className="hero-fade flex flex-wrap items-center gap-4 pbs-2">
-              <Magnetic>
-                <Button render={<Link to="/docs" />} nativeButton={false}>
-                  <span>{t("hero.ctaPrimary")}</span>
-                  <ArrowRightIcon data-icon="inline-end" aria-hidden="true" />
-                </Button>
-              </Magnetic>
-              <Magnetic strength={0.18}>
-                <Button
-                  variant="outline"
-                  className="bg-background/65 backdrop-blur-sm"
-                  render={<a href="#architecture" />}
-                  nativeButton={false}
-                >
-                  {t("hero.ctaSecondary")}
-                </Button>
-              </Magnetic>
-            </div>
-          </div>
-
-          <div className="hero-fade col-span-12 hidden flex-col items-end gap-3 text-end font-mono text-[13px] text-foreground/75 lg:col-span-4 lg:flex">
-            <div className="rounded-md border border-border bg-stage/75 px-4 py-3 backdrop-blur-md">
-              <p className="text-primary">{t("hero.zeroRuntimeTitle")}</p>
-              <p className="mbs-1 text-foreground">{t("hero.zeroRuntimeBody")}</p>
-            </div>
+        <div className="hero-fade col-span-12 flex flex-col items-start gap-4 lg:col-span-5 lg:items-end lg:text-right">
+          <p className="max-w-[38ch] text-[17px] leading-relaxed text-muted-foreground">
+            One reactive Rust component tree rendering natively on wgpu, Native View Islands and crossterm across 7
+            platforms.
+          </p>
+          <div className="flex flex-wrap items-center gap-3">
+            <RollButton label="Read the docs" to="/docs" variant="primary" />
+            <RollButton label="Explore 3D tour" href="#spacefarer" variant="outline" />
           </div>
         </div>
       </div>
 
-      {/* Bottom crosshair scroll strip */}
-      <div className="wrap hero-fade flex items-center justify-between gap-4 border-bs border-border/70 pbs-4 font-mono text-[13px] text-muted-foreground">
-        <span>+</span>
-        <a
-          href="#architecture"
-          className="inline-flex items-center gap-2 text-foreground/85 no-underline transition-colors hover:text-primary"
+      <div className="wrap flex flex-1 flex-col">
+        <div
+          data-cursor="3D"
+          className="relative min-h-[380px] flex-1 overflow-hidden rounded-2xl border border-border/80 bg-stage sm:min-h-[460px]"
         >
-          <span>{t("hero.scrollCue")}</span>
-          <ArrowDownIcon className="hero-scroll-dot size-3.5 text-primary" aria-hidden="true" />
-        </a>
-        <span>+</span>
+          <img
+            src="/ironside-visuals/hero-3d-poster.svg"
+            alt="Sculpted obsidian and brushed titanium 3D Ironside engine cluster with copper orbital rings"
+            className="absolute inset-0 size-full object-cover opacity-80"
+            width={640}
+            height={280}
+            fetchPriority="high"
+          />
+          <canvas
+            ref={canvasRef}
+            className={
+              ready
+                ? "gl-canvas is-ready absolute inset-0 block size-full"
+                : "gl-canvas absolute inset-0 block size-full"
+            }
+            aria-hidden="true"
+          />
+          <div
+            className="pointer-events-none absolute inset-x-0 top-0 flex items-center justify-between px-5 py-4 font-mono text-xs tracking-wider text-foreground/75"
+            aria-hidden="true"
+          >
+            <span>IRONSIDE · v0.3.1</span>
+            <span className="hidden sm:inline">WGPU · WGSL · SLANG · CROSSTERM</span>
+          </div>
+        </div>
+
+        <div className="hero-fade mt-5 flex items-center justify-between font-mono text-xs tracking-[0.18em] text-muted-foreground">
+          <span>+</span>
+          <span className="hidden sm:inline">+</span>
+          <a href="#vision" className="text-foreground/80 no-underline transition-colors hover:text-primary">
+            SCROLL TO EXPLORE
+          </a>
+          <span className="hidden sm:inline">+</span>
+          <span>+</span>
+        </div>
       </div>
     </section>
   )

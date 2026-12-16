@@ -33,7 +33,13 @@ function CopyableCodeBlock({ filename, code }: { filename: string; code: string 
     <div className="overflow-clip rounded-md border border-input bg-code-bg">
       <div className="flex items-center justify-between gap-3 border-be border-border bg-surface/70 px-4 py-2 font-mono text-[13px] text-muted-foreground">
         <span>{filename}</span>
-        <Button type="button" variant="ghost" size="xs" onClick={onCopy} aria-label={t("docs.copyAria", { target: filename })}>
+        <Button
+          type="button"
+          variant="ghost"
+          size="xs"
+          onClick={onCopy}
+          aria-label={t("docs.copyAria", { target: filename })}
+        >
           {copied ? (
             <>
               <CheckIcon data-icon="inline-start" aria-hidden="true" />

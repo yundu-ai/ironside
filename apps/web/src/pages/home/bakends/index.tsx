@@ -91,7 +91,6 @@ export function BackendsGridSection() {
         </div>
 
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-          {/* Card 1: Live pulsing RenderScene + Shader System */}
           <Card className="bk-card flex flex-col justify-between gap-0 rounded-lg border border-border bg-stage/95 py-0 ring-0 transition-colors hover:border-input">
             <CardHeader className="px-7 pbs-7 pbe-5">
               <CardTitle className="text-[20px] font-medium">{t("backends.card1Title")}</CardTitle>
@@ -125,11 +124,7 @@ export function BackendsGridSection() {
                   </g>
                   <g fill="none" stroke="var(--primary)" strokeWidth="2.4" strokeLinecap="round">
                     <path className="dg-pulse" d="M116 95 H186" />
-                    <path
-                      className="dg-pulse"
-                      style={{ animationDelay: "0.35s" }}
-                      d="M294 95 C332 95 332 34 380 34"
-                    />
+                    <path className="dg-pulse" style={{ animationDelay: "0.35s" }} d="M294 95 C332 95 332 34 380 34" />
                     <path className="dg-pulse" style={{ animationDelay: "0.7s" }} d="M294 95 H380" />
                     <path
                       className="dg-pulse"
@@ -145,7 +140,13 @@ export function BackendsGridSection() {
                       fill="var(--diagram-node-bg)"
                       stroke="var(--diagram-node-stroke)"
                     />
-                    <text x="14" y="25" fill="var(--muted-foreground)" fontFamily="IBM Plex Mono, monospace" fontSize="10.5">
+                    <text
+                      x="14"
+                      y="25"
+                      fill="var(--muted-foreground)"
+                      fontFamily="IBM Plex Mono, monospace"
+                      fontSize="10.5"
+                    >
                       INPUT
                     </text>
                     <text
@@ -190,7 +191,13 @@ export function BackendsGridSection() {
                       fill="var(--diagram-node-bg)"
                       stroke="var(--diagram-node-stroke)"
                     />
-                    <text x="14" y="21" fill="var(--muted-foreground)" fontFamily="IBM Plex Mono, monospace" fontSize="10">
+                    <text
+                      x="14"
+                      y="21"
+                      fill="var(--muted-foreground)"
+                      fontFamily="IBM Plex Mono, monospace"
+                      fontSize="10"
+                    >
                       GPU · WGPU + WGSL
                     </text>
                     <text
@@ -212,7 +219,13 @@ export function BackendsGridSection() {
                       fill="var(--diagram-node-bg)"
                       stroke="var(--diagram-node-stroke)"
                     />
-                    <text x="14" y="21" fill="var(--muted-foreground)" fontFamily="IBM Plex Mono, monospace" fontSize="10">
+                    <text
+                      x="14"
+                      y="21"
+                      fill="var(--muted-foreground)"
+                      fontFamily="IBM Plex Mono, monospace"
+                      fontSize="10"
+                    >
                       PLATFORM HOST
                     </text>
                     <text
@@ -234,7 +247,13 @@ export function BackendsGridSection() {
                       fill="var(--diagram-node-bg)"
                       stroke="var(--diagram-node-stroke)"
                     />
-                    <text x="14" y="21" fill="var(--muted-foreground)" fontFamily="IBM Plex Mono, monospace" fontSize="10">
+                    <text
+                      x="14"
+                      y="21"
+                      fill="var(--muted-foreground)"
+                      fontFamily="IBM Plex Mono, monospace"
+                      fontSize="10"
+                    >
                       TERMINAL · TUI
                     </text>
                     <text
@@ -263,7 +282,6 @@ export function BackendsGridSection() {
             </CardContent>
           </Card>
 
-          {/* Card 2: Plain Rust component code */}
           <Card className="bk-card flex flex-col justify-between gap-0 rounded-lg border border-border bg-stage/95 py-0 ring-0 transition-colors hover:border-input">
             <CardHeader className="px-7 pbs-7 pbe-5">
               <CardTitle className="text-[20px] font-medium">{t("backends.card2Title")}</CardTitle>
@@ -283,7 +301,6 @@ export function BackendsGridSection() {
             </CardContent>
           </Card>
 
-          {/* Card 3: Interactive Native View Island & Plugin capabilities */}
           <Card className="bk-card flex flex-col justify-between gap-0 rounded-lg border border-border bg-stage/95 py-0 ring-0 transition-colors hover:border-input">
             <CardHeader className="px-7 pbs-7 pbe-5">
               <CardTitle className="text-[20px] font-medium">{t("backends.card3Title")}</CardTitle>
@@ -292,7 +309,9 @@ export function BackendsGridSection() {
             <CardContent className="mbs-auto border-bs border-border bg-code-bg p-0">
               <div className="flex items-center justify-between border-be border-border bg-surface/65 px-5 py-2.5 font-mono text-xs text-muted-foreground">
                 <span className="text-foreground">{t("backends.hostCapabilities")}</span>
-                <span>{t("backends.capabilitiesEnabled", { active: activeCount, total: capabilityToggles.length })}</span>
+                <span>
+                  {t("backends.capabilitiesEnabled", { active: activeCount, total: capabilityToggles.length })}
+                </span>
               </div>
               <ul className="m-0 flex list-none flex-col divide-y divide-border px-5 py-2">
                 {capabilityToggles.map((cap) => {
@@ -315,7 +334,6 @@ export function BackendsGridSection() {
             </CardContent>
           </Card>
 
-          {/* Card 4: cargo release Quality Gate Board */}
           <Card className="bk-card flex flex-col justify-between gap-0 rounded-lg border border-border bg-stage/95 py-0 ring-0 transition-colors hover:border-input">
             <CardHeader className="px-7 pbs-7 pbe-5">
               <CardTitle className="text-[20px] font-medium">{t("backends.card4Title")}</CardTitle>
@@ -323,7 +341,7 @@ export function BackendsGridSection() {
             </CardHeader>
             <CardContent className="mbs-auto border-bs border-border bg-code-bg p-0">
               <div className="flex items-center justify-between border-be border-border bg-surface/65 px-5 py-2.5 font-mono text-xs text-muted-foreground">
-                <span className="text-foreground">cargo release 0.4.0 --dry-run</span>
+                <span className="text-foreground">cargo publish --workspace --dry-run</span>
                 <Badge variant="accent">{t("backends.gatesBadge")}</Badge>
               </div>
               <ol className="m-0 flex list-none flex-col divide-y divide-border px-5 py-2">

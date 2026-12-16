@@ -123,20 +123,62 @@ export const DOC_PAGES_EN_REFERENCE: DocPage[] = [
         table: {
           headers: ["Term", "Definition"],
           rows: [
-            ["Agent Kernel", "Model-agnostic, headless deterministic state and interaction core owning the Semantic Tree, Actions, Capabilities and Approvals."],
-            ["Semantic Tree", "Renderer- and geometry-independent unified semantic source of truth with 8 standard node families serving Agents, automation and accessibility."],
-            ["SemanticKey", "Declarative stable semantic path identifier for deterministic addressing across rebuilds and sessions."],
-            ["Actor", "Identity initiating an observation or Action (Human, Agent, System or Plugin) for attribution, concurrency and auditing."],
-            ["Action", "Typed, schema-validated semantic operation carrying Actor attribution; the single formal entry point mutating Agent Kernel state."],
-            ["Revision", "Monotonically increasing state version incremented on each committed Action for optimistic concurrency and incremental patches."],
-            ["EditLease", "Soft TTL lease claimed by a rendering surface for a node a human is actively editing to prevent silent concurrent overwrites."],
-            ["Capability", "Default-Deny permission unit shared by Agent Kernel and Plugin runtimes bounding observable subtrees and invocable Actions."],
-            ["Approval", "Native pending confirmation record and state machine created when a high-risk Action triggers a confirmation Capability policy."],
-            ["Action Log", "Revision-ordered deterministic audit and replay log supporting NDJSON import/export and disconnect catch-up."],
-            ["KernelApp", "UI-independent semantic-first application definition with typed Action handlers and Semantic Tree projection."],
-            ["Protocol Adapter", "Standards-based boundary layer (ironside-protocol) validating and mapping JSON Schema 2020-12, MCP and CLI requests."],
-            ["MediaTrack", "Timed track metadata (captions, chapters, audio descriptions) attached to media semantic nodes."],
-            ["VectorGraphic", "Structured vector primitives with semantic metadata inspectable by AI Agents and rendered across backends."],
+            [
+              "Agent Kernel",
+              "Model-agnostic, headless deterministic state and interaction core owning the Semantic Tree, Actions, Capabilities and Approvals.",
+            ],
+            [
+              "Semantic Tree",
+              "Renderer- and geometry-independent unified semantic source of truth with 8 standard node families serving Agents, automation and accessibility.",
+            ],
+            [
+              "SemanticKey",
+              "Declarative stable semantic path identifier for deterministic addressing across rebuilds and sessions.",
+            ],
+            [
+              "Actor",
+              "Identity initiating an observation or Action (Human, Agent, System or Plugin) for attribution, concurrency and auditing.",
+            ],
+            [
+              "Action",
+              "Typed, schema-validated semantic operation carrying Actor attribution; the single formal entry point mutating Agent Kernel state.",
+            ],
+            [
+              "Revision",
+              "Monotonically increasing state version incremented on each committed Action for optimistic concurrency and incremental patches.",
+            ],
+            [
+              "EditLease",
+              "Soft TTL lease claimed by a rendering surface for a node a human is actively editing to prevent silent concurrent overwrites.",
+            ],
+            [
+              "Capability",
+              "Default-Deny permission unit shared by Agent Kernel and Plugin runtimes bounding observable subtrees and invocable Actions.",
+            ],
+            [
+              "Approval",
+              "Native pending confirmation record and state machine created when a high-risk Action triggers a confirmation Capability policy.",
+            ],
+            [
+              "Action Log",
+              "Revision-ordered deterministic audit and replay log supporting NDJSON import/export and disconnect catch-up.",
+            ],
+            [
+              "KernelApp",
+              "UI-independent semantic-first application definition with typed Action handlers and Semantic Tree projection.",
+            ],
+            [
+              "Protocol Adapter",
+              "Standards-based boundary layer (ironside-protocol) validating and mapping JSON Schema 2020-12, MCP and CLI requests.",
+            ],
+            [
+              "MediaTrack",
+              "Timed track metadata (captions, chapters, audio descriptions) attached to media semantic nodes.",
+            ],
+            [
+              "VectorGraphic",
+              "Structured vector primitives with semantic metadata inspectable by AI Agents and rendered across backends.",
+            ],
           ],
         },
       },
@@ -146,12 +188,18 @@ export const DOC_PAGES_EN_REFERENCE: DocPage[] = [
         table: {
           headers: ["Term", "Definition"],
           rows: [
-            ["Component", "A developer-defined composable Rust unit specifying properties, Signal state and build logic."],
+            [
+              "Component",
+              "A developer-defined composable Rust unit specifying properties, Signal state and build logic.",
+            ],
             ["Widget", "A component instance mounted in the Widget Tree and managed by the Engine runtime."],
             ["Layout Engine", "Taffy-backed geometry solver computing positions and sizes from layout constraints."],
             ["RenderScene", "Backend-agnostic visual command list: geometry, clips, transforms, colors and text runs."],
             ["SceneBuilder", "Translates a styled Widget Tree and computed Taffy geometry into a RenderScene."],
-            ["Native View Island", "An OS-native control embedded into a GPU-rendered surface at Taffy-computed coordinates."],
+            [
+              "Native View Island",
+              "An OS-native control embedded into a GPU-rendered surface at Taffy-computed coordinates.",
+            ],
             ["CellBuffer", "2D character cell grid diffed and flushed to terminals by ironside-render-terminal."],
           ],
         },
@@ -175,20 +223,48 @@ export const DOC_PAGES_EN_REFERENCE: DocPage[] = [
         table: {
           headers: ["ADR", "Title", "Source File"],
           rows: [
-            ["ADR-001", "Widget Tree, Layer Tree and RenderScene separation", "docs/adr/001-widget-tree-layer-tree-render-scene.md"],
+            [
+              "ADR-001",
+              "Widget Tree, Layer Tree and RenderScene separation",
+              "docs/adr/001-widget-tree-layer-tree-render-scene.md",
+            ],
             ["ADR-002", "Async reactivity and independent kernel", "docs/adr/002-async-reactivity.md"],
             ["ADR-003", "Plugin system technology and runtime boundaries", "docs/adr/003-plugin-system-technology.md"],
             ["ADR-004", "GPU renderer redraw strategy", "docs/adr/004-gpu-renderer-redraw.md"],
             ["ADR-005", "Terminal renderer first-class design", "docs/adr/005-terminal-renderer.md"],
             ["ADR-006", "Runtime theme switching", "docs/adr/006-theme-runtime-switch.md"],
-            ["ADR-007", "Comparison with existing Rust and cross-platform frameworks", "docs/adr/007-comparison-with-existing-frameworks.md"],
+            [
+              "ADR-007",
+              "Comparison with existing Rust and cross-platform frameworks",
+              "docs/adr/007-comparison-with-existing-frameworks.md",
+            ],
             ["ADR-008", "Proof-of-concept validation plan", "docs/adr/008-poc-validation-plan.md"],
             ["ADR-009", "Self-contained styled widget tree", "docs/adr/0009-self-contained-styled-widget-tree.md"],
-            ["ADR-010", "Renderer host boundaries and terminal backend", "docs/adr/0010-renderer-host-boundaries-and-terminal-backend.md"],
-            ["ADR-011", "Native Island Z-order and mobile AppController", "docs/adr/0011-native-island-zorder-and-mobile-app-controller.md"],
-            ["ADR-012", "Flat 9-crate workspace consolidation (superseded by ADR-014)", "docs/adr/0012-flat-workspace-consolidation.md"],
-            ["ADR-013", "Agent-First headless deterministic kernel, Semantic Tree & Sans-I/O concurrency", "docs/adr/0013-agent-first-headless-kernel-and-semantic-tree.md"],
-            ["ADR-014", "External contract standards baseline & 11-crate five-layer workspace topology", "docs/adr/0014-external-contract-standards-and-workspace-topology.md"],
+            [
+              "ADR-010",
+              "Renderer host boundaries and terminal backend",
+              "docs/adr/0010-renderer-host-boundaries-and-terminal-backend.md",
+            ],
+            [
+              "ADR-011",
+              "Native Island Z-order and mobile AppController",
+              "docs/adr/0011-native-island-zorder-and-mobile-app-controller.md",
+            ],
+            [
+              "ADR-012",
+              "Flat 9-crate workspace consolidation (superseded by ADR-014)",
+              "docs/adr/0012-flat-workspace-consolidation.md",
+            ],
+            [
+              "ADR-013",
+              "Agent-First headless deterministic kernel, Semantic Tree & Sans-I/O concurrency",
+              "docs/adr/0013-agent-first-headless-kernel-and-semantic-tree.md",
+            ],
+            [
+              "ADR-014",
+              "External contract standards baseline & 11-crate five-layer workspace topology",
+              "docs/adr/0014-external-contract-standards-and-workspace-topology.md",
+            ],
           ],
         },
       },
@@ -212,9 +288,9 @@ export const DOC_PAGES_EN_REFERENCE: DocPage[] = [
     slug: "release",
     group: "reference",
     order: 9,
-    tag: "09 // RELEASE",
-    title: "CI Quality Gates & cargo release",
-    summary: "Run full workspace checks locally and publish eight core crates in topological order.",
+    tag: "09 // QUALITY GATES",
+    title: "CI Quality Gates & Published Crates",
+    summary: "Run full workspace checks locally and inspect the eight core crates published to crates.io.",
     sections: [
       {
         id: "quality-gates",
@@ -234,19 +310,16 @@ cargo build -p ironside-ui --examples --locked`,
         },
       },
       {
-        id: "release-cli",
-        heading: "Automated release CLI (crates/xtask)",
+        id: "published-crates",
+        heading: "Published crates.io packages",
         paragraphs: [
-          "The zero-dependency ironside-xtask binary orchestrates version bumps, Cargo.lock sync, full gates and GitHub Actions crates.io publishing for eight core crates in topological order: ironside-reactivity, ironside-core, ironside-kernel, ironside-engine, ironside-platform, ironside-render-gpu, ironside-render-terminal and ironside-protocol. Three workspace crates (ironside-plugins, ironside-ui and ironside-xtask) opt out via publish = false.",
+          "Eight core crates publish to crates.io in topological layer order: ironside-reactivity, ironside-core, ironside-kernel, ironside-engine, ironside-platform, ironside-render-gpu, ironside-render-terminal and ironside-protocol. ironside-plugins and ironside-ui remain workspace-only via publish = false.",
         ],
         code: {
-          filename: "release.sh",
+          filename: "package-check.sh",
           lang: "bash",
-          code: `# Local dry run (bumps, syncs lockfile, runs all gates & publish dry-run, then restores)
-cargo release 0.4.1 --dry-run
-
-# Full release (bump -> gates -> commit -> tag v0.4.1 -> push to trigger GitHub Actions)
-cargo release 0.4.1 --push`,
+          code: `# Verify crates.io packaging across all publishable crates
+cargo publish --workspace --dry-run --locked`,
         },
       },
     ],
