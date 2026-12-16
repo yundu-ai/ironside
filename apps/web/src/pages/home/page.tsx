@@ -13,7 +13,7 @@ import { Vision } from "./vision"
 import { WorkspaceIndex } from "./workspace"
 
 export function HomePage() {
-  const { t } = useTranslation()
+  const { t } = useTranslation("home")
   const pageTitle = t("meta.homeTitle")
 
   useEffect(() => {

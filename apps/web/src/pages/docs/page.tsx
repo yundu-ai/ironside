@@ -4,13 +4,16 @@ import { useDeferredValue, useEffect, useState } from "react"
 import { useTranslation } from "react-i18next"
 
 import { Footer } from "@/components/site/footer"
+import { HighlightedCode } from "@/components/site/highlighted-code"
 import { Nav } from "@/components/site/nav"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty"
 import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group"
+import { MagicCard } from "@/components/ui/magic-card"
 import { Separator } from "@/components/ui/separator"
+import { ShineBorder } from "@/components/ui/shine-border"
 import { copyTextToClipboard } from "@/lib/clipboard"
 import { usePreferencesStore } from "@/stores/preferences"
 
@@ -23,7 +26,7 @@ const QUICK_CMDS = [
 ]
 
 export function DocsHubPage() {
-  const { t } = useTranslation()
+  const { t } = useTranslation("docs")
   const locale = usePreferencesStore((state) => state.locale)
   const [query, setQuery] = useState("")
   const deferredQuery = useDeferredValue(query)
@@ -36,7 +39,7 @@ export function DocsHubPage() {
   }, [pageTitle])
 
   const docPages = getDocPages(locale)
-  const groupLabels = t("docs.groups", { returnObjects: true })
+  const groupLabels = t("groups", { returnObjects: true })
 
   const q = deferredQuery.trim().toLowerCase()
   const filteredPages = docPages.filter((page) => {
@@ -71,17 +74,17 @@ export function DocsHubPage() {
           <div className="grid grid-cols-12 items-end gap-6">
             <div className="col-span-12 flex flex-col gap-4 lg:col-span-7">
               <div className="flex items-center gap-2">
-                <Badge variant="accent">{t("docs.badgeVersion")}</Badge>
-                <Badge variant="secondary">{t("docs.badgeToolchain")}</Badge>
+                <Badge variant="accent">{t("badgeVersion")}</Badge>
+                <Badge variant="secondary">{t("badgeToolchain")}</Badge>
               </div>
               <h1 className="text-[clamp(34px,2.5vw+24px,56px)] leading-[1.08] font-medium tracking-[-0.03em]">
-                {t("docs.title")}
+                {t("title")}
               </h1>
-              <p className="max-w-[52ch] text-lg leading-relaxed text-muted-foreground">{t("docs.summary")}</p>
+              <p className="max-w-[52ch] text-lg leading-relaxed text-muted-foreground">{t("summary")}</p>
 
               <div className="max-w-lg pbs-1">
                 <label htmlFor="docs-search-input" className="sr-only">
-                  {t("docs.searchLabel")}
+                  {t("searchLabel")}
                 </label>
                 <InputGroup className="h-12 bg-surface">
                   <InputGroupAddon align="inline-start">
@@ -92,15 +95,16 @@ export function DocsHubPage() {
                     type="search"
                     value={query}
                     onChange={(e) => setQuery(e.target.value)}
-                    placeholder={t("docs.searchPlaceholder")}
+                    placeholder={t("searchPlaceholder")}
                     className="h-12 text-base"
                   />
                 </InputGroup>
               </div>
             </div>
 
-            <div className="col-span-12 flex flex-col gap-2.5 rounded-lg border border-border bg-surface p-5 lg:col-span-5">
-              <span className="font-mono text-[13px] text-muted-foreground">{t("docs.fastestStart")}</span>
+            <div className="relative col-span-12 flex flex-col gap-2.5 overflow-hidden rounded-lg border border-border bg-surface p-5 lg:col-span-5">
+              <ShineBorder duration={14} />
+              <span className="font-mono text-[13px] text-muted-foreground">{t("fastestStart")}</span>
               {QUICK_CMDS.map((cmd) => {
                 const done = copiedCmd === cmd
                 return (
@@ -108,20 +112,20 @@ export function DocsHubPage() {
                     key={cmd}
                     className="flex items-center justify-between gap-2 rounded-sm border border-border bg-code-bg px-3 py-2"
                   >
-                    <code className="truncate font-mono text-xs text-foreground">{cmd}</code>
+                    <HighlightedCode code={cmd} lang="bash" className="truncate font-mono text-xs text-foreground" />
                     <Button
                       type="button"
                       variant="ghost"
                       size="xs"
                       onClick={() => onCopy(cmd)}
-                      aria-label={t("docs.copyAria", { target: cmd })}
+                      aria-label={t("copyAria", { target: cmd })}
                     >
                       {done ? (
                         <CheckIcon data-icon="inline-start" aria-hidden="true" />
                       ) : (
                         <CopyIcon data-icon="inline-start" aria-hidden="true" />
                       )}
-                      <span>{done ? t("docs.copied") : t("docs.copy")}</span>
+                      <span>{done ? t("copied") : t("copy")}</span>
                     </Button>
                   </div>
                 )
@@ -138,7 +142,7 @@ export function DocsHubPage() {
                 size="sm"
                 onClick={() => setActiveGroup(group)}
               >
-                {group === "all" ? t("docs.allGroups") : groupLabels[group]}
+                {group === "all" ? t("allGroups") : groupLabels[group]}
               </Button>
             ))}
           </div>
@@ -151,8 +155,8 @@ export function DocsHubPage() {
                 <EmptyMedia variant="icon">
                   <BookOpenTextIcon aria-hidden="true" />
                 </EmptyMedia>
-                <EmptyTitle>{t("docs.emptyTitle")}</EmptyTitle>
-                <EmptyDescription>{t("docs.emptyDescription", { query })}</EmptyDescription>
+                <EmptyTitle>{t("emptyTitle")}</EmptyTitle>
+                <EmptyDescription>{t("emptyDescription", { query })}</EmptyDescription>
               </EmptyHeader>
               <Button
                 type="button"
@@ -162,33 +166,35 @@ export function DocsHubPage() {
                   setActiveGroup("all")
                 }}
               >
-                {t("docs.resetFilter")}
+                {t("resetFilter")}
               </Button>
             </Empty>
           ) : (
             <div className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
               {filteredPages.map((doc) => (
                 <Link key={doc.slug} to="/docs/$slug" params={{ slug: doc.slug }} className="group no-underline">
-                  <Card className="h-full rounded-lg border border-border bg-card py-6 ring-0 transition-[transform,border-color] duration-150 group-hover:-translate-y-0.5 group-hover:border-input">
-                    <CardHeader className="gap-2 px-6">
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="font-mono text-xs text-primary">{doc.tag}</span>
-                        <Badge variant="secondary">{groupLabels[doc.group]}</Badge>
-                      </div>
-                      <CardTitle className="text-xl font-medium text-foreground">{doc.title}</CardTitle>
-                      <CardDescription className="text-base leading-relaxed text-muted-foreground">
-                        {doc.summary}
-                      </CardDescription>
-                    </CardHeader>
-                    <CardContent className="mbs-auto flex items-center justify-between px-6 pbs-2 font-mono text-[13px] text-foreground">
-                      <span>{t("docs.sectionsCount", { count: doc.sections.length })}</span>
-                      <ArrowRightIcon
-                        size={16}
-                        className="transition-transform duration-150 group-hover:translate-x-1"
-                        aria-hidden="true"
-                      />
-                    </CardContent>
-                  </Card>
+                  <MagicCard className="h-full rounded-lg transition-transform duration-150 group-hover:-translate-y-0.5">
+                    <Card className="h-full rounded-lg border-0 bg-transparent py-6 ring-0">
+                      <CardHeader className="gap-2 px-6">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="font-mono text-xs text-primary">{doc.tag}</span>
+                          <Badge variant="secondary">{groupLabels[doc.group]}</Badge>
+                        </div>
+                        <CardTitle className="text-xl font-medium text-foreground">{doc.title}</CardTitle>
+                        <CardDescription className="text-base leading-relaxed text-muted-foreground">
+                          {doc.summary}
+                        </CardDescription>
+                      </CardHeader>
+                      <CardContent className="mbs-auto flex items-center justify-between px-6 pbs-2 font-mono text-[13px] text-foreground">
+                        <span>{t("sectionsCount", { count: doc.sections.length })}</span>
+                        <ArrowRightIcon
+                          size={16}
+                          className="transition-transform duration-150 group-hover:translate-x-1"
+                          aria-hidden="true"
+                        />
+                      </CardContent>
+                    </Card>
+                  </MagicCard>
                 </Link>
               ))}
             </div>

@@ -1,0 +1,38 @@
+{
+  "meta": {
+    "docsTitle": "文档中心 — Ironside Agent-First Rust 框架",
+    "docSuffix": "Ironside 文档",
+    "notFoundTitle": "页面未找到 — Ironside 文档"
+  },
+  "badgeVersion": "文档 // v0.4.0",
+  "badgeToolchain": "Rust 1.85 · Edition 2024",
+  "title": "Ironside 开发文档",
+  "summary": "与 10 包 Agent-First 框架架构同步的 Agent Kernel 与 Semantic Tree 指南、协议适配契约、渲染后端、领域术语表、ADR-001 至 ADR-014 归档与 CI 质量门禁。",
+  "searchLabel": "搜索文档",
+  "searchPlaceholder": "筛选指南、Agent Kernel、Semantic Tree、MCP、WGSL、ADR...",
+  "fastestStart": "// 最快上手",
+  "copy": "复制",
+  "copied": "已复制",
+  "copyAria": "复制 {{target}}",
+  "allGroups": "全部",
+  "groups": {
+    "getting-started": "快速开始",
+    "core-architecture": "核心架构",
+    "rendering-host": "渲染与宿主",
+    "reference": "参考手册"
+  },
+  "emptyTitle": "未找到匹配的文档",
+  "emptyDescription": "没有文档匹配“{{query}}”。请清空搜索词或切回全部分类。",
+  "resetFilter": "重置筛选",
+  "sectionsCount": "共 {{count}} 节",
+  "notFoundHeading": "未找到该文档页面",
+  "notFoundPrefix": "文档指南",
+  "notFoundSuffix": "不在当前 v0.4.0 文档索引中。",
+  "returnToHub": "返回文档中心",
+  "sidebarAria": "文档目录导航",
+  "allDocumentation": "全部文档",
+  "adjacentAria": "相邻文档导航",
+  "previous": "上一篇",
+  "next": "下一篇",
+  "onThisPage": "本页目录"
+}

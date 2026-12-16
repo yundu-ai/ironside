@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next"
 import { LocaleSwitch } from "@/components/site/controls"
 import { BrandMark } from "@/components/site/nav"
 import { RollButton } from "@/components/site/roll-button"
+import { DiaTextReveal } from "@/components/ui/dia-text-reveal"
 import { Separator } from "@/components/ui/separator"
 
 export function Footer() {
@@ -23,7 +24,7 @@ export function Footer() {
               id="close-h"
               className="text-[clamp(40px,5vw+14px,88px)] leading-[0.96] font-normal tracking-[-0.045em] text-foreground"
             >
-              {t("footer.headlineLine1")}
+              <DiaTextReveal text={t("footer.headlineLine1")} />
             </h2>
             <p className="font-mono text-xs text-muted-foreground">{t("footer.versionMeta")}</p>
           </div>

@@ -1,16 +1,27 @@
 import { createInstance } from "i18next"
 import { initReactI18next } from "react-i18next"
 
-import { en } from "./en"
-import type { TranslationSchema } from "./types"
-import { zh } from "./zh"
+import enCommon from "@/locales/en/common.json"
+import enDocs from "@/locales/en/docs.json"
+import enHome from "@/locales/en/home.json"
+import zhCommon from "@/locales/zh-CN/common.json"
+import zhDocs from "@/locales/zh-CN/docs.json"
+import zhHome from "@/locales/zh-CN/home.json"
 
 export type Locale = "en" | "zh-CN"
 
-const resources: Record<Locale, { translation: TranslationSchema }> = {
-  en: { translation: en },
-  "zh-CN": { translation: zh },
-}
+export const resources = {
+  en: {
+    common: enCommon,
+    home: enHome,
+    docs: enDocs,
+  },
+  "zh-CN": {
+    common: zhCommon,
+    home: zhHome,
+    docs: zhDocs,
+  },
+} as const
 
 export function parseLocale(raw: string | null | undefined): Locale {
   if (!raw) return "en"
@@ -31,7 +42,8 @@ void i18next.use(initReactI18next).init({
   resources,
   lng: "en",
   fallbackLng: "en",
-  defaultNS: "translation",
+  ns: ["common", "home", "docs"],
+  defaultNS: "common",
   initAsync: false,
   returnNull: false,
   interpolation: {
@@ -44,12 +56,9 @@ void i18next.use(initReactI18next).init({
 
 declare module "i18next" {
   interface CustomTypeOptions {
-    defaultNS: "translation"
-    resources: {
-      translation: TranslationSchema
-    }
+    defaultNS: "common"
+    resources: (typeof resources)["en"]
   }
 }
 
 export { i18next }
-export type { TranslationSchema }

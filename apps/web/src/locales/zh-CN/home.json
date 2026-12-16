@@ -1,0 +1,250 @@
+{
+  "meta": {
+    "homeTitle": "Ironside：面向人类与 AI Agent 的 Rust 跨平台框架"
+  },
+  "hero": {
+    "versionTag": "IRONSIDE · v0.4.0",
+    "stageStack": "AGENT KERNEL · WGPU · SLANG · CROSSTERM",
+    "headlineLine1": "Agent-First Rust 框架",
+    "headlineLine2": "零 Web 运行时全端原生渲染",
+    "subtitle": "以无头 Agent Kernel 与统一 Semantic Tree 为中枢，一套 Rust 代码原生驱动 MCP/CLI、wgpu 桌面、Native Island 与 crossterm 终端，覆盖 7 大平台。",
+    "ctaPrimary": "阅读文档",
+    "ctaSecondary": "探索 3D 漫游",
+    "posterAlt": "黑曜石与拉丝钛金属材质的 Ironside 3D 引擎核心与铜色轨道环",
+    "scrollCue": "向下滚动探索"
+  },
+  "vision": {
+    "headlineLine1": "超越 WebView。",
+    "headlineLine2": "纯 Rust 原生架构。",
+    "eyebrow": "// 架构哲学",
+    "body": "Ironside 将 Sans-I/O 无头 Agent Kernel、响应式 Rust 组件与 Taffy 布局同具体宿主彻底解耦。同一套 Semantic Tree 与 RenderScene 可原生驱动无头 MCP/CLI、wgpu 渲染表面、Native View Island 与 crossterm 终端。",
+    "cta": "阅读架构规范"
+  },
+  "showcase": {
+    "title": "核心子系统",
+    "subtitle": "面向无头协议、桌面、移动与终端打造零额外开销的模块化 Agent-First 渲染引擎。",
+    "islandSvgTitle": "Z-ORDER 原生岛宿主槽位",
+    "islandSvgSub": "Taffy 裁剪边界 · HiDPI 表面桥接",
+    "terminalFlush": "crossterm 差分刷新",
+    "items": [
+      {
+        "id": "gpu",
+        "meta": "第 4 层 · WGPU · WGSL 与 SLANG · SPIR-V",
+        "title": "硬件加速 GPU 渲染面",
+        "slug": "backends",
+        "kind": "gpu",
+        "staggerRight": false
+      },
+      {
+        "id": "island",
+        "meta": "第 4 层 · APPKIT · WIN32 · WAYLAND · UIKIT",
+        "title": "Native View Island 原生岛",
+        "slug": "backends",
+        "kind": "island",
+        "staggerRight": true
+      },
+      {
+        "id": "terminal",
+        "meta": "第 4 层 · CROSSTERM · CELLBUFFER · UNICODE-WIDTH",
+        "title": "一等公民终端渲染后端",
+        "slug": "backends",
+        "kind": "terminal",
+        "staggerRight": false
+      },
+      {
+        "id": "rust",
+        "meta": "第 1–3 层 · SIGNAL · AGENT KERNEL · EDITION 2024",
+        "title": "Agent 内核与强类型 Rust 组件",
+        "slug": "agent-kernel",
+        "kind": "rust",
+        "staggerRight": true
+      }
+    ]
+  },
+  "runtime": {
+    "eyebrow": "// 02 · 双后端实时工作台",
+    "title": "同一语义应用同时驱动全端渲染面",
+    "subtitle": "点击下方任意任务项，观察共享响应式状态如何同时驱动 wgpu 桌面预览与 crossterm CellBuffer 终端输出。",
+    "cta": "探索渲染后端",
+    "windowAriaLabel": "Ironside 双后端实时工作台：通过同一 TodoApp 组件同步展示 GPU 与终端渲染效果",
+    "tabDual": "GPU + 终端",
+    "activeBadge": "{{count}} 项待办",
+    "filters": {
+      "all": "全部",
+      "active": "进行中",
+      "done": "已完成"
+    },
+    "initialTodos": [
+      { "id": 1, "title": "校验统一 Semantic Tree", "done": true },
+      { "id": 2, "title": "提交 MCP 类型化 Action", "done": false },
+      { "id": 3, "title": "运行 wgpu cosmic-text", "done": false },
+      { "id": 4, "title": "验证 CellBuffer 差分", "done": false }
+    ],
+    "terminalTitle": "Ironside 待办列表",
+    "terminalActive": "{{count}} 项待办",
+    "terminalFilter": "筛选: {{filter}}",
+    "terminalFooter": "零 DOM · 共享 crates/ui/src/todo_app/mod.rs",
+    "completionLabel": "完成度",
+    "actionLogTitle": "Agent 内核 · Action Log",
+    "actionInitMount": "MountTodoTree · wgpu + crossterm",
+    "actionInitObserve": "ObserveSemanticTree · 8 大标准语义族",
+    "actionToggleTodo": "ToggleTodo(id={{id}}) -> {{state}}",
+    "actionSetFilter": "SetFilter(\"{{filter}}\")",
+    "stateDone": "已完成",
+    "stateOpen": "进行中"
+  },
+  "spacefarer": {
+    "watermark": "零 WEBVIEW · AGENT-FIRST RUST · IRONSIDE 引擎 · ",
+    "act1TagLeft": "+ 零运行时负担",
+    "act1TagRight": "AGENT KERNEL · WGPU · SLANG · CELLBUFFER",
+    "act1Title": "走出浏览器沙箱",
+    "act1Body": "没有 HTML 解析器，没有 CSS 层叠树，也没有动辄吞噬数 GB 内存的隐藏 Chromium 进程。",
+    "act1ScrollCue": "继续向下滚动",
+    "act2Eyebrow": "02 / 03 · 着色器与渲染管线",
+    "act2Title": "一份 RenderScene，直达全部硬件后端",
+    "act2Body": "编写 WGSL 或 Slang 着色器，经 Naga 与 SPIR-V 编译为可缓存的图形、计算与光追管线，并原生并行输出至 crossterm 终端。",
+    "act3Eyebrow": "03 / 03 · 开箱即用的 CARGO 生态 · v0.4.0",
+    "act3Title": "准备好交付 Agent-First 原生 Rust 应用了吗？",
+    "act3Body": "从可本地运行的 v0.4.0 工作区示例起步，完整覆盖无头 Agent CLI/MCP、wgpu 桌面、macOS AppKit 原生岛与终端字符网格渲染。",
+    "act3PrimaryCta": "阅读文档",
+    "act3SecondaryCta": "查看 10 个核心 Crate"
+  },
+  "crates": {
+    "eyebrow": "// 04 · 十包扁平工作区",
+    "title": "五个严格层级，十个 Rust Crate",
+    "badgePublished": "crates.io",
+    "badgeWorkspace": "工作区内部",
+    "layerFilters": [
+      { "id": 0, "label": "全部 10 个包" },
+      { "id": 1, "label": "L1 响应式" },
+      { "id": 2, "label": "L2 核心协议" },
+      { "id": 3, "label": "L3 双核心运行时" },
+      { "id": 4, "label": "L4 后端与协议" },
+      { "id": 5, "label": "L5 应用门面" }
+    ],
+    "items": [
+      {
+        "name": "ironside-reactivity",
+        "layer": 1,
+        "summary": "零依赖的 Signal、ReadSignal、WriteSignal 与 Observer 响应式内核。",
+        "published": true
+      },
+      {
+        "name": "ironside-core",
+        "layer": 2,
+        "summary": "纯类型定义、几何、样式、8 大语义族 Semantic Tree、Agent 协议、RenderScene 与无障碍投影。",
+        "published": true
+      },
+      {
+        "name": "ironside-kernel",
+        "layer": 3,
+        "summary": "Sans-I/O 确定性 Agent Kernel、KernelApp、Action 管线、Revision、EditLease、Capability、Approval 与 Action Log。",
+        "published": true
+      },
+      {
+        "name": "ironside-engine",
+        "layer": 3,
+        "summary": "组件差分重建、Taffy 布局、命中测试、SceneBuilder、语义默认渲染映射与内存参考渲染器。",
+        "published": true
+      },
+      {
+        "name": "ironside-platform",
+        "layer": 4,
+        "summary": "桌面窗口事件循环、GPU Surface 抽象与 Native View Island 平台宿主绑定。",
+        "published": true
+      },
+      {
+        "name": "ironside-render-gpu",
+        "layer": 4,
+        "summary": "硬件 wgpu 绘制管线、WGSL 着色器、HiDPI 表面与 cosmic-text 文本塑形。",
+        "published": true
+      },
+      {
+        "name": "ironside-render-terminal",
+        "layer": 4,
+        "summary": "一等公民 crossterm CellBuffer 后端，支持外部异步唤醒同步与 unicode-width 测量。",
+        "published": true
+      },
+      {
+        "name": "ironside-plugins",
+        "layer": 4,
+        "summary": "正式扩展点 API、插件清单解析与统一默认拒绝 Capability 宿主运行时。",
+        "published": false
+      },
+      {
+        "name": "ironside-protocol",
+        "layer": 4,
+        "summary": "JSON Schema Draft 2020-12 契约校验、JSON-RPC 2.0 / MCP stdio 适配与标准化无头 CLI。",
+        "published": true
+      },
+      {
+        "name": "ironside-ui",
+        "layer": 5,
+        "summary": "统一应用装配门面，提供 DesktopHost、AppController、TodoKernelApp 与多端协同示例。",
+        "published": false
+      }
+    ],
+    "proofCounts": [
+      { "value": 10, "label": "框架 Crate" },
+      { "value": 8, "label": "crates.io 已发布包" },
+      { "value": 5, "label": "严格单向依赖层" },
+      { "value": 0, "label": "WebView 或 DOM 节点" }
+    ]
+  },
+  "platforms": {
+    "eyebrow": "// 05 · 目标宿主与快速上手",
+    "title": "无头协议与七大原生平台，一套代码库",
+    "subtitle": "无头 Agent CLI/MCP、桌面 GPU、macOS AppKit Native Island 与终端示例已在 v0.4.0 本地可运行。Android、iOS 与 HarmonyOS 通过原生薄壳对接 AppController。",
+    "runExamplesHeader": "运行工作区示例",
+    "copy": "复制",
+    "copied": "已复制",
+    "copyCommandAria": "复制 {{label}} 命令",
+    "examples": [
+      { "label": "Agent 无头 CLI（JSON 输出）", "cmd": "cargo run -p ironside-ui --example todo-agent -- --json observe" },
+      { "label": "Agent MCP Stdio 服务端", "cmd": "cargo run -p ironside-ui --example todo-agent -- --mcp-stdio" },
+      { "label": "桌面 GPU Todo 示例", "cmd": "cargo run -p ironside-ui --example todo-list-gpu" },
+      { "label": "终端 Cell Todo 示例", "cmd": "cargo run -p ironside-ui --example todo-list" },
+      { "label": "macOS 原生岛示例", "cmd": "cargo run -p ironside-ui --example native-island-macos" }
+    ],
+    "list": [
+      { "id": "headless", "name": "Headless / CLI / MCP", "renderer": "协议适配层（JSON Schema 2020-12 / MCP）" },
+      { "id": "windows", "name": "Windows", "renderer": "GPU (wgpu) / Win32 Native Island" },
+      { "id": "macos", "name": "macOS", "renderer": "GPU (wgpu) / AppKit Native Island" },
+      { "id": "linux", "name": "Linux", "renderer": "GPU (wgpu) / Wayland 与 X11" },
+      { "id": "android", "name": "Android", "renderer": "GPU (wgpu) / Android Views" },
+      { "id": "ios", "name": "iOS", "renderer": "GPU (wgpu) / UIKit" },
+      { "id": "harmonyos", "name": "HarmonyOS", "renderer": "GPU (wgpu) / ArkUI" },
+      { "id": "terminal", "name": "Terminal 终端", "renderer": "终端单元格 (crossterm + CellBuffer)" }
+    ]
+  },
+  "faq": {
+    "linkAdrs": "浏览 ADR-001 至 ADR-014 与质量门禁",
+    "items": [
+      {
+        "id": "agent-collab",
+        "q": "AI Agent 与人类如何在 Ironside 中协同操作同一应用？",
+        "a": "双方共同附着于同一个 Sans-I/O Agent Kernel（ironside-kernel），观测统一的 Semantic Tree，并通过受 Revision、EditLease、默认拒绝 Capability 与原生 Approval 约束的类型化 Action 驱动状态变更。"
+      },
+      {
+        "id": "no-webview",
+        "q": "官方框架会内嵌 WebView 或浏览器 DOM 吗？",
+        "a": "不会。布局通过 Rust 版 Taffy 求解，GPU 表面由 wgpu 与 cosmic-text 直接绘制，终端界面通过 crossterm 原生输出，外部 Agent 经由 ironside-protocol 接入。"
+      },
+      {
+        "id": "terminal-renderer",
+        "q": "Terminal UI 终端渲染器是如何工作的？",
+        "a": "ironside-render-terminal 是独立的第 4 层后端，使用 unicode-width 计算字符宽度，将 RenderScene 写入二维 CellBuffer 并按最小差分刷新 ANSI 序列，同时支持内核外部唤醒。"
+      },
+      {
+        "id": "standalone-crates",
+        "q": "ironside-reactivity 或 ironside-kernel 可以独立脱离 UI 使用吗？",
+        "a": "可以。第 1 层没有任何依赖；第 3 层 ironside-kernel 仅依赖 ironside-core，零图形、零窗口、零终端、零网络运行时绑定，可直接构建纯无头应用。"
+      },
+      {
+        "id": "v040-status",
+        "q": "v0.4.0 当前的稳定性处于什么阶段？",
+        "a": "各目标平台目前均为实验阶段（Experimental）。无头 Agent CLI/MCP、桌面 GPU、macOS Native Island、无头内存渲染器与终端示例均已可本地运行并通过全量工作区 CI，8 个核心 Crate 已支持 crates.io 发布。"
+      }
+    ]
+  }
+}

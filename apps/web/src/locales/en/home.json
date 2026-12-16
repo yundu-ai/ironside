@@ -1,0 +1,250 @@
+{
+  "meta": {
+    "homeTitle": "Ironside: Agent-First Rust framework for headless, desktop, mobile and terminal"
+  },
+  "hero": {
+    "versionTag": "IRONSIDE · v0.4.0",
+    "stageStack": "AGENT KERNEL · WGPU · SLANG · CROSSTERM",
+    "headlineLine1": "Agent-First Rust framework",
+    "headlineLine2": "built without a Web runtime",
+    "subtitle": "One deterministic Agent Kernel and Semantic Tree driving headless MCP/CLI, desktop wgpu, Native View Islands and crossterm across 7 native platforms.",
+    "ctaPrimary": "Read the docs",
+    "ctaSecondary": "Explore 3D tour",
+    "posterAlt": "Sculpted obsidian and brushed titanium 3D Ironside engine cluster with copper orbital rings",
+    "scrollCue": "SCROLL TO EXPLORE"
+  },
+  "vision": {
+    "headlineLine1": "Beyond WebView.",
+    "headlineLine2": "Agent-First in Rust.",
+    "eyebrow": "// ARCHITECTURE PHILOSOPHY",
+    "body": "Ironside decouples its Sans-I/O Agent Kernel, reactive Rust components and Taffy layout from concrete hosts. One Semantic Tree and RenderScene drive headless MCP/CLI, wgpu surfaces, Native View Islands and crossterm terminals.",
+    "cta": "Read architecture spec"
+  },
+  "showcase": {
+    "title": "Core Subsystems",
+    "subtitle": "A modular Agent-First rendering engine built for zero-overhead headless, desktop, mobile and terminal applications.",
+    "islandSvgTitle": "Z-ORDER NATIVE ISLAND SLOT",
+    "islandSvgSub": "Taffy clipped bounds · HiDPI surface bridge",
+    "terminalFlush": "crossterm differential flush",
+    "items": [
+      {
+        "id": "gpu",
+        "meta": "LAYER 04 · WGPU · WGSL & SLANG · SPIR-V",
+        "title": "Hardware GPU Surface",
+        "slug": "backends",
+        "kind": "gpu",
+        "staggerRight": false
+      },
+      {
+        "id": "island",
+        "meta": "LAYER 04 · APPKIT · WIN32 · WAYLAND · UIKIT",
+        "title": "Native View Island",
+        "slug": "backends",
+        "kind": "island",
+        "staggerRight": true
+      },
+      {
+        "id": "terminal",
+        "meta": "LAYER 04 · CROSSTERM · CELLBUFFER · UNICODE-WIDTH",
+        "title": "First-Class Terminal Cell",
+        "slug": "backends",
+        "kind": "terminal",
+        "staggerRight": false
+      },
+      {
+        "id": "rust",
+        "meta": "LAYER 01–03 · SIGNAL · AGENT KERNEL · EDITION 2024",
+        "title": "Agent Kernel & Typed Rust UI",
+        "slug": "agent-kernel",
+        "kind": "rust",
+        "staggerRight": true
+      }
+    ]
+  },
+  "runtime": {
+    "eyebrow": "// 02 · LIVE DUAL-BACKEND WORKBENCH",
+    "title": "One semantic app across every surface",
+    "subtitle": "Click any task below to reconcile both the wgpu desktop preview and the crossterm CellBuffer from one shared reactive state model.",
+    "cta": "Explore rendering backends",
+    "windowAriaLabel": "Ironside live dual-backend workbench showing GPU and Terminal rendering from one TodoApp component",
+    "tabDual": "GPU + Terminal",
+    "activeBadge": "{{count}} active",
+    "filters": {
+      "all": "All",
+      "active": "Active",
+      "done": "Done"
+    },
+    "initialTodos": [
+      { "id": 1, "title": "Validate Semantic Tree", "done": true },
+      { "id": 2, "title": "Dispatch MCP Action", "done": false },
+      { "id": 3, "title": "Run wgpu cosmic-text", "done": false },
+      { "id": 4, "title": "Verify CellBuffer diff", "done": false }
+    ],
+    "terminalTitle": "Ironside Todo List",
+    "terminalActive": "{{count}} active",
+    "terminalFilter": "filter: {{filter}}",
+    "terminalFooter": "Zero DOM · Shared crates/ui/src/todo_app/mod.rs",
+    "completionLabel": "Completion",
+    "actionLogTitle": "Agent Kernel · Action Log",
+    "actionInitMount": "MountTodoTree · wgpu + crossterm",
+    "actionInitObserve": "ObserveSemanticTree · 8 semantic families",
+    "actionToggleTodo": "ToggleTodo(id={{id}}) -> {{state}}",
+    "actionSetFilter": "SetFilter(\"{{filter}}\")",
+    "stateDone": "done",
+    "stateOpen": "active"
+  },
+  "spacefarer": {
+    "watermark": "ZERO WEBVIEW · AGENT-FIRST RUST · IRONSIDE ENGINE · ",
+    "act1TagLeft": "+ ZERO-GRAVITY RUNTIME",
+    "act1TagRight": "AGENT KERNEL · WGPU · SLANG · CELLBUFFER",
+    "act1Title": "Step beyond the browser",
+    "act1Body": "No HTML parser. No CSS cascade. No hidden Chromium process eating gigabytes of RAM.",
+    "act1ScrollCue": "KEEP SCROLLING",
+    "act2Eyebrow": "02 / 03 · SHADER & RENDER PIPELINE",
+    "act2Title": "One RenderScene, every hardware target",
+    "act2Body": "Author WGSL or Slang shaders compiled through Naga and SPIR-V into cached Graphics, Compute and Ray Tracing pipelines alongside first-class crossterm terminal output.",
+    "act3Eyebrow": "03 / 03 · READY FOR CARGO · v0.4.0",
+    "act3Title": "Ready to ship Agent-First Rust apps?",
+    "act3Body": "Start with runnable v0.4.0 workspace examples covering headless Agent CLI/MCP, wgpu desktop, macOS AppKit Native View Island and Terminal Cell rendering.",
+    "act3PrimaryCta": "Read the docs",
+    "act3SecondaryCta": "Inspect 10 crates"
+  },
+  "crates": {
+    "eyebrow": "// 04 · FLAT 10-CRATE WORKSPACE",
+    "title": "Ten Rust crates in five layers",
+    "badgePublished": "crates.io",
+    "badgeWorkspace": "workspace",
+    "layerFilters": [
+      { "id": 0, "label": "All 10 crates" },
+      { "id": 1, "label": "L1 Reactivity" },
+      { "id": 2, "label": "L2 Core" },
+      { "id": 3, "label": "L3 Kernel & Engine" },
+      { "id": 4, "label": "L4 Backends & Protocol" },
+      { "id": 5, "label": "L5 Facade" }
+    ],
+    "items": [
+      {
+        "name": "ironside-reactivity",
+        "layer": 1,
+        "summary": "Zero-dependency Signal, ReadSignal, WriteSignal and Observer reactive kernel.",
+        "published": true
+      },
+      {
+        "name": "ironside-core",
+        "layer": 2,
+        "summary": "Pure types, geometry, styles, unified Semantic Tree (8 families), Agent protocols, RenderScene and a11y projection.",
+        "published": true
+      },
+      {
+        "name": "ironside-kernel",
+        "layer": 3,
+        "summary": "Sans-I/O deterministic Agent Kernel, KernelApp, Action pipeline, Revision, EditLease, Capability, Approval and Action Log.",
+        "published": true
+      },
+      {
+        "name": "ironside-engine",
+        "layer": 3,
+        "summary": "Component reconciliation, Taffy layout, Hit Test, SceneBuilder, Semantic Tree default surface mapping and memory renderer.",
+        "published": true
+      },
+      {
+        "name": "ironside-platform",
+        "layer": 4,
+        "summary": "Desktop window loop, GPU surface abstraction and Native View Island host bindings.",
+        "published": true
+      },
+      {
+        "name": "ironside-render-gpu",
+        "layer": 4,
+        "summary": "Hardware wgpu drawing pipeline, WGSL shaders, HiDPI surfaces and cosmic-text shaping.",
+        "published": true
+      },
+      {
+        "name": "ironside-render-terminal",
+        "layer": 4,
+        "summary": "First-class crossterm CellBuffer backend with external wakeup sync and unicode-width measurement.",
+        "published": true
+      },
+      {
+        "name": "ironside-plugins",
+        "layer": 4,
+        "summary": "Formal extension point API, plugin manifest parser and unified Default-Deny Capability runtime.",
+        "published": false
+      },
+      {
+        "name": "ironside-protocol",
+        "layer": 4,
+        "summary": "JSON Schema Draft 2020-12 contract validation, JSON-RPC 2.0 / MCP stdio adapter and standardized headless CLI.",
+        "published": true
+      },
+      {
+        "name": "ironside-ui",
+        "layer": 5,
+        "summary": "Unified application facade with DesktopHost, AppController, TodoKernelApp and cross-surface examples.",
+        "published": false
+      }
+    ],
+    "proofCounts": [
+      { "value": 10, "label": "Framework crates" },
+      { "value": 8, "label": "Published crates.io packages" },
+      { "value": 5, "label": "Unidirectional layers" },
+      { "value": 0, "label": "WebViews or DOM nodes" }
+    ]
+  },
+  "platforms": {
+    "eyebrow": "// 05 · TARGET HOSTS & QUICKSTART",
+    "title": "Headless & seven native platforms, one codebase",
+    "subtitle": "Headless Agent CLI/MCP, Desktop GPU, macOS AppKit Native Island and Terminal examples run locally today at v0.4.0. Thin native shells connect Android, iOS and HarmonyOS via AppController.",
+    "runExamplesHeader": "Run workspace examples",
+    "copy": "Copy",
+    "copied": "Copied",
+    "copyCommandAria": "Copy {{label}} command",
+    "examples": [
+      { "label": "Agent Headless CLI (JSON)", "cmd": "cargo run -p ironside-ui --example todo-agent -- --json observe" },
+      { "label": "Agent MCP Stdio Server", "cmd": "cargo run -p ironside-ui --example todo-agent -- --mcp-stdio" },
+      { "label": "Desktop GPU Todo", "cmd": "cargo run -p ironside-ui --example todo-list-gpu" },
+      { "label": "Terminal Cell Todo", "cmd": "cargo run -p ironside-ui --example todo-list" },
+      { "label": "macOS Native Island", "cmd": "cargo run -p ironside-ui --example native-island-macos" }
+    ],
+    "list": [
+      { "id": "headless", "name": "Headless / CLI / MCP", "renderer": "Protocol Adapter (JSON Schema 2020-12 / MCP)" },
+      { "id": "windows", "name": "Windows", "renderer": "GPU (wgpu) / Win32 Native Island" },
+      { "id": "macos", "name": "macOS", "renderer": "GPU (wgpu) / AppKit Native Island" },
+      { "id": "linux", "name": "Linux", "renderer": "GPU (wgpu) / Wayland & X11" },
+      { "id": "android", "name": "Android", "renderer": "GPU (wgpu) / Android Views" },
+      { "id": "ios", "name": "iOS", "renderer": "GPU (wgpu) / UIKit" },
+      { "id": "harmonyos", "name": "HarmonyOS", "renderer": "GPU (wgpu) / ArkUI" },
+      { "id": "terminal", "name": "Terminal", "renderer": "Terminal Cell (crossterm + CellBuffer)" }
+    ]
+  },
+  "faq": {
+    "linkAdrs": "Browse ADR-001 through ADR-014 and quality gates",
+    "items": [
+      {
+        "id": "agent-collab",
+        "q": "How do AI Agents and humans collaborate in Ironside?",
+        "a": "Both attach to the same Sans-I/O Agent Kernel (ironside-kernel), observe the unified Semantic Tree and mutate state solely through schema-validated Actions governed by Revision, EditLease, Default-Deny Capabilities and native Approvals."
+      },
+      {
+        "id": "no-webview",
+        "q": "Does the official framework embed a WebView or DOM?",
+        "a": "No. Layout runs in Rust via Taffy, GPU surfaces draw through wgpu and cosmic-text, terminal UIs render directly through crossterm, and headless agents connect via ironside-protocol."
+      },
+      {
+        "id": "terminal-renderer",
+        "q": "How does the Terminal UI renderer work?",
+        "a": "ironside-render-terminal is a standalone Layer 4 backend writing RenderScene output to a differential CellBuffer with unicode-width measurement and external kernel wakeup support."
+      },
+      {
+        "id": "standalone-crates",
+        "q": "Can Layer 1 ironside-reactivity or Layer 3 ironside-kernel run standalone?",
+        "a": "Yes. Layer 1 carries zero dependencies, and ironside-kernel depends only on ironside-core with zero graphics, windowing, terminal or network runtime bindings."
+      },
+      {
+        "id": "v040-status",
+        "q": "What is the stability status at v0.4.0?",
+        "a": "All target platforms are Experimental. Headless Agent CLI/MCP, Desktop GPU, macOS Native Island, headless memory and Terminal examples build and pass workspace CI today, with 8 core crates published on crates.io."
+      }
+    ]
+  }
+}

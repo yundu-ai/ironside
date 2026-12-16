@@ -1,0 +1,38 @@
+{
+  "meta": {
+    "docsTitle": "Documentation — Ironside Agent-First Rust Framework",
+    "docSuffix": "Ironside Docs",
+    "notFoundTitle": "Page Not Found — Ironside Docs"
+  },
+  "badgeVersion": "DOCS // v0.4.0",
+  "badgeToolchain": "Rust 1.85 · Edition 2024",
+  "title": "Ironside documentation",
+  "summary": "Agent Kernel and Semantic Tree guides, protocol adapter contracts, rendering backends, domain glossary, ADR-001 to ADR-014 archive and CI gates synced with the 10-crate architecture.",
+  "searchLabel": "Search documentation",
+  "searchPlaceholder": "Filter guides, Agent Kernel, Semantic Tree, MCP, WGSL, ADR...",
+  "fastestStart": "// FASTEST START",
+  "copy": "Copy",
+  "copied": "Copied",
+  "copyAria": "Copy {{target}}",
+  "allGroups": "All",
+  "groups": {
+    "getting-started": "Getting Started",
+    "core-architecture": "Core Architecture",
+    "rendering-host": "Rendering & Host",
+    "reference": "Reference"
+  },
+  "emptyTitle": "No matching guides",
+  "emptyDescription": "No documentation page matched \"{{query}}\". Clear the search or switch back to All groups.",
+  "resetFilter": "Reset filter",
+  "sectionsCount": "{{count}} sections",
+  "notFoundHeading": "Documentation page not found",
+  "notFoundPrefix": "The guide",
+  "notFoundSuffix": "does not exist in the current v0.4.0 docs index.",
+  "returnToHub": "Return to docs hub",
+  "sidebarAria": "Documentation sections",
+  "allDocumentation": "All documentation",
+  "adjacentAria": "Adjacent documentation pages",
+  "previous": "Previous",
+  "next": "Next",
+  "onThisPage": "On this page"
+}

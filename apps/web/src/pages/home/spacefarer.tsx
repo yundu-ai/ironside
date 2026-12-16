@@ -6,13 +6,14 @@ import { useEffect, useRef, useState } from "react"
 import { useTranslation } from "react-i18next"
 
 import { RollButton } from "@/components/site/roll-button"
+import { Meteors } from "@/components/ui/meteors"
 import { mountMeshScene } from "@/lib/mesh-renderer"
 import { buildAstronautMesh } from "@/lib/mesh3d"
 
 gsap.registerPlugin(useGSAP, ScrollTrigger)
 
 export function SpacefarerSection() {
-  const { t } = useTranslation()
+  const { t } = useTranslation("home")
   const trackRef = useRef<HTMLElement>(null)
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const [ready, setReady] = useState(false)
@@ -31,7 +32,7 @@ export function SpacefarerSection() {
   useEffect(() => {
     const canvas = canvasRef.current
     if (!canvas) return
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return
+    const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches
 
     const ptrXTo = gsap.quickTo(astroRef.current, "ptrX", { duration: 0.6, ease: "power3.out" })
     const ptrYTo = gsap.quickTo(astroRef.current, "ptrY", { duration: 0.6, ease: "power3.out" })
@@ -42,7 +43,9 @@ export function SpacefarerSection() {
       ptrYTo((e.clientY / Math.max(window.innerHeight, 1) - 0.5) * 2)
     }
 
-    window.addEventListener("pointermove", onMove, { passive: true })
+    if (!reducedMotion) {
+      window.addEventListener("pointermove", onMove, { passive: true })
+    }
 
     const geometry = buildAstronautMesh()
     const unmount = mountMeshScene({
@@ -51,6 +54,7 @@ export function SpacefarerSection() {
       theme: 1,
       clearColor: [0.012, 0.015, 0.022],
       withStars: true,
+      staticFrame: reducedMotion,
       onReady: () => setReady(true),
       getTransform: (elapsed) => ({
         rotX: 0.1 + Math.cos(elapsed * 0.45) * 0.09 - astroRef.current.progress * 0.25 + astroRef.current.ptrY * 0.14,
@@ -139,6 +143,8 @@ export function SpacefarerSection() {
           className="pointer-events-none absolute inset-x-0 bottom-0 h-[36vh] bg-[radial-gradient(80%_90%_at_50%_118%,rgba(52,112,210,0.28)_0%,rgba(255,74,31,0.14)_36%,transparent_72%)]"
           aria-hidden="true"
         />
+
+        <Meteors number={10} />
 
         <canvas
           ref={canvasRef}

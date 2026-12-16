@@ -1,0 +1,53 @@
+{
+  "controls": {
+    "languageGroup": "Language selection",
+    "switchToZh": "Switch language to Simplified Chinese",
+    "switchToEn": "Switch language to English",
+    "languageLabel": "Language",
+    "themeGroup": "Color theme",
+    "themeSystem": "System",
+    "themeLight": "Light",
+    "themeDark": "Dark",
+    "switchToLight": "Switch to light theme",
+    "switchToDark": "Switch to dark theme"
+  },
+  "nav": {
+    "skipToContent": "Skip to content",
+    "mainLabel": "Main",
+    "vision": "Vision",
+    "subsystems": "Subsystems",
+    "spacefarer": "Spacefarer 3D",
+    "crates": "Crates",
+    "docs": "Docs",
+    "documentation": "Documentation",
+    "github": "GitHub",
+    "readDocs": "Read the docs",
+    "openMenu": "Open menu",
+    "closeMenu": "Close"
+  },
+  "footer": {
+    "eyebrow": "IRONSIDE · v0.4.0",
+    "headlineLine1": "Build Agent-First Rust apps",
+    "versionMeta": "Apache License 2.0 · Rust 1.85 · Edition 2024",
+    "readDocs": "Read the docs",
+    "tagline": "Agent-First Rust cross-platform framework with headless Agent Kernel, wgpu, Native View Islands and Terminal backends.",
+    "colArchitecture": "Architecture",
+    "linkVision": "Vision",
+    "linkSpacefarer": "Spacefarer 3D",
+    "linkWorkspace": "Workspace crates",
+    "colBackends": "Backends",
+    "linkGpuShaders": "GPU & Shaders",
+    "linkNativeIsland": "Native Island",
+    "linkTerminalCell": "Terminal Cell",
+    "colDocs": "Documentation",
+    "linkDocsHub": "Docs hub",
+    "linkQuickStart": "Quick start",
+    "linkAdrArchive": "ADR archive",
+    "colProject": "Project",
+    "linkGithubRepo": "GitHub repository",
+    "linkGlossary": "Glossary",
+    "linkReleaseCli": "Quality gates",
+    "copyright": "© 2026 Ironside · Apache License 2.0",
+    "trademark": "Product names and logos are trademarks of their owners"
+  }
+}

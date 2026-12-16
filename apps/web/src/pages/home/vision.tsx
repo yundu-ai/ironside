@@ -5,11 +5,13 @@ import { useRef } from "react"
 import { useTranslation } from "react-i18next"
 
 import { RollButton } from "@/components/site/roll-button"
+import { LineShadowText } from "@/components/ui/line-shadow-text"
+import { MagicCard } from "@/components/ui/magic-card"
 
 gsap.registerPlugin(useGSAP, ScrollTrigger)
 
 export function Vision() {
-  const { t } = useTranslation()
+  const { t } = useTranslation("home")
   const sectionRef = useRef<HTMLElement>(null)
   const facts = t("crates.proofCounts", { returnObjects: true })
 
@@ -83,11 +85,13 @@ export function Vision() {
           id="vis-h"
           className="text-[clamp(44px,6.4vw+12px,118px)] leading-[0.94] font-normal tracking-[-0.045em] text-foreground"
         >
-          <span className="block overflow-hidden pb-1">
+          <span className="block overflow-hidden pb-[0.14em]">
             <span className="vis-line block">{t("vision.headlineLine1")}</span>
           </span>
-          <span className="block overflow-hidden pb-1">
-            <span className="vis-line block text-foreground/45">{t("vision.headlineLine2")}</span>
+          <span className="block overflow-hidden pb-[0.14em]">
+            <span className="vis-line block text-foreground/75">
+              <LineShadowText shadowColor="rgb(255 74 31 / 0.55)">{t("vision.headlineLine2")}</LineShadowText>
+            </span>
           </span>
         </h2>
 
@@ -106,9 +110,9 @@ export function Vision() {
           </div>
         </div>
 
-        <div className="vis-stats grid grid-cols-2 gap-8 border-t border-border pt-10 lg:grid-cols-4">
+        <div className="vis-stats grid grid-cols-2 gap-4 border-t border-border pt-10 lg:grid-cols-4 lg:gap-6">
           {facts.map((item) => (
-            <div key={item.value} className="flex flex-col gap-1.5">
+            <MagicCard key={item.label} className="rounded-xl" contentClassName="flex flex-col gap-2 p-5 sm:p-6">
               <span
                 className="text-[clamp(36px,2.4vw+20px,56px)] leading-none font-normal tracking-[-0.04em] tabular-nums text-foreground"
                 data-vis-count={item.value}
@@ -116,7 +120,7 @@ export function Vision() {
                 {item.value}
               </span>
               <span className="font-mono text-xs tracking-wide text-muted-foreground">{item.label}</span>
-            </div>
+            </MagicCard>
           ))}
         </div>
       </div>

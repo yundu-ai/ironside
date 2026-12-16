@@ -7,7 +7,10 @@ import { ScrollTrigger } from "gsap/ScrollTrigger"
 import { useRef } from "react"
 import { useTranslation } from "react-i18next"
 
-import HELLO_WORLD_FULL from "./bakends/hello-world-full.rs?raw"
+import { HighlightedCode } from "@/components/site/highlighted-code"
+import { GlareHover } from "@/components/ui/glare-hover"
+
+import HELLO_WORLD_FULL from "./hello-world.rs?raw"
 
 gsap.registerPlugin(useGSAP, ScrollTrigger)
 
@@ -163,7 +166,7 @@ function TerminalCellVisual({ flushLabel }: { flushLabel: string }) {
 }
 
 export function Showcase() {
-  const { t } = useTranslation()
+  const { t } = useTranslation("home")
   const sectionRef = useRef<HTMLElement>(null)
   const items = t("showcase.items", { returnObjects: true })
 
@@ -235,22 +238,24 @@ export function Showcase() {
                 className="sc-card group flex flex-col gap-5 no-underline"
               >
                 <div className="relative aspect-[16/10] w-full overflow-hidden rounded-2xl border border-border/80 bg-stage">
-                  {item.kind === "gpu" ? <GpuStudioVisual /> : null}
-                  {item.kind === "island" ? (
-                    <NativeIslandVisual title={t("showcase.islandSvgTitle")} subtitle={t("showcase.islandSvgSub")} />
-                  ) : null}
-                  {item.kind === "terminal" ? <TerminalCellVisual flushLabel={t("showcase.terminalFlush")} /> : null}
-                  {item.kind === "rust" ? (
-                    <div className="flex size-full flex-col justify-between bg-[radial-gradient(68%_78%_at_75%_25%,rgba(255,74,31,0.14),transparent_62%),radial-gradient(70%_80%_at_18%_82%,rgba(120,145,178,0.14),transparent_68%),#090b0f] p-7 transition-transform duration-700 ease-out group-hover:scale-[1.03] sm:p-10">
-                      <div className="flex items-center justify-between font-mono text-xs text-muted-foreground">
-                        <span>crates/ui/examples/hello-world.rs</span>
-                        <span className="text-primary">Rust 1.85</span>
+                  <GlareHover color="#e8effa" opacity={0.14} angle={-35} duration={700} className="size-full">
+                    {item.kind === "gpu" ? <GpuStudioVisual /> : null}
+                    {item.kind === "island" ? (
+                      <NativeIslandVisual title={t("showcase.islandSvgTitle")} subtitle={t("showcase.islandSvgSub")} />
+                    ) : null}
+                    {item.kind === "terminal" ? <TerminalCellVisual flushLabel={t("showcase.terminalFlush")} /> : null}
+                    {item.kind === "rust" ? (
+                      <div className="flex size-full flex-col justify-between bg-[radial-gradient(68%_78%_at_75%_25%,rgba(255,74,31,0.14),transparent_62%),radial-gradient(70%_80%_at_18%_82%,rgba(120,145,178,0.14),transparent_68%),#090b0f] p-7 transition-transform duration-700 ease-out group-hover:scale-[1.03] sm:p-10">
+                        <div className="flex items-center justify-between font-mono text-xs text-muted-foreground">
+                          <span>crates/ui/examples/hello-world.rs</span>
+                          <span className="text-primary">Rust 1.85</span>
+                        </div>
+                        <pre className="m-0 overflow-hidden font-mono text-[13px] leading-relaxed text-foreground/92 sm:text-sm">
+                          <HighlightedCode code={HELLO_WORLD_FULL} lang="rust" />
+                        </pre>
                       </div>
-                      <pre className="m-0 overflow-hidden font-mono text-[13px] leading-relaxed text-foreground/92 sm:text-sm">
-                        <code>{HELLO_WORLD_FULL}</code>
-                      </pre>
-                    </div>
-                  ) : null}
+                    ) : null}
+                  </GlareHover>
                 </div>
 
                 <div className="flex items-end justify-between gap-4 px-1">

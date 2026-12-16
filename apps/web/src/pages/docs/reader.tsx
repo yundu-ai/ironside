@@ -5,6 +5,7 @@ import { useEffect, useState } from "react"
 import { useTranslation } from "react-i18next"
 
 import { Footer } from "@/components/site/footer"
+import { HighlightedCode } from "@/components/site/highlighted-code"
 import { Nav } from "@/components/site/nav"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -15,8 +16,8 @@ import { usePreferencesStore } from "@/stores/preferences"
 
 import { DOC_GROUPS, getDocBySlug, getDocPages } from "./catalog"
 
-function CopyableCodeBlock({ filename, code }: { filename: string; code: string }) {
-  const { t } = useTranslation()
+function CopyableCodeBlock({ filename, lang, code }: { filename: string; lang: string; code: string }) {
+  const { t } = useTranslation("docs")
   const [copied, setCopied] = useState(false)
 
   async function onCopy() {
@@ -38,34 +39,34 @@ function CopyableCodeBlock({ filename, code }: { filename: string; code: string 
           variant="ghost"
           size="xs"
           onClick={onCopy}
-          aria-label={t("docs.copyAria", { target: filename })}
+          aria-label={t("copyAria", { target: filename })}
         >
           {copied ? (
             <>
               <CheckIcon data-icon="inline-start" aria-hidden="true" />
-              <span>{t("docs.copied")}</span>
+              <span>{t("copied")}</span>
             </>
           ) : (
             <>
               <CopyIcon data-icon="inline-start" aria-hidden="true" />
-              <span>{t("docs.copy")}</span>
+              <span>{t("copy")}</span>
             </>
           )}
         </Button>
       </div>
       <pre className="m-0 overflow-x-auto p-4 font-mono text-sm leading-relaxed text-foreground">
-        <code>{code}</code>
+        <HighlightedCode code={code} lang={lang} />
       </pre>
     </div>
   )
 }
 
 export function Reader({ slug }: { slug: string }) {
-  const { t } = useTranslation()
+  const { t } = useTranslation("docs")
   const locale = usePreferencesStore((state) => state.locale)
   const docPages = getDocPages(locale)
   const page = getDocBySlug(slug, locale)
-  const groupLabels = t("docs.groups", { returnObjects: true })
+  const groupLabels = t("groups", { returnObjects: true })
 
   const computedTitle = page ? `${page.title} — ${t("meta.docSuffix")}` : t("meta.notFoundTitle")
   useEffect(() => {
@@ -78,12 +79,12 @@ export function Reader({ slug }: { slug: string }) {
         <Nav currentPage="docs" />
         <main id="top" className="min-h-svh bg-background pbs-(--nav-h)">
           <div className="wrap flex flex-col items-start gap-5 py-24">
-            <h1 className="text-4xl font-medium">{t("docs.notFoundHeading")}</h1>
+            <h1 className="text-4xl font-medium">{t("notFoundHeading")}</h1>
             <p className="text-base text-muted-foreground">
-              {t("docs.notFoundPrefix")} <code className="font-mono">{slug}</code> {t("docs.notFoundSuffix")}
+              {t("notFoundPrefix")} <code className="font-mono">{slug}</code> {t("notFoundSuffix")}
             </p>
             <Button render={<Link to="/docs" />} nativeButton={false}>
-              {t("docs.returnToHub")}
+              {t("returnToHub")}
             </Button>
           </div>
         </main>
@@ -103,14 +104,14 @@ export function Reader({ slug }: { slug: string }) {
         <div className="wrap grid grid-cols-1 items-start gap-8 py-12 lg:grid-cols-[260px_minmax(0,1fr)] xl:grid-cols-[260px_minmax(0,1fr)_216px]">
           <aside
             className="flex flex-col gap-6 border-be border-border pbe-6 lg:sticky lg:inset-bs-[calc(var(--nav-h)+28px)] lg:border-e lg:border-be-0 lg:pe-5 lg:pbe-0"
-            aria-label={t("docs.sidebarAria")}
+            aria-label={t("sidebarAria")}
           >
             <Link
               to="/docs"
               className="inline-flex min-h-10 items-center gap-2 font-mono text-[13px] text-muted-foreground no-underline hover:text-foreground"
             >
               <ArrowLeftIcon size={14} aria-hidden="true" />
-              <span>{t("docs.allDocumentation")}</span>
+              <span>{t("allDocumentation")}</span>
             </Link>
 
             {DOC_GROUPS.map((group) => {
@@ -173,7 +174,9 @@ export function Reader({ slug }: { slug: string }) {
                   </ul>
                 ) : null}
 
-                {sec.code ? <CopyableCodeBlock filename={sec.code.filename} code={sec.code.code} /> : null}
+                {sec.code ? (
+                  <CopyableCodeBlock filename={sec.code.filename} lang={sec.code.lang} code={sec.code.code} />
+                ) : null}
 
                 {sec.table ? (
                   <div className="overflow-x-auto rounded-md border border-border">
@@ -212,7 +215,7 @@ export function Reader({ slug }: { slug: string }) {
 
             <Separator />
 
-            <nav className="grid grid-cols-1 gap-4 sm:grid-cols-2" aria-label={t("docs.adjacentAria")}>
+            <nav className="grid grid-cols-1 gap-4 sm:grid-cols-2" aria-label={t("adjacentAria")}>
               {prevPage ? (
                 <Link
                   to="/docs/$slug"
@@ -221,7 +224,7 @@ export function Reader({ slug }: { slug: string }) {
                 >
                   <span className="inline-flex items-center gap-1.5 font-mono text-[13px] text-muted-foreground">
                     <ArrowLeftIcon size={13} aria-hidden="true" />
-                    {t("docs.previous")}
+                    {t("previous")}
                   </span>
                   <span className="text-base font-medium text-foreground">{prevPage.title}</span>
                 </Link>
@@ -236,7 +239,7 @@ export function Reader({ slug }: { slug: string }) {
                   className="flex flex-col items-end gap-1 rounded-md border border-border bg-card p-4 text-end no-underline transition-colors hover:border-input"
                 >
                   <span className="inline-flex items-center gap-1.5 font-mono text-[13px] text-muted-foreground">
-                    {t("docs.next")}
+                    {t("next")}
                     <ArrowRightIcon size={13} aria-hidden="true" />
                   </span>
                   <span className="text-base font-medium text-foreground">{nextPage.title}</span>
@@ -247,9 +250,9 @@ export function Reader({ slug }: { slug: string }) {
 
           <aside
             className="hidden flex-col gap-2 xl:sticky xl:inset-bs-[calc(var(--nav-h)+28px)] xl:flex"
-            aria-label={t("docs.onThisPage")}
+            aria-label={t("onThisPage")}
           >
-            <p className="mbe-1 font-mono text-[13px] font-medium text-muted-foreground">{t("docs.onThisPage")}</p>
+            <p className="mbe-1 font-mono text-[13px] font-medium text-muted-foreground">{t("onThisPage")}</p>
             {page.sections.map((sec) => (
               <a
                 key={sec.id}

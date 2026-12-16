@@ -23,6 +23,7 @@ interface MountMeshOptions {
   theme: 0 | 1 // uTheme shader enum: 0 = hero sculpture, 1 = astronaut
   clearColor: [number, number, number]
   withStars?: boolean
+  staticFrame?: boolean
   getTransform: (elapsed: number) => MeshSceneTransform
   onReady?: () => void
 }
@@ -133,7 +134,7 @@ function buildStarBuffers(count: number) {
 }
 
 export function mountMeshScene(opts: MountMeshOptions): () => void {
-  const { canvas, geometry, theme, clearColor, withStars = false, getTransform, onReady } = opts
+  const { canvas, geometry, theme, clearColor, withStars = false, staticFrame = false, getTransform, onReady } = opts
   const gl = canvas.getContext("webgl", {
     alpha: false,
     antialias: true,
@@ -289,20 +290,24 @@ export function mountMeshScene(opts: MountMeshOptions): () => void {
 
   draw()
   onReady?.()
-  gsap.ticker.add(onTick)
+  if (!staticFrame) {
+    gsap.ticker.add(onTick)
+  }
 
-  const io = new IntersectionObserver(
-    (entries) => {
-      visible = Boolean(entries[0]?.isIntersecting)
-    },
-    { rootMargin: "200px" },
-  )
-  io.observe(canvas)
+  const io = staticFrame
+    ? null
+    : new IntersectionObserver(
+        (entries) => {
+          visible = Boolean(entries[0]?.isIntersecting)
+        },
+        { rootMargin: "200px" },
+      )
+  io?.observe(canvas)
   window.addEventListener("resize", resize, { passive: true })
 
   return () => {
     gsap.ticker.remove(onTick)
-    io.disconnect()
+    io?.disconnect()
     window.removeEventListener("resize", resize)
     gl.deleteBuffer(vbo)
     gl.deleteBuffer(ibo)

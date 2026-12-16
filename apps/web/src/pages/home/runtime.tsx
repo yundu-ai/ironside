@@ -7,8 +7,13 @@ import { ScrollTrigger } from "gsap/ScrollTrigger"
 import { useRef, useState } from "react"
 import { useTranslation } from "react-i18next"
 
+import { HighlightedCode } from "@/components/site/highlighted-code"
+import { AnimatedCircularProgressBar } from "@/components/ui/animated-circular-progress-bar"
+import { AnimatedList } from "@/components/ui/animated-list"
 import { Badge } from "@/components/ui/badge"
+import { BorderBeam } from "@/components/ui/border-beam"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
+import { TypingAnimation } from "@/components/ui/typing-animation"
 
 import SHARED_CODE_SNIPPET from "./todo-app.rs?raw"
 
@@ -16,10 +21,29 @@ gsap.registerPlugin(useGSAP, ScrollTrigger)
 
 type FilterKey = "all" | "active" | "done"
 
+interface ActionLogEntry {
+  rev: number
+  kind: "init-mount" | "init-observe" | "toggle" | "filter"
+  todoId?: number
+  nextDone?: boolean
+  filter?: FilterKey
+}
+
 const FILTER_KEYS: ReadonlyArray<FilterKey> = ["all", "active", "done"]
 
+const TERMINAL_COMMANDS = [
+  "cargo run -p ironside-ui --example todo-list",
+  "cargo run -p ironside-ui --example todo-agent -- --json observe",
+  "cargo run -p ironside-ui --example todo-list-gpu",
+] as const
+
+const INITIAL_ACTION_LOG: ReadonlyArray<ActionLogEntry> = [
+  { rev: 2, kind: "init-observe" },
+  { rev: 1, kind: "init-mount" },
+]
+
 export function RuntimeAppFrameSection() {
-  const { t } = useTranslation()
+  const { t } = useTranslation("home")
   const sectionRef = useRef<HTMLElement>(null)
   const initialTodos = t("runtime.initialTodos", { returnObjects: true })
   const filterLabels = t("runtime.filters", { returnObjects: true })
@@ -28,6 +52,7 @@ export function RuntimeAppFrameSection() {
     Object.fromEntries(initialTodos.map((item) => [item.id, item.done])),
   )
   const [filter, setFilter] = useState<FilterKey>("all")
+  const [actionLog, setActionLog] = useState<ReadonlyArray<ActionLogEntry>>(INITIAL_ACTION_LOG)
 
   useGSAP(
     () => {
@@ -52,10 +77,44 @@ export function RuntimeAppFrameSection() {
   )
 
   function toggleTodo(id: number, defaultDone: boolean) {
+    const nextDone = !(doneById[id] ?? defaultDone)
     setDoneById((prev) => ({
       ...prev,
-      [id]: !(prev[id] ?? defaultDone),
+      [id]: nextDone,
     }))
+    setActionLog((prev) => {
+      const nextRev = (prev[0]?.rev ?? 0) + 1
+      const entry: ActionLogEntry = { rev: nextRev, kind: "toggle", todoId: id, nextDone }
+      return [entry, ...prev].slice(0, 3)
+    })
+  }
+
+  function selectFilter(nextFilter: FilterKey) {
+    if (nextFilter === filter) return
+    setFilter(nextFilter)
+    setActionLog((prev) => {
+      const nextRev = (prev[0]?.rev ?? 0) + 1
+      const entry: ActionLogEntry = { rev: nextRev, kind: "filter", filter: nextFilter }
+      return [entry, ...prev].slice(0, 3)
+    })
+  }
+
+  function formatActionEntry(entry: ActionLogEntry) {
+    switch (entry.kind) {
+      case "init-mount":
+        return t("runtime.actionInitMount")
+      case "init-observe":
+        return t("runtime.actionInitObserve")
+      case "toggle":
+        return t("runtime.actionToggleTodo", {
+          id: entry.todoId ?? 0,
+          state: entry.nextDone ? t("runtime.stateDone") : t("runtime.stateOpen"),
+        })
+      case "filter":
+        return t("runtime.actionSetFilter", {
+          filter: filterLabels[entry.filter ?? "all"],
+        })
+    }
   }
 
   const todos = initialTodos.map((item) => ({
@@ -63,7 +122,9 @@ export function RuntimeAppFrameSection() {
     title: item.title,
     done: doneById[item.id] ?? item.done,
   }))
-  const remaining = todos.filter((item) => !item.done).length
+  const completedCount = todos.filter((item) => item.done).length
+  const completionPct = todos.length > 0 ? Math.round((completedCount / todos.length) * 100) : 0
+  const remaining = todos.length - completedCount
   const visible = todos.filter((item) => {
     if (filter === "active") return !item.done
     if (filter === "done") return item.done
@@ -98,10 +159,11 @@ export function RuntimeAppFrameSection() {
         </div>
 
         <div
-          className="rt-window overflow-hidden rounded-2xl border border-border bg-stage shadow-2xl"
+          className="rt-window relative overflow-hidden rounded-2xl border border-border bg-stage shadow-2xl"
           role="region"
           aria-label={t("runtime.windowAriaLabel")}
         >
+          <BorderBeam size={140} duration={10} colorFrom="#ff4a1f" colorTo="#9fb4d1" />
           <Tabs defaultValue="dual" className="flex flex-col gap-0">
             <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border bg-surface/65 px-5 py-3">
               <span className="font-mono text-xs tracking-wide text-foreground">
@@ -119,9 +181,21 @@ export function RuntimeAppFrameSection() {
 
             <TabsContent value="dual" className="grid grid-cols-1 md:grid-cols-2">
               <div className="flex flex-col gap-4 p-6 sm:p-8">
-                <div className="flex items-center justify-between">
-                  <span className="font-mono text-xs text-muted-foreground">wgpu · cosmic-text</span>
-                  <Badge variant="accent">{t("runtime.activeBadge", { count: remaining })}</Badge>
+                <div className="flex items-center justify-between gap-3">
+                  <div className="flex flex-col gap-0.5">
+                    <span className="font-mono text-xs text-muted-foreground">wgpu · cosmic-text</span>
+                    <span className="font-mono text-[11px] text-muted-foreground/80">
+                      {t("runtime.completionLabel")} · {completedCount}/{todos.length}
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-3">
+                    <Badge variant="accent">{t("runtime.activeBadge", { count: remaining })}</Badge>
+                    <AnimatedCircularProgressBar
+                      value={completionPct}
+                      className="size-11 text-[10px]"
+                      aria-label={t("runtime.completionLabel")}
+                    />
+                  </div>
                 </div>
 
                 <div className="flex items-center gap-2">
@@ -129,7 +203,7 @@ export function RuntimeAppFrameSection() {
                     <button
                       key={key}
                       type="button"
-                      onClick={() => setFilter(key)}
+                      onClick={() => selectFilter(key)}
                       className={cn(
                         "min-h-8 cursor-pointer rounded-full border px-3.5 font-mono text-xs transition-colors",
                         filter === key
@@ -175,6 +249,18 @@ export function RuntimeAppFrameSection() {
                     <span>crossterm · CellBuffer</span>
                     <span>80x24</span>
                   </div>
+
+                  <div className="flex min-h-8 items-center gap-2 overflow-hidden rounded-md border border-border/70 bg-[#070a10] px-3 py-1.5 text-xs">
+                    <span className="shrink-0 text-primary">$</span>
+                    <TypingAnimation
+                      words={TERMINAL_COMMANDS}
+                      typeSpeed={42}
+                      pauseDelay={2200}
+                      cursorStyle="block"
+                      className="truncate text-foreground/90"
+                    />
+                  </div>
+
                   <div className="rounded-md border border-dashed border-border/80 bg-[#05070b] p-4 leading-relaxed text-foreground/95">
                     <div className="flex items-center justify-between gap-3">
                       <span>{t("runtime.terminalTitle")}</span>
@@ -195,6 +281,24 @@ export function RuntimeAppFrameSection() {
                       ))}
                     </ul>
                   </div>
+
+                  <div className="flex flex-col gap-2 pt-1">
+                    <div className="flex items-center justify-between text-[11px] tracking-wider text-muted-foreground uppercase">
+                      <span>{t("runtime.actionLogTitle")}</span>
+                      <span className="text-primary">rev #{actionLog[0]?.rev ?? 1}</span>
+                    </div>
+                    <AnimatedList className="gap-1.5">
+                      {actionLog.map((entry) => (
+                        <div
+                          key={entry.rev}
+                          className="flex items-center justify-between gap-3 rounded-sm border border-border/60 bg-surface/55 px-3 py-1.5 text-xs"
+                        >
+                          <span className="truncate text-foreground/85">{formatActionEntry(entry)}</span>
+                          <span className="shrink-0 text-[11px] text-primary">#{entry.rev}</span>
+                        </div>
+                      ))}
+                    </AnimatedList>
+                  </div>
                 </div>
                 <span className="text-xs text-muted-foreground">{t("runtime.terminalFooter")}</span>
               </div>
@@ -202,7 +306,7 @@ export function RuntimeAppFrameSection() {
 
             <TabsContent value="rust" className="bg-[#030406] p-6 sm:p-8">
               <pre className="m-0 overflow-x-auto font-mono text-sm leading-relaxed text-foreground">
-                <code>{SHARED_CODE_SNIPPET}</code>
+                <HighlightedCode code={SHARED_CODE_SNIPPET} lang="rust" />
               </pre>
             </TabsContent>
           </Tabs>

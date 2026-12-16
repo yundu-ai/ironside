@@ -1,10 +1,27 @@
 import { describe, expect, it } from "vitest"
 
-import { en } from "./en"
-import { i18next, nextLocale, parseLocale } from "./index"
-import { zh } from "./zh"
+import { i18next, nextLocale, parseLocale, resources } from "./index"
 
-describe("i18next configuration", () => {
+function collectShape(value: unknown, prefix = ""): string[] {
+  if (Array.isArray(value)) {
+    const entries = [`${prefix}#len=${value.length}`]
+    value.forEach((item, idx) => {
+      entries.push(...collectShape(item, `${prefix}[${idx}]`))
+    })
+    return entries
+  }
+  if (value && typeof value === "object") {
+    return Object.keys(value)
+      .toSorted()
+      .flatMap((key) => {
+        const nextPrefix = prefix ? `${prefix}.${key}` : key
+        return collectShape((value as Record<string, unknown>)[key], nextPrefix)
+      })
+  }
+  return [`${prefix}:${typeof value}`]
+}
+
+describe("i18next JSON namespaces", () => {
   it("normalizes locale values safely", () => {
     expect(parseLocale("en")).toBe("en")
     expect(parseLocale("en-US")).toBe("en")
@@ -20,29 +37,20 @@ describe("i18next configuration", () => {
     expect(nextLocale("zh-CN")).toBe("en")
   })
 
-  it("keeps equal structured list lengths across en and zh-CN", () => {
-    expect(zh.showcase.items).toHaveLength(en.showcase.items.length)
-    expect(zh.showcase.items.map((item) => item.id)).toEqual(en.showcase.items.map((item) => item.id))
-    expect(zh.architecture.layers).toHaveLength(en.architecture.layers.length)
-    expect(zh.runtime.initialTodos).toHaveLength(en.runtime.initialTodos.length)
-    expect(zh.backends.shaderPipeline).toHaveLength(en.backends.shaderPipeline.length)
-    expect(zh.backends.capabilityToggles).toHaveLength(en.backends.capabilityToggles.length)
-    expect(zh.backends.releaseGates).toHaveLength(en.backends.releaseGates.length)
-    expect(zh.crates.layerFilters).toHaveLength(en.crates.layerFilters.length)
-    expect(zh.crates.items).toHaveLength(en.crates.items.length)
-    expect(en.crates.items).toHaveLength(10)
-    expect(en.crates.items.map((item) => item.name)).not.toContain("ironside-xtask")
-    expect(zh.crates.items.map((item) => item.name)).not.toContain("ironside-xtask")
-    expect(en.crates.items.filter((item) => item.published)).toHaveLength(8)
-    expect(zh.crates.items.filter((item) => item.published)).toHaveLength(8)
-    expect(zh.crates.proofCounts).toHaveLength(en.crates.proofCounts.length)
-    expect(zh.platforms.examples).toHaveLength(en.platforms.examples.length)
-    expect(zh.platforms.list).toHaveLength(en.platforms.list.length)
-    expect(zh.faq.items).toHaveLength(en.faq.items.length)
+  it("keeps identical nested key shapes across en and zh-CN JSON namespaces", () => {
+    expect(collectShape(resources["zh-CN"].common)).toEqual(collectShape(resources.en.common))
+    expect(collectShape(resources["zh-CN"].home)).toEqual(collectShape(resources.en.home))
+    expect(collectShape(resources["zh-CN"].docs)).toEqual(collectShape(resources.en.docs))
+
+    expect(resources.en.home.crates.items).toHaveLength(10)
+    expect(resources.en.home.crates.items.map((item) => item.name)).not.toContain("ironside-xtask")
+    expect(resources["zh-CN"].home.crates.items.map((item) => item.name)).not.toContain("ironside-xtask")
+    expect(resources.en.home.crates.items.filter((item) => item.published)).toHaveLength(8)
+    expect(resources["zh-CN"].home.crates.items.filter((item) => item.published)).toHaveLength(8)
   })
 
   it("stays aligned on v0.4.0 across English and Simplified Chinese bundles", () => {
-    for (const bundle of [en, zh]) {
+    for (const bundle of [resources.en, resources["zh-CN"]]) {
       const serialized = JSON.stringify(bundle)
       expect(serialized).toContain("v0.4.0")
       expect(serialized).not.toContain("v0.3.")
@@ -51,15 +59,17 @@ describe("i18next configuration", () => {
     }
   })
 
-  it("interpolates placeholders in both English and Simplified Chinese via i18next", () => {
-    const tEn = i18next.getFixedT("en")
-    const tZh = i18next.getFixedT("zh-CN")
+  it("interpolates placeholders across namespaces in both languages", () => {
+    const tHomeEn = i18next.getFixedT("en", "home")
+    const tHomeZh = i18next.getFixedT("zh-CN", "home")
+    const tDocsEn = i18next.getFixedT("en", "docs")
+    const tDocsZh = i18next.getFixedT("zh-CN", "docs")
 
-    expect(tEn("backends.capabilitiesEnabled", { active: 3, total: 4 })).toBe("3 of 4 enabled")
-    expect(tZh("backends.capabilitiesEnabled", { active: 3, total: 4 })).toBe("已启用 3 / 4 项")
-    expect(tEn("runtime.activeBadge", { count: 3 })).toBe("3 active")
-    expect(tZh("runtime.activeBadge", { count: 3 })).toBe("3 项待办")
-    expect(tEn("docs.sectionsCount", { count: 3 })).toBe("3 sections")
-    expect(tZh("docs.sectionsCount", { count: 3 })).toBe("共 3 节")
+    expect(tHomeEn("runtime.activeBadge", { count: 3 })).toBe("3 active")
+    expect(tHomeZh("runtime.activeBadge", { count: 3 })).toBe("3 项待办")
+    expect(tHomeEn("runtime.actionToggleTodo", { id: 2, state: "done" })).toBe("ToggleTodo(id=2) -> done")
+    expect(tHomeZh("runtime.actionToggleTodo", { id: 2, state: "已完成" })).toBe("ToggleTodo(id=2) -> 已完成")
+    expect(tDocsEn("sectionsCount", { count: 3 })).toBe("3 sections")
+    expect(tDocsZh("sectionsCount", { count: 3 })).toBe("共 3 节")
   })
 })

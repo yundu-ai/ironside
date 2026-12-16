@@ -5,13 +5,14 @@ import { useEffect, useRef, useState } from "react"
 import { useTranslation } from "react-i18next"
 
 import { RollButton } from "@/components/site/roll-button"
+import { BorderBeam } from "@/components/ui/border-beam"
 import { mountMeshScene } from "@/lib/mesh-renderer"
 import { buildHeroSculptureMesh } from "@/lib/mesh3d"
 
 gsap.registerPlugin(useGSAP, ScrollTrigger)
 
 export function Hero() {
-  const { t } = useTranslation()
+  const { t } = useTranslation("home")
   const sectionRef = useRef<HTMLElement>(null)
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const [ready, setReady] = useState(false)
@@ -21,7 +22,7 @@ export function Hero() {
   useEffect(() => {
     const canvas = canvasRef.current
     if (!canvas) return
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return
+    const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches
 
     const ptrXTo = gsap.quickTo(rigRef.current, "ptrX", { duration: 0.55, ease: "power3.out" })
     const ptrYTo = gsap.quickTo(rigRef.current, "ptrY", { duration: 0.55, ease: "power3.out" })
@@ -32,7 +33,9 @@ export function Hero() {
       ptrYTo((e.clientY / Math.max(window.innerHeight, 1) - 0.5) * 2)
     }
 
-    window.addEventListener("pointermove", onPointerMove, { passive: true })
+    if (!reducedMotion) {
+      window.addEventListener("pointermove", onPointerMove, { passive: true })
+    }
 
     const geometry = buildHeroSculptureMesh()
     const unmount = mountMeshScene({
@@ -41,6 +44,7 @@ export function Hero() {
       theme: 0,
       clearColor: [0.024, 0.027, 0.036],
       withStars: true,
+      staticFrame: reducedMotion,
       onReady: () => setReady(true),
       getTransform: (elapsed) => ({
         rotX: 0.24 + Math.sin(elapsed * 0.45) * 0.14 + rigRef.current.ptrY * 0.35,
@@ -121,15 +125,11 @@ export function Hero() {
       <div className="wrap flex flex-1 flex-col">
         <div
           data-cursor="3D"
-          className="relative min-h-[380px] flex-1 overflow-hidden rounded-2xl border border-border/80 bg-stage sm:min-h-[460px]"
+          className="relative min-h-[380px] flex-1 overflow-hidden rounded-2xl border border-border/80 bg-[#060709] sm:min-h-[460px]"
         >
-          <img
-            src="/ironside-visuals/hero-3d-poster.svg"
-            alt={t("hero.posterAlt")}
-            className="absolute inset-0 size-full object-cover opacity-80"
-            width={640}
-            height={280}
-            fetchPriority="high"
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-0 bg-[radial-gradient(52%_58%_at_50%_50%,rgba(148,169,198,0.14)_0%,rgba(255,74,31,0.08)_38%,rgba(6,7,9,0)_74%)]"
           />
           <canvas
             ref={canvasRef}
@@ -147,6 +147,7 @@ export function Hero() {
             <span>{t("hero.versionTag")}</span>
             <span className="hidden sm:inline">{t("hero.stageStack")}</span>
           </div>
+          <BorderBeam size={160} duration={9} colorFrom="#ff4a1f" colorTo="#9fb4d1" />
         </div>
 
         <div className="hero-fade mt-5 flex items-center justify-between font-mono text-xs tracking-[0.18em] text-muted-foreground">

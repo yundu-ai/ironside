@@ -1,5 +1,5 @@
 import { useGSAP } from "@gsap/react"
-import { ArrowRightIcon, CheckIcon, CopyIcon } from "@phosphor-icons/react"
+import { ArrowRightIcon, CheckIcon, CopyIcon, TerminalWindowIcon } from "@phosphor-icons/react"
 import { Link } from "@tanstack/react-router"
 import { cn } from "cn"
 import { gsap } from "gsap"
@@ -7,8 +7,10 @@ import { ScrollTrigger } from "gsap/ScrollTrigger"
 import { useRef, useState } from "react"
 import { useTranslation } from "react-i18next"
 
+import { HighlightedCode } from "@/components/site/highlighted-code"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
+import { ShineBorder } from "@/components/ui/shine-border"
 import { copyTextToClipboard } from "@/lib/clipboard"
 
 gsap.registerPlugin(useGSAP, ScrollTrigger)
@@ -22,8 +24,86 @@ const PLATFORM_ICONS = [
   { name: "Vulkan", src: "/icons/vulkan.svg" },
 ] as const
 
+function PlatformRowIcon({ id }: { id: string }) {
+  switch (id) {
+    case "headless":
+      return (
+        <img
+          src="/icons/mcp.svg"
+          alt=""
+          aria-hidden="true"
+          className="size-4.5 object-contain"
+          width={18}
+          height={18}
+        />
+      )
+    case "windows":
+      return (
+        <img
+          src="/icons/windows.svg"
+          alt=""
+          aria-hidden="true"
+          className="size-4.5 object-contain"
+          width={18}
+          height={18}
+        />
+      )
+    case "macos":
+      return (
+        <img
+          src="/icons/apple.svg"
+          alt=""
+          aria-hidden="true"
+          className="size-4.5 object-contain invert opacity-90"
+          width={18}
+          height={18}
+        />
+      )
+    case "linux":
+      return (
+        <img
+          src="/icons/linux-tux.svg"
+          alt=""
+          aria-hidden="true"
+          className="size-5 object-contain"
+          width={20}
+          height={20}
+        />
+      )
+    case "android":
+      return (
+        <img
+          src="/icons/android.svg"
+          alt=""
+          aria-hidden="true"
+          className="size-5 object-contain"
+          width={20}
+          height={20}
+        />
+      )
+    case "ios":
+      return (
+        <img src="/icons/ios.svg" alt="" aria-hidden="true" className="size-5 object-contain" width={20} height={20} />
+      )
+    case "harmonyos":
+      return (
+        <img
+          src="/icons/harmonyos.svg"
+          alt=""
+          aria-hidden="true"
+          className="size-5 object-contain"
+          width={20}
+          height={20}
+        />
+      )
+    case "terminal":
+    default:
+      return <TerminalWindowIcon size={18} weight="duotone" className="text-primary" aria-hidden="true" />
+  }
+}
+
 export function WorkspaceIndex() {
-  const { t } = useTranslation()
+  const { t } = useTranslation("home")
   const rootRef = useRef<HTMLElement>(null)
   const [layer, setLayer] = useState(0)
   const [copiedCmd, setCopiedCmd] = useState<string | null>(null)
@@ -152,7 +232,8 @@ export function WorkspaceIndex() {
               ))}
             </div>
 
-            <div className="flex w-full flex-col overflow-hidden rounded-xl border border-border bg-stage">
+            <div className="relative flex w-full flex-col overflow-hidden rounded-xl border border-border bg-stage">
+              <ShineBorder duration={14} />
               <div className="flex items-center justify-between border-b border-border px-4 py-2.5 font-mono text-xs text-muted-foreground">
                 <span>{t("platforms.runExamplesHeader")}</span>
                 <span>v0.4.0 · Apache-2.0</span>
@@ -164,7 +245,11 @@ export function WorkspaceIndex() {
                     <div key={item.cmd} className="flex items-center justify-between gap-3 px-4 py-3">
                       <div className="flex min-w-0 flex-col gap-0.5">
                         <span className="text-xs text-muted-foreground">{item.label}</span>
-                        <code className="overflow-x-auto font-mono text-[13px] text-foreground">{item.cmd}</code>
+                        <HighlightedCode
+                          code={item.cmd}
+                          lang="bash"
+                          className="overflow-x-auto font-mono text-[13px] text-foreground"
+                        />
                       </div>
                       <Button
                         type="button"
@@ -195,9 +280,19 @@ export function WorkspaceIndex() {
           <div className="col-span-12 flex flex-col gap-12 lg:col-span-6 lg:col-start-7">
             <ul className="m-0 flex list-none flex-col divide-y divide-border border-y border-border p-0">
               {platforms.map((plat) => (
-                <li key={plat.id} className="ws-reveal flex items-center justify-between gap-4 py-4">
-                  <span className="text-lg font-normal text-foreground">{plat.name}</span>
-                  <span className="font-mono text-sm text-muted-foreground">{plat.renderer}</span>
+                <li
+                  key={plat.id}
+                  className="ws-reveal flex flex-col gap-1.5 py-4 sm:flex-row sm:items-center sm:justify-between sm:gap-4"
+                >
+                  <span className="flex min-w-0 items-center gap-3.5">
+                    <span className="flex size-9 shrink-0 items-center justify-center rounded-lg border border-border/80 bg-surface/85">
+                      <PlatformRowIcon id={plat.id} />
+                    </span>
+                    <span className="text-lg font-normal text-foreground">{plat.name}</span>
+                  </span>
+                  <span className="ps-12.5 font-mono text-xs text-muted-foreground sm:shrink-0 sm:ps-0 sm:text-right sm:text-sm">
+                    {plat.renderer}
+                  </span>
                 </li>
               ))}
             </ul>
