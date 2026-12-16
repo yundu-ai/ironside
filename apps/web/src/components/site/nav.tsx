@@ -2,7 +2,9 @@ import { ListIcon } from "@phosphor-icons/react"
 import { Link } from "@tanstack/react-router"
 import { cn } from "cn"
 import { useState } from "react"
+import { useTranslation } from "react-i18next"
 
+import { CompactLocaleButton, LocaleSwitch } from "@/components/site/controls"
 import { RollButton } from "@/components/site/roll-button"
 import { Button } from "@/components/ui/button"
 import { Separator } from "@/components/ui/separator"
@@ -12,18 +14,26 @@ interface NavProps {
   currentPage?: "home" | "docs"
 }
 
-export function BrandMark() {
+interface BrandMarkProps {
+  className?: string
+}
+
+export function BrandMark({ className }: BrandMarkProps) {
   return (
-    <svg className="size-3.5 shrink-0" viewBox="0 0 14 14" aria-hidden="true">
-      <circle cx="3.5" cy="3.5" r="2.2" fill="var(--foreground)" />
-      <circle cx="10.5" cy="3.5" r="2.2" fill="var(--primary)" />
-      <circle cx="3.5" cy="10.5" r="2.2" fill="var(--foreground)" />
-      <circle cx="10.5" cy="10.5" r="2.2" fill="var(--foreground)" />
-    </svg>
+    <img
+      src="/favicon.svg"
+      alt=""
+      aria-hidden="true"
+      width={28}
+      height={28}
+      decoding="async"
+      className={cn("size-7 shrink-0 rounded-[18.75%] ring-1 ring-white/10", className)}
+    />
   )
 }
 
 export function Nav({ currentPage = "home" }: NavProps) {
+  const { t } = useTranslation()
   const isDocs = currentPage === "docs"
   const anchor = (id: string) => (isDocs ? `/#${id}` : `#${id}`)
   const [sheetOpen, setSheetOpen] = useState(false)
@@ -38,7 +48,7 @@ export function Nav({ currentPage = "home" }: NavProps) {
           className="pointer-events-none absolute top-1/2 left-0 z-50 -translate-y-1/2 rounded-full bg-primary px-4 py-2 text-xs font-medium text-primary-foreground no-underline opacity-0 focus-visible:pointer-events-auto focus-visible:opacity-100"
           href="#top"
         >
-          Skip to content
+          {t("nav.skipToContent")}
         </a>
 
         <Link
@@ -49,44 +59,48 @@ export function Nav({ currentPage = "home" }: NavProps) {
           <span>IRONSIDE</span>
         </Link>
 
-        <nav className="hidden items-center gap-8 lg:flex" aria-label="Main">
+        <nav className="hidden items-center gap-8 lg:flex" aria-label={t("nav.mainLabel")}>
           <a className={wordCls} href={anchor("vision")}>
-            Vision
+            {t("nav.vision")}
           </a>
           <a className={wordCls} href={anchor("backends")}>
-            Subsystems
+            {t("nav.subsystems")}
           </a>
           <a className={wordCls} href={anchor("spacefarer")}>
-            Spacefarer 3D
+            {t("nav.spacefarer")}
           </a>
           <a className={wordCls} href={anchor("workspace")}>
-            Crates
+            {t("nav.crates")}
           </a>
           <Link
             className={cn(wordCls, isDocs && "text-foreground")}
             to="/docs"
             aria-current={isDocs ? "page" : undefined}
           >
-            Docs
+            {t("nav.docs")}
           </Link>
         </nav>
 
-        <div className="flex items-center gap-5">
+        <div className="flex items-center gap-3 sm:gap-4">
+          <div className="hidden lg:flex">
+            <LocaleSwitch />
+          </div>
           <a
-            className={cn(wordCls, "hidden lg:inline-flex")}
+            className={cn(wordCls, "hidden xl:inline-flex")}
             href="https://github.com/yundu-ai/ironside"
             target="_blank"
             rel="noreferrer"
           >
-            GitHub
+            {t("nav.github")}
           </a>
           <div className="hidden sm:block">
-            <RollButton label="Read the docs" to="/docs" variant="primary" className="h-10 px-5 text-sm" />
+            <RollButton label={t("nav.readDocs")} to="/docs" variant="primary" className="h-10 px-5 text-sm" />
           </div>
 
-          <div className="lg:hidden">
+          <div className="flex items-center gap-2 lg:hidden">
+            <CompactLocaleButton />
             <Sheet open={sheetOpen} onOpenChange={setSheetOpen}>
-              <SheetTrigger render={<Button variant="outline" size="icon" aria-label="Open menu" />}>
+              <SheetTrigger render={<Button variant="outline" size="icon" aria-label={t("nav.openMenu")} />}>
                 <ListIcon aria-hidden="true" />
               </SheetTrigger>
               <SheetContent side="right" className="w-full bg-background p-6 sm:max-w-sm">
@@ -97,49 +111,63 @@ export function Nav({ currentPage = "home" }: NavProps) {
                   </SheetTitle>
                 </SheetHeader>
                 <Separator />
-                <div className="flex flex-1 flex-col gap-1">
+                <div className="flex flex-1 flex-col gap-1 overflow-y-auto">
                   <a
                     className="flex min-h-14 items-center border-b border-border text-lg text-foreground no-underline"
                     href={anchor("vision")}
                     onClick={() => setSheetOpen(false)}
                   >
-                    Vision
+                    {t("nav.vision")}
                   </a>
                   <a
                     className="flex min-h-14 items-center border-b border-border text-lg text-foreground no-underline"
                     href={anchor("backends")}
                     onClick={() => setSheetOpen(false)}
                   >
-                    Subsystems
+                    {t("nav.subsystems")}
                   </a>
                   <a
                     className="flex min-h-14 items-center border-b border-border text-lg text-foreground no-underline"
                     href={anchor("spacefarer")}
                     onClick={() => setSheetOpen(false)}
                   >
-                    Spacefarer 3D
+                    {t("nav.spacefarer")}
                   </a>
                   <a
                     className="flex min-h-14 items-center border-b border-border text-lg text-foreground no-underline"
                     href={anchor("workspace")}
                     onClick={() => setSheetOpen(false)}
                   >
-                    Crates
+                    {t("nav.crates")}
                   </a>
                   <Link
                     className="flex min-h-14 items-center border-b border-border text-lg text-foreground no-underline"
                     to="/docs"
                     onClick={() => setSheetOpen(false)}
                   >
-                    Documentation
+                    {t("nav.documentation")}
                   </Link>
+                  <a
+                    className="flex min-h-14 items-center border-b border-border text-lg text-foreground no-underline"
+                    href="https://github.com/yundu-ai/ironside"
+                    target="_blank"
+                    rel="noreferrer"
+                    onClick={() => setSheetOpen(false)}
+                  >
+                    {t("nav.github")}
+                  </a>
+
+                  <div className="flex flex-col gap-2 pt-5">
+                    <span className="font-mono text-xs text-muted-foreground">{t("controls.languageLabel")}</span>
+                    <LocaleSwitch showFullLabels className="w-full" />
+                  </div>
                 </div>
                 <Button
                   className="w-full rounded-full"
                   render={<Link to="/docs" onClick={() => setSheetOpen(false)} />}
                   nativeButton={false}
                 >
-                  Read the docs
+                  {t("nav.readDocs")}
                 </Button>
               </SheetContent>
             </Sheet>

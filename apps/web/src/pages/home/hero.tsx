@@ -1,7 +1,8 @@
 import { useGSAP } from "@gsap/react"
-import gsap from "gsap"
+import { gsap } from "gsap"
 import { ScrollTrigger } from "gsap/ScrollTrigger"
 import { useEffect, useRef, useState } from "react"
+import { useTranslation } from "react-i18next"
 
 import { RollButton } from "@/components/site/roll-button"
 import { mountMeshScene } from "@/lib/mesh-renderer"
@@ -10,6 +11,7 @@ import { buildHeroSculptureMesh } from "@/lib/mesh3d"
 gsap.registerPlugin(useGSAP, ScrollTrigger)
 
 export function Hero() {
+  const { t } = useTranslation()
   const sectionRef = useRef<HTMLElement>(null)
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const [ready, setReady] = useState(false)
@@ -99,22 +101,19 @@ export function Hero() {
             className="text-[clamp(36px,3.8vw+16px,66px)] leading-[1.02] font-normal tracking-[-0.04em] text-foreground"
           >
             <span className="block overflow-hidden pb-0.5">
-              <span className="hero-line block">Rust UI framework</span>
+              <span className="hero-line block">{t("hero.headlineLine1")}</span>
             </span>
             <span className="block overflow-hidden pb-0.5">
-              <span className="hero-line block text-foreground/75">built without a Web runtime</span>
+              <span className="hero-line block text-foreground/75">{t("hero.headlineLine2")}</span>
             </span>
           </h1>
         </div>
 
         <div className="hero-fade col-span-12 flex flex-col items-start gap-4 lg:col-span-5 lg:items-end lg:text-right">
-          <p className="max-w-[38ch] text-[17px] leading-relaxed text-muted-foreground">
-            One reactive Rust component tree rendering natively on wgpu, Native View Islands and crossterm across 7
-            platforms.
-          </p>
+          <p className="max-w-[38ch] text-[17px] leading-relaxed text-muted-foreground">{t("hero.subtitle")}</p>
           <div className="flex flex-wrap items-center gap-3">
-            <RollButton label="Read the docs" to="/docs" variant="primary" />
-            <RollButton label="Explore 3D tour" href="#spacefarer" variant="outline" />
+            <RollButton label={t("hero.ctaPrimary")} to="/docs" variant="primary" />
+            <RollButton label={t("hero.ctaSecondary")} href="#spacefarer" variant="outline" />
           </div>
         </div>
       </div>
@@ -126,7 +125,7 @@ export function Hero() {
         >
           <img
             src="/ironside-visuals/hero-3d-poster.svg"
-            alt="Sculpted obsidian and brushed titanium 3D Ironside engine cluster with copper orbital rings"
+            alt={t("hero.posterAlt")}
             className="absolute inset-0 size-full object-cover opacity-80"
             width={640}
             height={280}
@@ -145,8 +144,8 @@ export function Hero() {
             className="pointer-events-none absolute inset-x-0 top-0 flex items-center justify-between px-5 py-4 font-mono text-xs tracking-wider text-foreground/75"
             aria-hidden="true"
           >
-            <span>IRONSIDE · v0.3.1</span>
-            <span className="hidden sm:inline">WGPU · WGSL · SLANG · CROSSTERM</span>
+            <span>{t("hero.versionTag")}</span>
+            <span className="hidden sm:inline">{t("hero.stageStack")}</span>
           </div>
         </div>
 
@@ -154,7 +153,7 @@ export function Hero() {
           <span>+</span>
           <span className="hidden sm:inline">+</span>
           <a href="#vision" className="text-foreground/80 no-underline transition-colors hover:text-primary">
-            SCROLL TO EXPLORE
+            {t("hero.scrollCue")}
           </a>
           <span className="hidden sm:inline">+</span>
           <span>+</span>

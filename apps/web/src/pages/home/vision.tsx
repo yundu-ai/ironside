@@ -1,21 +1,17 @@
 import { useGSAP } from "@gsap/react"
-import gsap from "gsap"
+import { gsap } from "gsap"
 import { ScrollTrigger } from "gsap/ScrollTrigger"
 import { useRef } from "react"
+import { useTranslation } from "react-i18next"
 
 import { RollButton } from "@/components/site/roll-button"
 
 gsap.registerPlugin(useGSAP, ScrollTrigger)
 
-const FACTS = [
-  { value: 10, suffix: "", label: "Flat Cargo crates" },
-  { value: 5, suffix: "", label: "Strict dependency layers" },
-  { value: 7, suffix: "", label: "Target platforms" },
-  { value: 0, suffix: "", label: "WebViews or DOM nodes" },
-]
-
 export function Vision() {
+  const { t } = useTranslation()
   const sectionRef = useRef<HTMLElement>(null)
+  const facts = t("crates.proofCounts", { returnObjects: true })
 
   useGSAP(
     () => {
@@ -88,33 +84,31 @@ export function Vision() {
           className="text-[clamp(44px,6.4vw+12px,118px)] leading-[0.94] font-normal tracking-[-0.045em] text-foreground"
         >
           <span className="block overflow-hidden pb-1">
-            <span className="vis-line block">Beyond WebView.</span>
+            <span className="vis-line block">{t("vision.headlineLine1")}</span>
           </span>
           <span className="block overflow-hidden pb-1">
-            <span className="vis-line block text-foreground/45">Native in Rust.</span>
+            <span className="vis-line block text-foreground/45">{t("vision.headlineLine2")}</span>
           </span>
         </h2>
 
         <div className="vis-body grid grid-cols-12 items-start gap-8">
           <div className="vis-fade col-span-12 lg:col-span-4">
-            <p className="font-mono text-xs tracking-[0.16em] text-primary uppercase">// ARCHITECTURE PHILOSOPHY</p>
+            <p className="font-mono text-xs tracking-[0.16em] text-primary uppercase">{t("vision.eyebrow")}</p>
           </div>
 
           <div className="col-span-12 flex flex-col items-start gap-8 lg:col-span-7 lg:col-start-6">
             <p className="vis-fade text-[clamp(20px,1.35vw+14px,30px)] leading-[1.35] font-normal tracking-[-0.02em] text-foreground/92">
-              Ironside decouples reactive Rust components and Taffy layout from concrete rendering backends. Every
-              widget compiles to one RenderScene consumed natively by wgpu, platform Native View Islands and crossterm
-              terminals.
+              {t("vision.body")}
             </p>
             <div className="vis-fade">
-              <RollButton label="Read architecture spec" to="/docs" variant="outline" />
+              <RollButton label={t("vision.cta")} to="/docs" variant="outline" />
             </div>
           </div>
         </div>
 
         <div className="vis-stats grid grid-cols-2 gap-8 border-t border-border pt-10 lg:grid-cols-4">
-          {FACTS.map((item) => (
-            <div key={item.label} className="flex flex-col gap-1.5">
+          {facts.map((item) => (
+            <div key={item.value} className="flex flex-col gap-1.5">
               <span
                 className="text-[clamp(36px,2.4vw+20px,56px)] leading-none font-normal tracking-[-0.04em] tabular-nums text-foreground"
                 data-vis-count={item.value}

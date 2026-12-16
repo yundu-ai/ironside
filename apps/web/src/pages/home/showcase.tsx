@@ -2,13 +2,35 @@ import { useGSAP } from "@gsap/react"
 import { ArrowUpRightIcon } from "@phosphor-icons/react"
 import { Link } from "@tanstack/react-router"
 import { cn } from "cn"
-import gsap from "gsap"
+import { gsap } from "gsap"
 import { ScrollTrigger } from "gsap/ScrollTrigger"
 import { useRef } from "react"
+import { useTranslation } from "react-i18next"
 
 import HELLO_WORLD_FULL from "./bakends/hello-world-full.rs?raw"
 
 gsap.registerPlugin(useGSAP, ScrollTrigger)
+
+const TERMINAL_CELLS = [
+  "0x",
+  "FF",
+  "TUI",
+  "U+",
+  "80",
+  "24",
+  "CELL",
+  "DIFF",
+  "ANSI",
+  "RAW",
+  "SYNC",
+  "UTF8",
+  "BOX",
+  "ROW",
+  "COL",
+  "KEY",
+  "BUF",
+  "OUT",
+] as const
 
 function GpuStudioVisual() {
   return (
@@ -53,7 +75,7 @@ function GpuStudioVisual() {
   )
 }
 
-function NativeIslandVisual() {
+function NativeIslandVisual({ title, subtitle }: { title: string; subtitle: string }) {
   return (
     <div className="relative flex size-full items-center justify-center overflow-hidden bg-[#080a0f] transition-transform duration-700 ease-out group-hover:scale-[1.04]">
       <div className="absolute inset-0 bg-[radial-gradient(60%_70%_at_70%_25%,rgba(140,168,205,0.22),transparent_62%),radial-gradient(50%_60%_at_25%_80%,rgba(255,74,31,0.22),transparent_65%)]" />
@@ -95,13 +117,13 @@ function NativeIslandVisual() {
             transform="translate(18 16)"
           />
           <text x="-132" y="-32" fill="#ff6b47" fontFamily="IBM Plex Mono, monospace" fontSize="13">
-            Z-ORDER NATIVE ISLAND SLOT
+            {title}
           </text>
           <text x="-132" y="4" fill="#f2f4f8" fontFamily="DM Sans, sans-serif" fontSize="24">
             AppKit · Win32 · UIKit
           </text>
           <text x="-132" y="38" fill="#95a0b2" fontFamily="IBM Plex Mono, monospace" fontSize="12">
-            Taffy clipped bounds · HiDPI surface bridge
+            {subtitle}
           </text>
         </g>
       </svg>
@@ -109,7 +131,7 @@ function NativeIslandVisual() {
   )
 }
 
-function TerminalCellVisual() {
+function TerminalCellVisual({ flushLabel }: { flushLabel: string }) {
   return (
     <div className="relative flex size-full flex-col justify-between overflow-hidden bg-[#06070a] p-7 font-mono transition-transform duration-700 ease-out group-hover:scale-[1.04] sm:p-9">
       <div className="absolute inset-0 bg-[radial-gradient(65%_65%_at_80%_20%,rgba(255,74,31,0.18),transparent_60%),linear-gradient(to_right,rgba(242,244,248,0.04)_1px,transparent_1px),linear-gradient(to_bottom,rgba(242,244,248,0.04)_1px,transparent_1px)] bg-[size:100%_100%,28px_28px,28px_28px]" />
@@ -118,9 +140,9 @@ function TerminalCellVisual() {
         <span className="text-primary">CellBuffer · 120x36</span>
       </div>
       <div className="relative grid grid-cols-6 gap-2.5 py-4">
-        {Array.from({ length: 18 }, (_, i) => (
+        {TERMINAL_CELLS.map((cell, i) => (
           <div
-            key={i}
+            key={cell}
             className={cn(
               "flex h-11 items-center justify-center rounded-sm border text-xs",
               i === 4 || i === 10 || i === 14
@@ -128,83 +150,22 @@ function TerminalCellVisual() {
                 : "border-border/80 bg-surface/65 text-foreground/75",
             )}
           >
-            {
-              [
-                "0x",
-                "FF",
-                "TUI",
-                "U+",
-                "80",
-                "24",
-                "CELL",
-                "DIFF",
-                "ANSI",
-                "RAW",
-                "SYNC",
-                "UTF8",
-                "BOX",
-                "ROW",
-                "COL",
-                "KEY",
-                "BUF",
-                "OUT",
-              ][i]
-            }
+            {cell}
           </div>
         ))}
       </div>
       <div className="relative flex items-center justify-between text-xs text-muted-foreground">
-        <span>crossterm differential flush</span>
+        <span>{flushLabel}</span>
         <span>unicode-width</span>
       </div>
     </div>
   )
 }
 
-interface ShowcaseItem {
-  id: string
-  meta: string
-  title: string
-  slug: string
-  kind: "gpu" | "island" | "terminal" | "rust"
-  staggerRight?: boolean
-}
-
-const ITEMS: ShowcaseItem[] = [
-  {
-    id: "gpu",
-    meta: "LAYER 04 · WGPU · WGSL & SLANG · SPIR-V",
-    title: "Hardware GPU Surface",
-    slug: "backends",
-    kind: "gpu",
-  },
-  {
-    id: "island",
-    meta: "LAYER 04 · APPKIT · WIN32 · WAYLAND · UIKIT",
-    title: "Native View Island",
-    slug: "backends",
-    kind: "island",
-    staggerRight: true,
-  },
-  {
-    id: "terminal",
-    meta: "LAYER 04 · CROSSTERM · CELLBUFFER · UNICODE-WIDTH",
-    title: "First-Class Terminal Cell",
-    slug: "backends",
-    kind: "terminal",
-  },
-  {
-    id: "rust",
-    meta: "LAYER 01 · ZERO-DEP SIGNAL · RUST EDITION 2024",
-    title: "Typed Rust Components",
-    slug: "reactivity",
-    kind: "rust",
-    staggerRight: true,
-  },
-]
-
 export function Showcase() {
+  const { t } = useTranslation()
   const sectionRef = useRef<HTMLElement>(null)
+  const items = t("showcase.items", { returnObjects: true })
 
   useGSAP(
     () => {
@@ -253,19 +214,19 @@ export function Showcase() {
               className="text-[clamp(40px,5.2vw+14px,92px)] leading-[0.96] font-normal tracking-[-0.045em] text-foreground"
             >
               <span className="block overflow-hidden pb-1">
-                <span className="sc-head-line block">Core Subsystems</span>
+                <span className="sc-head-line block">{t("showcase.title")}</span>
               </span>
             </h2>
           </div>
           <div className="col-span-12 lg:col-span-4 lg:col-start-9">
             <p className="font-mono text-xs leading-relaxed tracking-wider text-muted-foreground uppercase">
-              A modular rendering engine designed for zero-overhead desktop, mobile and terminal applications.
+              {t("showcase.subtitle")}
             </p>
           </div>
         </div>
 
         <div className="grid grid-cols-1 gap-x-8 gap-y-16 lg:grid-cols-2 lg:gap-y-20">
-          {ITEMS.map((item) => (
+          {items.map((item) => (
             <div key={item.id} className={cn(item.staggerRight && "lg:mt-16")}>
               <Link
                 to="/docs/$slug"
@@ -275,8 +236,10 @@ export function Showcase() {
               >
                 <div className="relative aspect-[16/10] w-full overflow-hidden rounded-2xl border border-border/80 bg-stage">
                   {item.kind === "gpu" ? <GpuStudioVisual /> : null}
-                  {item.kind === "island" ? <NativeIslandVisual /> : null}
-                  {item.kind === "terminal" ? <TerminalCellVisual /> : null}
+                  {item.kind === "island" ? (
+                    <NativeIslandVisual title={t("showcase.islandSvgTitle")} subtitle={t("showcase.islandSvgSub")} />
+                  ) : null}
+                  {item.kind === "terminal" ? <TerminalCellVisual flushLabel={t("showcase.terminalFlush")} /> : null}
                   {item.kind === "rust" ? (
                     <div className="flex size-full flex-col justify-between bg-[radial-gradient(68%_78%_at_75%_25%,rgba(255,74,31,0.14),transparent_62%),radial-gradient(70%_80%_at_18%_82%,rgba(120,145,178,0.14),transparent_68%),#090b0f] p-7 transition-transform duration-700 ease-out group-hover:scale-[1.03] sm:p-10">
                       <div className="flex items-center justify-between font-mono text-xs text-muted-foreground">

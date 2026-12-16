@@ -1,10 +1,14 @@
 import { Link } from "@tanstack/react-router"
+import { useTranslation } from "react-i18next"
 
+import { LocaleSwitch } from "@/components/site/controls"
 import { BrandMark } from "@/components/site/nav"
 import { RollButton } from "@/components/site/roll-button"
 import { Separator } from "@/components/ui/separator"
 
 export function Footer() {
+  const { t } = useTranslation()
+
   return (
     <footer
       className="closing relative border-t border-border bg-stage py-24 lg:py-32"
@@ -14,16 +18,16 @@ export function Footer() {
       <div className="wrap flex flex-col justify-between gap-20">
         <div className="flex flex-col gap-8">
           <div className="flex flex-col gap-3">
-            <span className="font-mono text-xs tracking-[0.16em] text-primary">IRONSIDE · v0.3.1</span>
+            <span className="font-mono text-xs tracking-[0.16em] text-primary">{t("footer.eyebrow")}</span>
             <h2
               id="close-h"
               className="text-[clamp(40px,5vw+14px,88px)] leading-[0.96] font-normal tracking-[-0.045em] text-foreground"
             >
-              Build native Rust apps
+              {t("footer.headlineLine1")}
             </h2>
-            <p className="font-mono text-xs text-muted-foreground">Apache License 2.0 · Rust 1.85 · Edition 2024</p>
+            <p className="font-mono text-xs text-muted-foreground">{t("footer.versionMeta")}</p>
           </div>
-          <RollButton label="Read the docs" to="/docs" variant="xl" />
+          <RollButton label={t("footer.readDocs")} to="/docs" variant="xl" />
         </div>
 
         <div className="flex flex-col gap-8">
@@ -33,37 +37,39 @@ export function Footer() {
                 className="inline-flex items-center gap-3 text-3xl leading-none font-normal tracking-[-0.03em] text-foreground no-underline"
                 to="/"
               >
-                <BrandMark />
+                <BrandMark className="size-8" />
                 <span>IRONSIDE</span>
               </Link>
-              <p className="max-w-[30ch] text-sm text-muted-foreground">
-                Rust-first cross-platform UI framework with wgpu, Native View Islands and Terminal backends.
-              </p>
+              <p className="max-w-[30ch] text-sm text-muted-foreground">{t("footer.tagline")}</p>
             </div>
 
             <div className="flex flex-col gap-3 lg:col-span-2">
-              <h3 className="font-mono text-xs tracking-wider text-muted-foreground uppercase">Architecture</h3>
+              <h3 className="font-mono text-xs tracking-wider text-muted-foreground uppercase">
+                {t("footer.colArchitecture")}
+              </h3>
               <ul className="m-0 flex list-none flex-col gap-2 p-0 text-sm">
                 <li>
                   <a className="text-foreground/85 no-underline hover:text-primary" href="/#vision">
-                    Vision
+                    {t("footer.linkVision")}
                   </a>
                 </li>
                 <li>
                   <a className="text-foreground/85 no-underline hover:text-primary" href="/#spacefarer">
-                    Spacefarer 3D
+                    {t("footer.linkSpacefarer")}
                   </a>
                 </li>
                 <li>
                   <a className="text-foreground/85 no-underline hover:text-primary" href="/#workspace">
-                    Workspace crates
+                    {t("footer.linkWorkspace")}
                   </a>
                 </li>
               </ul>
             </div>
 
             <div className="flex flex-col gap-3 lg:col-span-2">
-              <h3 className="font-mono text-xs tracking-wider text-muted-foreground uppercase">Backends</h3>
+              <h3 className="font-mono text-xs tracking-wider text-muted-foreground uppercase">
+                {t("footer.colBackends")}
+              </h3>
               <ul className="m-0 flex list-none flex-col gap-2 p-0 text-sm">
                 <li>
                   <Link
@@ -71,7 +77,7 @@ export function Footer() {
                     to="/docs/$slug"
                     params={{ slug: "backends" }}
                   >
-                    GPU &amp; Shaders
+                    {t("footer.linkGpuShaders")}
                   </Link>
                 </li>
                 <li>
@@ -81,7 +87,7 @@ export function Footer() {
                     params={{ slug: "backends" }}
                     hash="native-island"
                   >
-                    Native Island
+                    {t("footer.linkNativeIsland")}
                   </Link>
                 </li>
                 <li>
@@ -91,18 +97,20 @@ export function Footer() {
                     params={{ slug: "backends" }}
                     hash="terminal-renderer"
                   >
-                    Terminal Cell
+                    {t("footer.linkTerminalCell")}
                   </Link>
                 </li>
               </ul>
             </div>
 
             <div className="flex flex-col gap-3 lg:col-span-2">
-              <h3 className="font-mono text-xs tracking-wider text-muted-foreground uppercase">Documentation</h3>
+              <h3 className="font-mono text-xs tracking-wider text-muted-foreground uppercase">
+                {t("footer.colDocs")}
+              </h3>
               <ul className="m-0 flex list-none flex-col gap-2 p-0 text-sm">
                 <li>
                   <Link className="text-foreground/85 no-underline hover:text-primary" to="/docs">
-                    Docs hub
+                    {t("footer.linkDocsHub")}
                   </Link>
                 </li>
                 <li>
@@ -111,7 +119,7 @@ export function Footer() {
                     to="/docs/$slug"
                     params={{ slug: "getting-started" }}
                   >
-                    Quick start
+                    {t("footer.linkQuickStart")}
                   </Link>
                 </li>
                 <li>
@@ -120,14 +128,16 @@ export function Footer() {
                     to="/docs/$slug"
                     params={{ slug: "adrs" }}
                   >
-                    ADR archive
+                    {t("footer.linkAdrArchive")}
                   </Link>
                 </li>
               </ul>
             </div>
 
             <div className="flex flex-col gap-3 lg:col-span-2">
-              <h3 className="font-mono text-xs tracking-wider text-muted-foreground uppercase">Project</h3>
+              <h3 className="font-mono text-xs tracking-wider text-muted-foreground uppercase">
+                {t("footer.colProject")}
+              </h3>
               <ul className="m-0 flex list-none flex-col gap-2 p-0 text-sm">
                 <li>
                   <a
@@ -136,7 +146,7 @@ export function Footer() {
                     target="_blank"
                     rel="noreferrer"
                   >
-                    GitHub repository
+                    {t("footer.linkGithubRepo")}
                   </a>
                 </li>
                 <li>
@@ -145,7 +155,7 @@ export function Footer() {
                     to="/docs/$slug"
                     params={{ slug: "glossary" }}
                   >
-                    Glossary
+                    {t("footer.linkGlossary")}
                   </Link>
                 </li>
                 <li>
@@ -154,7 +164,7 @@ export function Footer() {
                     to="/docs/$slug"
                     params={{ slug: "release" }}
                   >
-                    Quality gates
+                    {t("footer.linkReleaseCli")}
                   </Link>
                 </li>
               </ul>
@@ -163,9 +173,12 @@ export function Footer() {
 
           <Separator />
 
-          <div className="flex flex-wrap items-center justify-between gap-3 font-mono text-xs text-muted-foreground">
-            <span>&copy; 2026 Ironside · Apache License 2.0</span>
-            <span>Product names and logos are trademarks of their owners</span>
+          <div className="flex flex-wrap items-center justify-between gap-4 font-mono text-xs text-muted-foreground">
+            <span>{t("footer.copyright")}</span>
+            <div className="flex flex-wrap items-center gap-4">
+              <span>{t("footer.trademark")}</span>
+              <LocaleSwitch />
+            </div>
           </div>
         </div>
       </div>

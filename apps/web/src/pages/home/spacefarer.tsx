@@ -1,8 +1,9 @@
 import { useGSAP } from "@gsap/react"
 import { cn } from "cn"
-import gsap from "gsap"
+import { gsap } from "gsap"
 import { ScrollTrigger } from "gsap/ScrollTrigger"
 import { useEffect, useRef, useState } from "react"
+import { useTranslation } from "react-i18next"
 
 import { RollButton } from "@/components/site/roll-button"
 import { mountMeshScene } from "@/lib/mesh-renderer"
@@ -11,6 +12,7 @@ import { buildAstronautMesh } from "@/lib/mesh3d"
 gsap.registerPlugin(useGSAP, ScrollTrigger)
 
 export function SpacefarerSection() {
+  const { t } = useTranslation()
   const trackRef = useRef<HTMLElement>(null)
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const [ready, setReady] = useState(false)
@@ -81,7 +83,7 @@ export function SpacefarerSection() {
           const reduceMotion = Boolean(ctx.conditions?.reduceMotion)
           if (reduceMotion || !trackRef.current) return
 
-          // Uses CSS position:sticky instead of ScrollTrigger pin:true to avoid DOM reparenting around the WebGL canvas.
+          // Pure native CSS position:sticky + GSAP scrub timeline (zero ScrollTrigger pin reparenting)
           const tl = gsap.timeline({
             scrollTrigger: {
               trigger: trackRef.current,
@@ -141,7 +143,9 @@ export function SpacefarerSection() {
         <canvas
           ref={canvasRef}
           className={
-            ready ? "gl-canvas is-ready absolute inset-0 block size-full" : "gl-canvas absolute inset-0 block size-full"
+            ready
+              ? "gl-canvas is-ready absolute inset-0 block size-full"
+              : "gl-canvas absolute inset-0 block size-full"
           }
           aria-hidden="true"
         />
@@ -150,7 +154,7 @@ export function SpacefarerSection() {
           className="astro-bg-word pointer-events-none absolute inset-x-0 top-1/2 -translate-y-1/2 whitespace-nowrap font-display text-[clamp(88px,16vw,230px)] leading-none font-normal tracking-[-0.05em] text-foreground/[0.04] select-none"
           aria-hidden="true"
         >
-          ZERO WEBVIEW · NATIVE RUST · IRONSIDE ENGINE ·
+          {t("spacefarer.watermark")}
         </div>
 
         <div
@@ -160,8 +164,8 @@ export function SpacefarerSection() {
           )}
         >
           <div className="wrap flex items-center justify-between font-mono text-xs tracking-[0.16em] text-foreground/65">
-            <span>+ ZERO-GRAVITY RUNTIME</span>
-            <span>WGPU · SLANG · SPIR-V · CELLBUFFER</span>
+            <span>{t("spacefarer.act1TagLeft")}</span>
+            <span>{t("spacefarer.act1TagRight")}</span>
           </div>
 
           <div className="wrap grid grid-cols-12 items-center gap-6">
@@ -170,19 +174,17 @@ export function SpacefarerSection() {
                 id="astro-h"
                 className="text-[clamp(38px,4.4vw+14px,80px)] leading-[0.96] font-normal tracking-[-0.045em] text-foreground"
               >
-                Step beyond the browser
+                {t("spacefarer.act1Title")}
               </h2>
             </div>
             <div className="col-span-12 lg:col-span-4 lg:col-start-9 lg:text-right">
-              <p className="text-lg leading-relaxed text-foreground/82">
-                No HTML parser. No CSS cascade. No hidden Chromium process eating gigabytes of RAM.
-              </p>
+              <p className="text-lg leading-relaxed text-foreground/82">{t("spacefarer.act1Body")}</p>
             </div>
           </div>
 
           <div className="wrap flex items-center justify-between font-mono text-xs tracking-[0.18em] text-muted-foreground">
             <span>01 / 03</span>
-            <span>KEEP SCROLLING</span>
+            <span>{t("spacefarer.act1ScrollCue")}</span>
           </div>
         </div>
 
@@ -194,15 +196,12 @@ export function SpacefarerSection() {
         >
           <div className="wrap grid grid-cols-12 items-center gap-6">
             <div className="col-span-12 flex flex-col gap-5 lg:col-span-5">
-              <span className="font-mono text-xs tracking-[0.16em] text-primary">
-                02 / 03 · SHADER &amp; RENDER PIPELINE
-              </span>
+              <span className="font-mono text-xs tracking-[0.16em] text-primary">{t("spacefarer.act2Eyebrow")}</span>
               <h3 className="text-[clamp(34px,3.8vw+14px,66px)] leading-[0.98] font-normal tracking-[-0.04em] text-foreground">
-                One RenderScene, every hardware target
+                {t("spacefarer.act2Title")}
               </h3>
               <p className="max-w-[40ch] text-base leading-relaxed text-foreground/82 sm:text-lg">
-                Author WGSL or Slang shaders compiled through Naga and SPIR-V into cached Graphics, Compute and Ray
-                Tracing pipelines alongside first-class crossterm terminal output.
+                {t("spacefarer.act2Body")}
               </p>
             </div>
           </div>
@@ -216,17 +215,14 @@ export function SpacefarerSection() {
         >
           <div className="wrap grid grid-cols-12 items-center gap-6">
             <div className="col-span-12 flex flex-col items-start gap-7 lg:col-span-6 lg:col-start-7">
-              <span className="font-mono text-xs tracking-[0.16em] text-primary">03 / 03 · READY FOR CARGO</span>
+              <span className="font-mono text-xs tracking-[0.16em] text-primary">{t("spacefarer.act3Eyebrow")}</span>
               <h3 className="text-[clamp(38px,4.4vw+14px,76px)] leading-[0.96] font-normal tracking-[-0.045em] text-foreground">
-                Ready to ship native Rust interfaces?
+                {t("spacefarer.act3Title")}
               </h3>
-              <p className="max-w-[42ch] text-lg leading-relaxed text-foreground/82">
-                Start with four runnable workspace examples covering wgpu desktop, macOS AppKit Native View Island and
-                Terminal Cell rendering.
-              </p>
+              <p className="max-w-[42ch] text-lg leading-relaxed text-foreground/82">{t("spacefarer.act3Body")}</p>
               <div className="flex flex-wrap items-center gap-3">
-                <RollButton label="Read the docs" to="/docs" variant="primary" />
-                <RollButton label="Inspect 9 crates" href="#workspace" variant="outline" />
+                <RollButton label={t("spacefarer.act3PrimaryCta")} to="/docs" variant="primary" />
+                <RollButton label={t("spacefarer.act3SecondaryCta")} href="#workspace" variant="outline" />
               </div>
             </div>
           </div>

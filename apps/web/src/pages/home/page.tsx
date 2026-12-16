@@ -1,3 +1,6 @@
+import { useEffect } from "react"
+import { useTranslation } from "react-i18next"
+
 import { SmoothCursor } from "@/components/site/cursor"
 import { Footer } from "@/components/site/footer"
 import { Nav } from "@/components/site/nav"
@@ -10,6 +13,13 @@ import { Vision } from "./vision"
 import { WorkspaceIndex } from "./workspace"
 
 export function HomePage() {
+  const { t } = useTranslation()
+  const pageTitle = t("meta.homeTitle")
+
+  useEffect(() => {
+    document.title = pageTitle
+  }, [pageTitle])
+
   return (
     <>
       <SmoothCursor />

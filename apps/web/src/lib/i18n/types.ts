@@ -6,6 +6,9 @@ export type TranslationSchema = {
   nav: {
     skipToContent: string
     mainLabel: string
+    vision: string
+    subsystems: string
+    spacefarer: string
     architecture: string
     architectureSubmenu: string
     backends: string
@@ -21,6 +24,23 @@ export type TranslationSchema = {
   }
   footer: Record<keyof typeof en.footer, string>
   hero: Record<keyof typeof en.hero, string>
+  vision: Record<keyof typeof en.vision, string>
+  showcase: {
+    title: string
+    subtitle: string
+    islandSvgTitle: string
+    islandSvgSub: string
+    terminalFlush: string
+    items: ReadonlyArray<{
+      id: string
+      meta: string
+      title: string
+      slug: string
+      kind: "gpu" | "island" | "terminal" | "rust"
+      staggerRight: boolean
+    }>
+  }
+  spacefarer: Record<keyof typeof en.spacefarer, string>
   marquee: Record<keyof typeof en.marquee, string>
   architecture: {
     eyebrow: string
@@ -51,6 +71,7 @@ export type TranslationSchema = {
     terminalActive: string
     terminalFilter: string
     terminalHint: string
+    terminalFooter: string
     statusVerified: string
   }
   backends: {
@@ -104,7 +125,7 @@ export type TranslationSchema = {
     copyCommandAria: string
     cta: string
     examples: ReadonlyArray<{ label: string; cmd: string }>
-    list: ReadonlyArray<{ name: string; host: string; renderer: string; status: string }>
+    list: ReadonlyArray<{ id: string; name: string; host: string; renderer: string; status: string }>
   }
   faq: {
     eyebrow: string
@@ -112,7 +133,7 @@ export type TranslationSchema = {
     subtitle: string
     linkAdrs: string
     linkRelease: string
-    items: ReadonlyArray<{ q: string; a: string }>
+    items: ReadonlyArray<{ id: string; q: string; a: string }>
   }
   scene: Record<keyof typeof en.scene, string>
   docs: {

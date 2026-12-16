@@ -21,6 +21,8 @@ describe("i18next configuration", () => {
   })
 
   it("keeps equal structured list lengths across en and zh-CN", () => {
+    expect(zh.showcase.items).toHaveLength(en.showcase.items.length)
+    expect(zh.showcase.items.map((item) => item.id)).toEqual(en.showcase.items.map((item) => item.id))
     expect(zh.architecture.layers).toHaveLength(en.architecture.layers.length)
     expect(zh.runtime.initialTodos).toHaveLength(en.runtime.initialTodos.length)
     expect(zh.backends.shaderPipeline).toHaveLength(en.backends.shaderPipeline.length)
@@ -39,12 +41,24 @@ describe("i18next configuration", () => {
     expect(zh.faq.items).toHaveLength(en.faq.items.length)
   })
 
+  it("stays aligned on v0.4.0 across English and Simplified Chinese bundles", () => {
+    for (const bundle of [en, zh]) {
+      const serialized = JSON.stringify(bundle)
+      expect(serialized).toContain("v0.4.0")
+      expect(serialized).not.toContain("v0.3.")
+      expect(serialized).not.toContain("9 crates")
+      expect(serialized).not.toContain("ADR-012")
+    }
+  })
+
   it("interpolates placeholders in both English and Simplified Chinese via i18next", () => {
     const tEn = i18next.getFixedT("en")
     const tZh = i18next.getFixedT("zh-CN")
 
     expect(tEn("backends.capabilitiesEnabled", { active: 3, total: 4 })).toBe("3 of 4 enabled")
     expect(tZh("backends.capabilitiesEnabled", { active: 3, total: 4 })).toBe("已启用 3 / 4 项")
+    expect(tEn("runtime.activeBadge", { count: 3 })).toBe("3 active")
+    expect(tZh("runtime.activeBadge", { count: 3 })).toBe("3 项待办")
     expect(tEn("docs.sectionsCount", { count: 3 })).toBe("3 sections")
     expect(tZh("docs.sectionsCount", { count: 3 })).toBe("共 3 节")
   })

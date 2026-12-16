@@ -1,6 +1,7 @@
 @import "tailwindcss";
 @import "tw-animate-css";
 @import "@fontsource-variable/geist";
+@import "./controls.css";
 
 @theme inline {
   --color-background: var(--background);
@@ -25,9 +26,10 @@
 
   --color-surface: var(--surface);
   --color-stage: var(--stage);
+  --color-code-bg: var(--code-bg);
 
-  --font-sans: "DM Sans", "Geist Variable", system-ui, sans-serif;
-  --font-display: "DM Sans", "Geist Variable", system-ui, sans-serif;
+  --font-sans: "DM Sans", "Geist Variable", system-ui, -apple-system, "PingFang SC", "Noto Sans SC", sans-serif;
+  --font-display: "DM Sans", "Geist Variable", system-ui, -apple-system, "PingFang SC", "Noto Sans SC", sans-serif;
   --font-mono: "IBM Plex Mono", ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
 
   --radius-sm: calc(var(--radius) * 0.75);
@@ -46,6 +48,7 @@
   --card-foreground: #f2f4f8;
   --popover: #11141b;
   --popover-foreground: #f2f4f8;
+  --code-bg: #090b10;
   --primary: #ff4a1f;
   --primary-foreground: #090a0d;
   --secondary: #151821;
@@ -61,6 +64,7 @@
   --ring: #ff4a1f;
 
   --nav-h: 76px;
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
   --ease-ui: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
