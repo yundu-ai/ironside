@@ -1,7 +1,6 @@
-//! 标准 JSON Schema Draft 2020-12 导出与验证模块。
+//! JSON Schema Draft 2020-12 export and validation.
 //!
-//! 使用标准 `schemars` 1.x 与 `jsonschema` Draft 2020-12 引擎执行 meta-schema 与实例校验，
-//! 不允许远程网络拉取 `$ref`，确保离线确定性回归。
+//! Uses `schemars` and `jsonschema` Draft 2020-12 without remote `$ref` fetching to guarantee offline determinism.
 
 use std::cell::RefCell;
 use std::collections::{BTreeMap, HashMap};
@@ -9,6 +8,7 @@ use std::fmt;
 use std::hash::{BuildHasherDefault, Hash, Hasher};
 use std::sync::Arc;
 
+use ironside_core::a11y::{A11yActionRequestDto, A11ySnapshotDto, A11yTreeUpdateDto};
 use ironside_core::agent::{
     ActionDescriptor, ActionError, ActionLogEntry, ActionOutcome, ActionRequest, ApprovalRecord,
     CapabilityPolicy, CatchUpResponse, DispatchOutcome, PluginManifest, RevisionPatch,
@@ -21,7 +21,6 @@ use serde_json::Value;
 const SCHEMA_DRAFT_2020_12: &str = "https://json-schema.org/draft/2020-12/schema";
 const MAX_CACHED_VALIDATORS: usize = 256;
 
-/// 核心外部契约 Schema 名称枚举。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum CoreSchemaName {
     SemanticTree,
@@ -39,10 +38,13 @@ pub enum CoreSchemaName {
     CapabilityPolicy,
     ActionError,
     PluginManifest,
+    A11ySnapshotDto,
+    A11yTreeUpdateDto,
+    A11yActionRequestDto,
 }
 
 impl CoreSchemaName {
-    const ALL: [Self; 15] = [
+    const ALL: [Self; 18] = [
         Self::SemanticTree,
         Self::SemanticNode,
         Self::SemanticSummary,
@@ -58,10 +60,12 @@ impl CoreSchemaName {
         Self::CapabilityPolicy,
         Self::ActionError,
         Self::PluginManifest,
+        Self::A11ySnapshotDto,
+        Self::A11yTreeUpdateDto,
+        Self::A11yActionRequestDto,
     ];
 }
 
-/// JSON Schema 校验错误。
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum SchemaValidationError {
     InvalidSchema(String),
@@ -81,7 +85,6 @@ impl fmt::Display for SchemaValidationError {
 
 impl std::error::Error for SchemaValidationError {}
 
-/// 导出指定核心契约类型的 JSON Schema Draft 2020-12 文档。
 pub fn export_core_schema(name: CoreSchemaName) -> Value {
     let schema = match name {
         CoreSchemaName::SemanticTree => schema_for!(SemanticTree),
@@ -99,11 +102,13 @@ pub fn export_core_schema(name: CoreSchemaName) -> Value {
         CoreSchemaName::CapabilityPolicy => schema_for!(CapabilityPolicy),
         CoreSchemaName::ActionError => schema_for!(ActionError),
         CoreSchemaName::PluginManifest => schema_for!(PluginManifest),
+        CoreSchemaName::A11ySnapshotDto => schema_for!(A11ySnapshotDto),
+        CoreSchemaName::A11yTreeUpdateDto => schema_for!(A11yTreeUpdateDto),
+        CoreSchemaName::A11yActionRequestDto => schema_for!(A11yActionRequestDto),
     };
     serde_json::to_value(schema).expect("schemars Schema serializes to JSON Value")
 }
 
-/// 导出全部核心外部契约的 JSON Schema Draft 2020-12 映射表。
 pub fn export_core_schemas() -> BTreeMap<CoreSchemaName, Value> {
     CoreSchemaName::ALL
         .into_iter()
@@ -267,13 +272,12 @@ pub(crate) fn get_or_compile_action_validator(
     })
 }
 
-/// 依据 Draft 2020-12 Meta-Schema 校验给定 Schema 文档本身是否规范合法。
 pub fn validate_meta_schema(schema: &Value) -> Result<(), SchemaValidationError> {
     jsonschema::draft202012::meta::validate(schema)
         .map_err(|err| SchemaValidationError::InvalidSchema(err.to_string()))
 }
 
-/// 使用 Draft 2020-12 校验器验证真实 JSON 实例是否满足指定 Schema（按结构哈希复用已编译校验器）。
+/// Validates `instance` against `schema` using Draft 2020-12, caching compiled validators per thread by structural hash.
 pub fn validate_instance(schema: &Value, instance: &Value) -> Result<(), SchemaValidationError> {
     let validator = INSTANCE_VALIDATOR_CACHE.with(|cache| {
         cache
@@ -283,7 +287,7 @@ pub fn validate_instance(schema: &Value, instance: &Value) -> Result<(), SchemaV
     run_validator(&validator, instance)
 }
 
-/// 为未显式声明 `$schema` 的模式对象补充 Draft 2020-12 声明，确保严格按目标方言校验。
+/// Inserts the Draft 2020-12 `$schema` URI into object schemas that omit `$schema`, leaving existing declarations intact.
 pub fn ensure_draft_2020_12_schema_tag(schema: &mut Value) {
     if let Some(obj) = schema.as_object_mut() {
         obj.entry("$schema".to_string())
@@ -291,7 +295,7 @@ pub fn ensure_draft_2020_12_schema_tag(schema: &mut Value) {
     }
 }
 
-/// 对 `ActionDescriptor.input_schema` 依次执行 Draft 2020-12 Meta-Schema 与入参实例校验。
+/// Validates `descriptor.input_schema` against the Draft 2020-12 meta-schema and validates `params` against it.
 pub fn validate_action_input_params(
     descriptor: &ActionDescriptor,
     params: &Value,
@@ -300,7 +304,7 @@ pub fn validate_action_input_params(
     run_validator(&validator, params)
 }
 
-/// 当 `ActionDescriptor.output_schema` 存在时，对其执行 Draft 2020-12 Meta-Schema 与返回值实例校验。
+/// When `descriptor.output_schema` is present, validates it against the Draft 2020-12 meta-schema and validates `output` against it.
 pub fn validate_action_output(
     descriptor: &ActionDescriptor,
     output: &Value,
@@ -312,7 +316,7 @@ pub fn validate_action_output(
     Ok(())
 }
 
-/// 若 `Custom` 节点声明了内嵌 Schema，则依次执行 meta-schema 与载荷实例校验。
+/// When `data.schema` is present, validates it against the Draft 2020-12 meta-schema and validates `data.payload` against it.
 pub fn validate_custom_node_payload(data: &CustomNodeData) -> Result<(), SchemaValidationError> {
     if let Some(schema) = &data.schema {
         validate_meta_schema(schema)?;

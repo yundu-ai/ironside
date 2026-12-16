@@ -10,9 +10,7 @@ use crate::jsonrpc::{
 
 use super::server::McpServerAdapter;
 
-/// 在任意抽象双工字节流上运行 MCP JSON-RPC 2.0 服务端循环（同时自动推送已订阅资源的变更通知）。
-///
-/// 该入口同时作为内存双工测试 Seam、stdio 宿主以及本地 IPC Socket 的统一传输驱动。
+/// Runs the MCP JSON-RPC 2.0 server loop over an abstract duplex stream, flushing subscribed resource-update notifications between frames.
 pub fn serve_stream<R, W>(
     adapter: &mut McpServerAdapter,
     mut reader: R,
@@ -96,14 +94,13 @@ fn flush_pending_notifications<W: Write>(
     Ok(())
 }
 
-/// 在进程标准输入输出（stdio）上启动 MCP 服务端适配器。
 pub fn serve_stdio(adapter: &mut McpServerAdapter) -> io::Result<()> {
     let stdin = io::stdin();
     let stdout = io::stdout();
     serve_stream(adapter, BufReader::new(stdin.lock()), stdout)
 }
 
-/// 在本地 Unix Domain Socket 路径上接受单连接并运行 MCP 服务端适配器（macOS / Linux）。
+/// Binds a Unix domain socket at `socket_path` (replacing any existing file), accepts a single connection, and serves MCP over it.
 #[cfg(unix)]
 pub fn serve_unix_socket(
     adapter: &mut McpServerAdapter,

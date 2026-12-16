@@ -158,18 +158,15 @@ fn cli_enforces_schema_stdout_stderr_separation_exit_codes_and_ndjson_replay() {
         AgentKernel::mount_with_config(MiniMemoApp::new(), memo_config()).unwrap(),
     );
 
-    // 1. --help exits 0
     let (code, out, _) = run_cli_cmd(&handle, &["ironside-headless", "--help"]);
     assert_eq!(code, EXIT_OK);
     assert!(out.contains("observe"));
 
-    // 2. Human-readable observe + diagnostic message isolated to stderr
     let (code, out, err) = run_cli_cmd(&handle, &["ironside-headless", "observe"]);
     assert_eq!(code, EXIT_OK);
     assert!(out.contains("Summary @ rev:0"));
     assert!(err.contains("completed"));
 
-    // 3. --json observe validates against Draft 2020-12 envelope schema with pure stdout
     let (code, out, err) = run_cli_cmd(&handle, &["ironside-headless", "--json", "observe"]);
     assert_eq!(code, EXIT_OK);
     assert!(err.is_empty());
@@ -177,7 +174,6 @@ fn cli_enforces_schema_stdout_stderr_separation_exit_codes_and_ndjson_replay() {
     validate_instance(&envelope_schema, &parsed).expect("observe JSON matches schema");
     assert_eq!(parsed["ok"], json!(true));
 
-    // 4. Schema-invalid invoke returns EXIT_USAGE_OR_CONTRACT (2)
     let (code, out, err) = run_cli_cmd(
         &handle,
         &[
@@ -194,7 +190,6 @@ fn cli_enforces_schema_stdout_stderr_separation_exit_codes_and_ndjson_replay() {
     let parsed: Value = serde_json::from_str(out.trim()).unwrap();
     validate_instance(&envelope_schema, &parsed).expect("error envelope matches schema");
 
-    // 5. Unauthorized invoke returns EXIT_PERMISSION_DENIED (3)
     let (code, out, _) = run_cli_cmd(
         &handle,
         &["ironside-headless", "--json", "invoke", "secret.export"],
@@ -203,7 +198,6 @@ fn cli_enforces_schema_stdout_stderr_separation_exit_codes_and_ndjson_replay() {
     let parsed: Value = serde_json::from_str(out.trim()).unwrap();
     validate_instance(&envelope_schema, &parsed).expect("permission error envelope matches schema");
 
-    // 6. Valid invoke succeeds (0)
     let (code, out, _) = run_cli_cmd(
         &handle,
         &[
@@ -221,7 +215,6 @@ fn cli_enforces_schema_stdout_stderr_separation_exit_codes_and_ndjson_replay() {
     let parsed: Value = serde_json::from_str(out.trim()).unwrap();
     validate_instance(&envelope_schema, &parsed).expect("invoke envelope matches schema");
 
-    // 7. Stale expected-revision returns EXIT_CONFLICT (4)
     let (code, out, _) = run_cli_cmd(
         &handle,
         &[
@@ -239,7 +232,6 @@ fn cli_enforces_schema_stdout_stderr_separation_exit_codes_and_ndjson_replay() {
     let parsed: Value = serde_json::from_str(out.trim()).unwrap();
     validate_instance(&envelope_schema, &parsed).expect("conflict envelope matches schema");
 
-    // 8. Destructive invoke returns EXIT_APPROVAL_PENDING (5), then human approves via CLI
     let (code, out, _) = run_cli_cmd(
         &handle,
         &["ironside-headless", "--json", "invoke", "memo.clear"],
@@ -269,7 +261,6 @@ fn cli_enforces_schema_stdout_stderr_separation_exit_codes_and_ndjson_replay() {
     let parsed: Value = serde_json::from_str(out.trim()).unwrap();
     validate_instance(&envelope_schema, &parsed).expect("approve envelope matches schema");
 
-    // 9. Export NDJSON & Replay deterministically
     let (code, out, _) = run_cli_cmd(&handle, &["ironside-headless", "--json", "log", "export"]);
     assert_eq!(code, EXIT_OK);
     let exported: Value = serde_json::from_str(out.trim()).unwrap();

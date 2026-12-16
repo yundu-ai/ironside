@@ -10,7 +10,7 @@ use crate::jsonrpc::{
     JsonRpcResponse,
 };
 
-use super::server::map_action_error_response;
+use super::tools::map_action_error_response;
 
 pub const URI_SEMANTIC_SUMMARY: &str = "ironside://semantic/summary";
 pub const URI_SEMANTIC_TREE: &str = "ironside://semantic/tree";
@@ -18,6 +18,22 @@ pub const URI_APPROVALS_PENDING: &str = "ironside://approvals/pending";
 pub const URI_ACTION_LOG_NDJSON: &str = "ironside://action-log/ndjson";
 const URI_NODE_PREFIX: &str = "ironside://semantic/node/";
 const URI_CATCH_UP_PREFIX: &str = "ironside://semantic/catch-up/";
+
+/// Normalizes a concrete MCP resource URI to a fixed low-cardinality template string.
+pub(super) fn normalize_resource_template(uri: Option<&str>) -> &'static str {
+    let Some(uri) = uri else {
+        return "<missing>";
+    };
+    match uri {
+        URI_SEMANTIC_SUMMARY => URI_SEMANTIC_SUMMARY,
+        URI_SEMANTIC_TREE => URI_SEMANTIC_TREE,
+        URI_APPROVALS_PENDING => URI_APPROVALS_PENDING,
+        URI_ACTION_LOG_NDJSON => URI_ACTION_LOG_NDJSON,
+        _ if uri.starts_with(URI_NODE_PREFIX) => "ironside://semantic/node/{semantic_key}",
+        _ if uri.starts_with(URI_CATCH_UP_PREFIX) => "ironside://semantic/catch-up/{last_revision}",
+        _ => "<unknown>",
+    }
+}
 
 pub(super) fn list_resources(id: Value) -> JsonRpcResponse {
     let entries = [
@@ -99,7 +115,7 @@ pub(super) fn read_resource(kernel: &KernelHandle, id: Value, params: &Value) ->
         }
         URI_ACTION_LOG_NDJSON => match kernel.export_action_log_ndjson().wait() {
             Ok(ndjson) => resource_text_response(id, uri, "application/x-ndjson", ndjson),
-            Err(err) => JsonRpcResponse::err(id, ERR_INTERNAL_ERROR, err, None),
+            Err(err) => JsonRpcResponse::err(id, ERR_INTERNAL_ERROR, err.to_string(), None),
         },
         _ if uri.starts_with(URI_NODE_PREFIX) => {
             let raw_key = &uri[URI_NODE_PREFIX.len()..];
@@ -128,11 +144,10 @@ pub(super) fn read_resource(kernel: &KernelHandle, id: Value, params: &Value) ->
                     None,
                 );
             };
-            resource_json_response(
-                id,
-                uri,
-                &kernel.catch_up_since(Revision::new(rev_num)).wait(),
-            )
+            match kernel.catch_up_since(Revision::new(rev_num)).wait() {
+                Ok(catch_up) => resource_json_response(id, uri, &catch_up),
+                Err(err) => JsonRpcResponse::err(id, ERR_INTERNAL_ERROR, err.to_string(), None),
+            }
         }
         _ => JsonRpcResponse::err(
             id,

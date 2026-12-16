@@ -1,19 +1,23 @@
-//! Ironside 外部规范协议适配层（`ironside-protocol`）。
+//! External protocol adapters and contract validation (`ironside-protocol`).
 //!
-//! 严格遵循 ADR-0014，作为全部外部 Protocol Adapter 与契约校验的唯一归属层，
-//! 通过 Cargo feature 隔离 `schema`、`mcp` 与 `cli` 重依赖。
+//! Isolates `schema`, `mcp`, and `cli` dependencies behind Cargo features per ADR-0014.
 
 #[cfg(feature = "cli")]
 pub mod cli;
+#[cfg(feature = "http")]
+pub mod http;
 #[cfg(feature = "mcp")]
 pub mod jsonrpc;
 #[cfg(feature = "mcp")]
 pub mod mcp;
+#[cfg(feature = "otel")]
+pub mod otel;
 #[cfg(feature = "schema")]
 pub mod schema;
+pub mod telemetry;
 
 pub use ironside_core::agent;
 pub use ironside_core::semantic;
 pub use ironside_kernel::AgentKernel;
-#[cfg(any(feature = "mcp", feature = "cli"))]
+#[cfg(any(feature = "mcp", feature = "cli", feature = "http"))]
 pub use ironside_kernel::KernelHandle;

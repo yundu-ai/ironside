@@ -1,7 +1,8 @@
-//! Model Context Protocol (MCP) 服务端协议适配器（锁定规范版本 `2025-03-26`）。
+//! Model Context Protocol (MCP) server adapter pinned to specification version `2025-03-26`.
 
 mod resources;
 mod server;
+mod tools;
 mod transport;
 
 pub use server::{MCP_PROTOCOL_VERSION, McpServerAdapter};

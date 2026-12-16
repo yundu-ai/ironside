@@ -1,36 +1,52 @@
 use std::io::Write;
 
 use clap::Parser;
-use ironside_core::agent::{
-    ActionRequest, Actor, ApprovalDecision, ApprovalId, DispatchOutcome, Revision, SubtreeQuery,
-    TraceContext,
-};
-use ironside_core::semantic::SemanticKey;
+use ironside_core::agent::{ApprovalId, TraceContext};
 use ironside_kernel::KernelHandle;
-use serde_json::{Value, json};
 
-use crate::schema::{validate_action_input_params, validate_action_output};
+use crate::telemetry::{
+    CliCommandFinish, CliCommandStart, NoopProtocolTelemetry, ProtocolKind, ProtocolTelemetry,
+    normalize_incoming_trace,
+};
 
 use super::args::{ApprovalSubcommand, CliArgs, CliCommand, LogSubcommand};
+use super::commands::{
+    InvokeOptions, run_actions, run_approvals, run_invoke, run_log, run_observe,
+};
 use super::output::{
     CliExitCode, CliReplaySummary, CliWriter, EXIT_INTERNAL, EXIT_OK, EXIT_USAGE_OR_CONTRACT,
     emit_json_error,
 };
 
-struct InvokeOptions {
-    actor: Actor,
-    action: String,
-    params: String,
-    target: Option<String>,
-    expected_revision: Option<u64>,
-    traceparent: Option<String>,
-}
-
-/// 执行无头 CLI 命令，严格区分 `stdout`（数据）与 `stderr`（诊断与人类错误）。
+/// Executes a headless CLI invocation, separating structured/primary data on `stdout` from diagnostics and human-readable errors on `stderr`.
 pub fn execute_cli<I, T, F>(
     argv: I,
     kernel: &KernelHandle,
     replay_fn: Option<F>,
+    stdout: &mut impl Write,
+    stderr: &mut impl Write,
+) -> CliExitCode
+where
+    I: IntoIterator<Item = T>,
+    T: Into<std::ffi::OsString> + Clone,
+    F: FnOnce(&str) -> Result<CliReplaySummary, String>,
+{
+    execute_cli_with_telemetry(
+        argv,
+        kernel,
+        replay_fn,
+        &NoopProtocolTelemetry,
+        stdout,
+        stderr,
+    )
+}
+
+/// Executes a headless CLI invocation with a custom [`ProtocolTelemetry`] observer.
+pub fn execute_cli_with_telemetry<I, T, F>(
+    argv: I,
+    kernel: &KernelHandle,
+    replay_fn: Option<F>,
+    telemetry: &dyn ProtocolTelemetry,
     stdout: &mut impl Write,
     stderr: &mut impl Write,
 ) -> CliExitCode
@@ -68,13 +84,37 @@ where
     };
 
     let actor = parsed.build_actor();
+    let raw_trace = if parsed.traceparent.is_some() || parsed.tracestate.is_some() {
+        Some(TraceContext {
+            traceparent: parsed.traceparent.clone(),
+            tracestate: parsed.tracestate.clone(),
+        })
+    } else {
+        None
+    };
+    let incoming = normalize_incoming_trace(ProtocolKind::Cli, raw_trace, telemetry);
+    let (cmd_name, action_name, initial_approval_id) = command_meta(&parsed.command);
+
+    let token = telemetry.start_cli_command(&CliCommandStart {
+        command: cmd_name,
+        json_mode: parsed.json,
+        actor: &actor,
+        action: action_name,
+        approval_id: initial_approval_id,
+        parent_trace: incoming.normalized.as_ref(),
+        parsed_parent: incoming.parsed_parent,
+        diagnostics: &incoming.diagnostics,
+        had_invalid_traceparent: incoming.had_invalid_traceparent,
+    });
+    let outbound_trace = incoming.outbound_trace(token.as_ref());
+
     let mut io = CliWriter {
         as_json: parsed.json,
         stdout,
         stderr,
     };
 
-    match parsed.command {
+    let result = match parsed.command {
         CliCommand::Observe {
             key,
             offset,
@@ -87,7 +127,6 @@ where
             params,
             target,
             expected_revision,
-            traceparent,
         } => run_invoke(
             &mut io,
             kernel,
@@ -97,290 +136,46 @@ where
                 params,
                 target,
                 expected_revision,
-                traceparent,
+                trace: outbound_trace,
             },
         ),
         CliCommand::Approvals { action } => run_approvals(&mut io, kernel, actor, action),
         CliCommand::Log { action } => run_log(&mut io, kernel, replay_fn, action),
-    }
-}
-
-fn parse_semantic_key<O: Write, E: Write>(
-    io: &mut CliWriter<'_, O, E>,
-    cmd: &str,
-    raw: String,
-) -> Result<SemanticKey, CliExitCode> {
-    SemanticKey::new(raw).map_err(|err| {
-        io.fail(
-            cmd,
-            EXIT_USAGE_OR_CONTRACT,
-            "invalid_semantic_key",
-            err.to_string(),
-            None,
-        )
-    })
-}
-
-fn run_observe<O: Write, E: Write>(
-    io: &mut CliWriter<'_, O, E>,
-    kernel: &KernelHandle,
-    key: Option<String>,
-    offset: usize,
-    limit: Option<usize>,
-    full: bool,
-) -> CliExitCode {
-    if let Some(raw_key) = key {
-        let parsed_key = match parse_semantic_key(io, "observe", raw_key) {
-            Ok(k) => k,
-            Err(code) => return code,
-        };
-        let query = SubtreeQuery {
-            root_key: Some(parsed_key),
-            roles: None,
-            offset,
-            limit,
-        };
-        match kernel.query_subtree(query).wait() {
-            Ok(subtree) => {
-                let msg = format!(
-                    "Subtree `{}` @ {} ({} matched, showing {})\n",
-                    subtree.root_key,
-                    subtree.revision,
-                    subtree.total_matched,
-                    subtree.nodes.len()
-                );
-                io.succeed("observe", serde_json::to_value(&subtree).unwrap(), &msg)
-            }
-            Err(err) => io.fail_action_error("observe", err),
-        }
-    } else if full {
-        let snap = kernel.snapshot().wait();
-        let msg = format!(
-            "SemanticTree @ {} ({} nodes)\n",
-            snap.revision,
-            snap.semantic_tree.len()
-        );
-        io.succeed(
-            "observe",
-            serde_json::to_value(&snap.semantic_tree).unwrap(),
-            &msg,
-        )
-    } else {
-        let summary = kernel.observe_summary(None).wait();
-        let msg = format!(
-            "Summary @ {} ({} nodes, {} pending approvals)\n",
-            summary.revision, summary.total_nodes, summary.pending_approvals
-        );
-        io.succeed("observe", serde_json::to_value(&summary).unwrap(), &msg)
-    }
-}
-
-fn run_actions<O: Write, E: Write>(
-    io: &mut CliWriter<'_, O, E>,
-    kernel: &KernelHandle,
-    actor: Actor,
-) -> CliExitCode {
-    let actions = kernel.actions(Some(actor)).wait();
-    let lines: Vec<String> = actions
-        .iter()
-        .map(|a| format!("- {} ({:?}): {}", a.name, a.risk, a.description))
-        .collect();
-    io.succeed(
-        "actions",
-        serde_json::to_value(&actions).unwrap(),
-        &format!("{}\n", lines.join("\n")),
-    )
-}
-
-fn run_invoke<O: Write, E: Write>(
-    io: &mut CliWriter<'_, O, E>,
-    kernel: &KernelHandle,
-    opts: InvokeOptions,
-) -> CliExitCode {
-    let parsed_params: Value = match serde_json::from_str(&opts.params) {
-        Ok(v) => v,
-        Err(err) => {
-            return io.fail(
-                "invoke",
-                EXIT_USAGE_OR_CONTRACT,
-                "invalid_json",
-                format!("failed to parse --params JSON: {err}"),
-                None,
-            );
-        }
     };
 
-    let all_actions = kernel.actions(None).wait();
-    let matched_desc = all_actions.iter().find(|d| d.name == opts.action);
-    if let Some(desc) = matched_desc
-        && let Err(err) = validate_action_input_params(desc, &parsed_params)
-    {
-        return io.fail(
-            "invoke",
-            EXIT_USAGE_OR_CONTRACT,
-            "schema_validation_failed",
-            err.to_string(),
-            None,
+    if let Some(tok) = token {
+        telemetry.finish_cli_command(
+            tok,
+            &CliCommandFinish {
+                exit_code: result.exit_code.code(),
+                action_outcome: result.action_outcome,
+                approval_id: result.approval_id.or(initial_approval_id),
+                error_type: result.error_type,
+                is_internal_error: result.exit_code.code() == EXIT_INTERNAL,
+            },
         );
     }
 
-    let mut request = ActionRequest::new(opts.actor, opts.action, parsed_params);
-    if let Some(raw_target) = opts.target {
-        match parse_semantic_key(io, "invoke", raw_target) {
-            Ok(key) => request = request.with_target(key),
-            Err(code) => return code,
-        }
-    }
-    if let Some(rev) = opts.expected_revision {
-        request = request.with_expected_revision(Revision::new(rev));
-    }
-    if let Some(tp) = opts.traceparent {
-        request = request.with_trace(TraceContext {
-            traceparent: Some(tp),
-            tracestate: None,
-        });
-    }
-
-    match kernel.dispatch(request).wait() {
-        Ok(DispatchOutcome::Applied(outcome)) => {
-            if let Some(desc) = matched_desc
-                && let Err(err) = validate_action_output(desc, &outcome.output)
-            {
-                return io.fail(
-                    "invoke",
-                    EXIT_INTERNAL,
-                    "output_schema_violation",
-                    format!(
-                        "action `{}` output violated output_schema: {err}",
-                        desc.name
-                    ),
-                    None,
-                );
-            }
-            let msg = format!("Applied @ {}: {}\n", outcome.revision, outcome.output);
-            io.succeed(
-                "invoke",
-                serde_json::to_value(DispatchOutcome::Applied(outcome)).unwrap(),
-                &msg,
-            )
-        }
-        Ok(DispatchOutcome::PendingApproval(approval)) => {
-            let msg = format!(
-                "Pending approval {} ({})\n",
-                approval.id, approval.impact_summary
-            );
-            io.pending(
-                "invoke",
-                serde_json::to_value(DispatchOutcome::PendingApproval(approval)).unwrap(),
-                &msg,
-            )
-        }
-        Err(err) => io.fail_action_error("invoke", err),
-    }
+    result.exit_code
 }
 
-fn run_approvals<O: Write, E: Write>(
-    io: &mut CliWriter<'_, O, E>,
-    kernel: &KernelHandle,
-    actor: Actor,
-    action: ApprovalSubcommand,
-) -> CliExitCode {
-    let (id, decision, cmd, verb, include_outcome) = match action {
-        ApprovalSubcommand::List => {
-            let snap = kernel.snapshot().wait();
-            let msg = format!("Pending approvals: {}\n", snap.pending_approvals.len());
-            return io.succeed(
-                "approvals.list",
-                serde_json::to_value(&snap.pending_approvals).unwrap(),
-                &msg,
-            );
-        }
-        ApprovalSubcommand::Approve { id, reason } => (
-            id,
-            ApprovalDecision::Approve { reason },
-            "approvals.approve",
-            "Approved",
-            true,
-        ),
-        ApprovalSubcommand::Reject { id, reason } => (
-            id,
-            ApprovalDecision::Reject { reason },
-            "approvals.reject",
-            "Rejected",
-            false,
-        ),
-    };
-
-    match kernel
-        .decide_approval(ApprovalId::new(id), actor, decision)
-        .wait()
-    {
-        Ok(res) => {
-            let msg = format!("{verb} {}\n", res.approval.id);
-            let data = if include_outcome {
-                json!({ "approval": res.approval, "outcome": res.outcome })
-            } else {
-                json!({ "approval": res.approval })
-            };
-            io.succeed(cmd, data, &msg)
-        }
-        Err(err) => io.fail_action_error(cmd, err),
-    }
-}
-
-fn run_log<O: Write, E: Write, F>(
-    io: &mut CliWriter<'_, O, E>,
-    kernel: &KernelHandle,
-    replay_fn: Option<F>,
-    action: LogSubcommand,
-) -> CliExitCode
-where
-    F: FnOnce(&str) -> Result<CliReplaySummary, String>,
-{
-    match action {
-        LogSubcommand::Export => match kernel.export_action_log_ndjson().wait() {
-            Ok(ndjson) => {
-                let entries = kernel.action_log().wait();
-                let data = json!({ "ndjson": ndjson, "count": entries.len() });
-                io.succeed("log.export", data, &format!("{ndjson}\n"))
+fn command_meta(cmd: &CliCommand) -> (&'static str, Option<&str>, Option<ApprovalId>) {
+    match cmd {
+        CliCommand::Observe { .. } => ("observe", None, None),
+        CliCommand::Actions => ("actions", None, None),
+        CliCommand::Invoke { action, .. } => ("invoke", Some(action.as_str()), None),
+        CliCommand::Approvals { action } => match action {
+            ApprovalSubcommand::List => ("approvals.list", None, None),
+            ApprovalSubcommand::Approve { id, .. } => {
+                ("approvals.approve", None, Some(ApprovalId::new(*id)))
             }
-            Err(err) => io.fail("log.export", EXIT_INTERNAL, "export_failed", err, None),
+            ApprovalSubcommand::Reject { id, .. } => {
+                ("approvals.reject", None, Some(ApprovalId::new(*id)))
+            }
         },
-        LogSubcommand::Replay { ndjson } => {
-            let raw = match ndjson.strip_prefix('@') {
-                Some(path) => match std::fs::read_to_string(path) {
-                    Ok(content) => content,
-                    Err(err) => {
-                        return io.fail(
-                            "log.replay",
-                            EXIT_USAGE_OR_CONTRACT,
-                            "read_failed",
-                            format!("failed to read `{path}`: {err}"),
-                            None,
-                        );
-                    }
-                },
-                None => ndjson,
-            };
-            let Some(replayer) = replay_fn else {
-                return io.fail(
-                    "log.replay",
-                    EXIT_INTERNAL,
-                    "replay_unavailable",
-                    "no replay handler configured".to_string(),
-                    None,
-                );
-            };
-            match replayer(&raw) {
-                Ok(summary) => {
-                    let msg = format!(
-                        "Replayed {} entries -> {} ({} nodes)\n",
-                        summary.replayed_entries, summary.revision, summary.total_nodes
-                    );
-                    io.succeed("log.replay", serde_json::to_value(&summary).unwrap(), &msg)
-                }
-                Err(err) => io.fail("log.replay", EXIT_INTERNAL, "replay_failed", err, None),
-            }
-        }
+        CliCommand::Log { action } => match action {
+            LogSubcommand::Export => ("log.export", None, None),
+            LogSubcommand::Replay { .. } => ("log.replay", None, None),
+        },
     }
 }

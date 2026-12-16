@@ -5,7 +5,7 @@ use schemars::{JsonSchema, schema_for};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
-/// 确定性 CLI 退出码契约。
+/// Deterministic CLI exit code contract (`0` ok, `1` internal, `2` usage/contract, `3` permission denied, `4` conflict, `5` approval pending).
 pub const EXIT_OK: u8 = 0;
 pub const EXIT_INTERNAL: u8 = 1;
 pub const EXIT_USAGE_OR_CONTRACT: u8 = 2;
@@ -13,7 +13,6 @@ pub const EXIT_PERMISSION_DENIED: u8 = 3;
 pub const EXIT_CONFLICT: u8 = 4;
 pub const EXIT_APPROVAL_PENDING: u8 = 5;
 
-/// CLI 执行退出码包装。
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct CliExitCode(pub u8);
 
@@ -23,7 +22,6 @@ impl CliExitCode {
     }
 }
 
-/// NDJSON 离线回放结果摘要。
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct CliReplaySummary {
@@ -32,7 +30,7 @@ pub struct CliReplaySummary {
     pub replayed_entries: usize,
 }
 
-/// 启用 `--json` 时输出到 `stdout` 的机器可读契约信封（JSON Schema Draft 2020-12 单一真源）。
+/// Machine-readable `stdout` envelope emitted under `--json` (single source of truth for its JSON Schema Draft 2020-12 contract).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct CliJsonEnvelope {
@@ -45,7 +43,6 @@ pub struct CliJsonEnvelope {
     pub error: Option<CliErrorBody>,
 }
 
-/// CLI `--json` 失败载荷。
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct CliErrorBody {
@@ -55,7 +52,6 @@ pub struct CliErrorBody {
     pub details: Option<Value>,
 }
 
-/// 导出 `CliJsonEnvelope` 的 JSON Schema Draft 2020-12 文档。
 pub fn cli_envelope_schema() -> Value {
     serde_json::to_value(schema_for!(CliJsonEnvelope))
         .expect("CliJsonEnvelope schema serializes to JSON")
@@ -134,9 +130,9 @@ impl<O: Write, E: Write> CliWriter<'_, O, E> {
             ActionError::ApprovalNotFound { .. } | ActionError::ApprovalNotPending { .. } => {
                 (EXIT_USAGE_OR_CONTRACT, "approval_error")
             }
-            ActionError::ExecutionFailed { .. } | ActionError::InvalidSemanticTree { .. } => {
-                (EXIT_INTERNAL, "internal_error")
-            }
+            ActionError::ExecutionFailed { .. }
+            | ActionError::InvalidSemanticTree { .. }
+            | ActionError::StorageFailed { .. } => (EXIT_INTERNAL, "internal_error"),
         };
         let details = serde_json::to_value(&err).ok();
         self.fail(command, exit_code, code, err.to_string(), details)

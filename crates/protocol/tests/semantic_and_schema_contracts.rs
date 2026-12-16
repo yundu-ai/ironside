@@ -1,6 +1,9 @@
 use std::collections::HashSet;
 
-use ironside_core::a11y::{AccessibilityTree, Role};
+use ironside_core::a11y::{
+    A11yActionKind, A11yActionRequestDto, A11ySnapshotDto, A11yTreeUpdateDto, AccessibilityTree,
+    Role,
+};
 use ironside_core::agent::{
     ActionDescriptor, ActionOutcome, ActionRequest, ActionRisk, Actor, PluginInfo, PluginManifest,
     PluginRuntimeType, Revision,
@@ -30,7 +33,6 @@ fn build_all_families_tree() -> SemanticTree {
         )
         .unwrap();
 
-    // 1. Document & Landmarks + 2. Text & Inline
     let header = b
         .add_child(
             root,
@@ -64,7 +66,6 @@ fn build_all_families_tree() -> SemanticTree {
     )
     .unwrap();
 
-    // 3. Structured Data
     let table = b
         .add_child(
             root,
@@ -94,7 +95,6 @@ fn build_all_families_tree() -> SemanticTree {
     )
     .unwrap();
 
-    // 4. Forms & Controls
     b.add_child(
         root,
         SemanticNodeDraft::new(
@@ -106,7 +106,6 @@ fn build_all_families_tree() -> SemanticTree {
     )
     .unwrap();
 
-    // 5. Overlay & Live Regions
     let alert_state = SemanticState {
         live_region: LiveRegionPoliteness::Assertive,
         ..SemanticState::default()
@@ -122,7 +121,6 @@ fn build_all_families_tree() -> SemanticTree {
     )
     .unwrap();
 
-    // 6. Rich Media (Video + WebVTT MediaTrack)
     let track = MediaTrackData {
         id: "zh-sub".into(),
         kind: MediaTrackKind::Subtitles,
@@ -165,7 +163,6 @@ fn build_all_families_tree() -> SemanticTree {
     )
     .unwrap();
 
-    // 7. Graphics (VectorGraphic + Canvas)
     b.add_child(
         root,
         SemanticNodeDraft::new(
@@ -182,12 +179,17 @@ fn build_all_families_tree() -> SemanticTree {
                     y: 20.0,
                     width: 40.0,
                     height: 70.0,
+                    fill: None,
+                    stroke: None,
+                    stroke_width: None,
                     label: Some("Terminal".into()),
                 },
                 VectorPrimitive::Text {
                     x: 10.0,
                     y: 12.0,
                     content: "1.2ms".into(),
+                    fill: None,
+                    font_size: None,
                 },
             ],
         })),
@@ -207,7 +209,6 @@ fn build_all_families_tree() -> SemanticTree {
     )
     .unwrap();
 
-    // 8. Host & Custom
     b.add_child(
         root,
         SemanticNodeDraft::new(
@@ -272,7 +273,7 @@ fn covers_all_eight_families_fallback_summaries_and_a11y_projection() {
     let projected_player = a11y
         .get_by_semantic_key(&SemanticKey::new("media.studio/player").unwrap())
         .unwrap();
-    assert_eq!(projected_player.role, Role::Image);
+    assert_eq!(projected_player.role, Role::Video);
     assert_eq!(
         projected_player.description.as_deref(),
         Some(summary.as_str())
@@ -301,7 +302,6 @@ fn validates_real_instances_and_rejects_malformed_boundary_inputs() {
     let tree_json = serde_json::to_value(&tree).unwrap();
     validate_instance(&tree_schema, &tree_json).expect("valid semantic tree passes");
 
-    // 1. Unknown field rejected
     let mut unknown_field_tree = tree_json.clone();
     unknown_field_tree
         .as_object_mut()
@@ -309,7 +309,6 @@ fn validates_real_instances_and_rejects_malformed_boundary_inputs() {
         .insert("unexpected".into(), json!(true));
     assert!(validate_instance(&tree_schema, &unknown_field_tree).is_err());
 
-    // 2. ActionRequest valid + missing required + wrong type + null + invalid SemanticKey
     let req_schema = export_core_schema(CoreSchemaName::ActionRequest);
     let valid_req = serde_json::to_value(
         ActionRequest::new(Actor::agent("a-1"), "todo.add", json!({ "title": "hi" }))
@@ -358,7 +357,6 @@ fn validates_real_instances_and_rejects_malformed_boundary_inputs() {
         "invalid SemanticKey pattern must fail"
     );
 
-    // 3. ActionDescriptor + ActionOutcome + PluginManifest
     let desc_schema = export_core_schema(CoreSchemaName::ActionDescriptor);
     let valid_desc = serde_json::to_value(ActionDescriptor::new(
         "todo.add",
@@ -385,9 +383,12 @@ fn validates_real_instances_and_rejects_malformed_boundary_inputs() {
             name: "Video Provider".into(),
             version: "1.0.0".into(),
             api: "^0.3".into(),
+            license: "Apache-2.0".into(),
             entry: "plugin.wasm".into(),
             runtime: PluginRuntimeType::Wasm,
             targets: vec!["macos".into(), "linux".into()],
+            description: None,
+            author: None,
         },
         dependencies: vec![],
         capabilities: vec!["media.decode".into()],
@@ -403,7 +404,40 @@ fn validates_real_instances_and_rejects_malformed_boundary_inputs() {
         .insert("extra_field".into(), json!("nope"));
     assert!(validate_instance(&manifest_schema, &bad_manifest).is_err());
 
-    // 4. Nested Custom node payload schema validation
+    let a11y_tree = AccessibilityTree::from_semantic_tree(&tree);
+    let a11y_snap = serde_json::to_value(A11ySnapshotDto::from(&a11y_tree)).unwrap();
+    let a11y_snap_schema = export_core_schema(CoreSchemaName::A11ySnapshotDto);
+    validate_instance(&a11y_snap_schema, &a11y_snap).expect("valid a11y snapshot passes");
+    let mut bad_a11y_snap = a11y_snap;
+    bad_a11y_snap
+        .as_object_mut()
+        .unwrap()
+        .insert("extra".into(), json!(1));
+    assert!(validate_instance(&a11y_snap_schema, &bad_a11y_snap).is_err());
+
+    let a11y_update = AccessibilityTree::diff(None, &a11y_tree);
+    let a11y_update_val = serde_json::to_value(A11yTreeUpdateDto::from(&a11y_update)).unwrap();
+    let a11y_update_schema = export_core_schema(CoreSchemaName::A11yTreeUpdateDto);
+    validate_instance(&a11y_update_schema, &a11y_update_val)
+        .expect("valid a11y tree update passes");
+
+    let a11y_req = serde_json::to_value(
+        A11yActionRequestDto::by_key(
+            SemanticKey::new("media.studio/player").unwrap(),
+            A11yActionKind::SetValue,
+        )
+        .with_text("hello"),
+    )
+    .unwrap();
+    let a11y_req_schema = export_core_schema(CoreSchemaName::A11yActionRequestDto);
+    validate_instance(&a11y_req_schema, &a11y_req).expect("valid a11y action request passes");
+    let mut bad_a11y_req = a11y_req;
+    bad_a11y_req
+        .as_object_mut()
+        .unwrap()
+        .insert("unknown".into(), json!(true));
+    assert!(validate_instance(&a11y_req_schema, &bad_a11y_req).is_err());
+
     let custom_node = tree
         .get_by_key(&SemanticKey::new("media.studio/timeline").unwrap())
         .unwrap();
@@ -416,7 +450,6 @@ fn validates_real_instances_and_rejects_malformed_boundary_inputs() {
     invalid_custom.payload = json!({ "fps": 0, "zoom": 1.0, "extra": true });
     assert!(validate_custom_node_payload(&invalid_custom).is_err());
 
-    // 5. Action output_schema validation (US-37)
     let desc_with_output = ActionDescriptor::new(
         "todo.add",
         "Add Todo",

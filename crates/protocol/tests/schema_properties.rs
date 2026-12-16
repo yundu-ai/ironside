@@ -1,6 +1,3 @@
-//! Property tests proving exact equivalence between Rust `SemanticKey` validation and
-//! exported JSON Schema Draft 2020-12 contracts, plus schema validator determinism.
-
 use ironside_core::agent::{ActionDescriptor, ActionRisk};
 use ironside_core::semantic::SemanticKey;
 use ironside_protocol::schema::{
@@ -12,7 +9,6 @@ use serde_json::json;
 
 fn candidate_key_string() -> impl Strategy<Value = String> {
     prop_oneof![
-        // Known tricky boundary inputs
         Just(String::new()),
         Just(".".to_string()),
         Just("..".to_string()),
@@ -28,7 +24,6 @@ fn candidate_key_string() -> impl Strategy<Value = String> {
         Just("/a".to_string()),
         Just("a/".to_string()),
         Just("a//b".to_string()),
-        // Random strings over path/punctuation/ASCII/Unicode alphabet
         "[A-Za-z0-9._:/ -]{0,20}",
         "(\\.{0,4}|[a-z0-9_:-]{1,3})(/(\\.{0,4}|[a-z0-9_:-]{1,3})){0,4}",
         ".{0,16}",
@@ -38,8 +33,6 @@ fn candidate_key_string() -> impl Strategy<Value = String> {
 proptest! {
     #![proptest_config(ProptestConfig::with_cases(512))]
 
-    /// Exact contract equivalence: exported Draft 2020-12 `SemanticKey` JSON Schema must accept
-    /// a string if and only if `SemanticKey::new` accepts it.
     #[test]
     fn prop_semantic_key_json_schema_matches_rust_validator_exactly(raw in candidate_key_string()) {
         let tree_schema = export_core_schema(CoreSchemaName::SemanticSummary);
@@ -59,7 +52,6 @@ proptest! {
         );
     }
 
-    /// Repeated schema validation over arbitrary payloads is strictly deterministic.
     #[test]
     fn prop_action_schema_validation_is_deterministic(
         id in -10i64..20,

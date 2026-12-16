@@ -151,7 +151,6 @@ fn spawn_taskboard_handle() -> KernelHandle {
 fn run_memory_duplex(adapter: &mut McpServerAdapter, requests: &[&str]) -> Vec<Value> {
     let input = format!("{}\n", requests.join("\n"));
     let mut output = Vec::<u8>::new();
-    // Wrap output in a shared sink so serve_stream can own the writer
     struct SharedVec(std::sync::Arc<std::sync::Mutex<Vec<u8>>>);
     impl std::io::Write for SharedVec {
         fn write(&mut self, buf: &[u8]) -> std::io::Result<usize> {
@@ -183,7 +182,6 @@ fn memory_duplex_mcp_covers_handshake_resources_tools_schemas_subscriptions_and_
     let agent = Actor::agent("claude-agent").with_session("mcp-1");
     let mut adapter = McpServerAdapter::new(handle.clone(), agent);
 
-    // Human holds EditLease on item:1 before the MCP session runs
     handle
         .acquire_edit_lease(
             SemanticKey::new("board/tasks/item:1").unwrap(),
@@ -227,13 +225,11 @@ fn memory_duplex_mcp_covers_handshake_resources_tools_schemas_subscriptions_and_
             .unwrap_or_else(|| panic!("missing response for id={id}"))
     };
 
-    // 1. Handshake version locked
     assert_eq!(
         find_resp(1)["result"]["protocolVersion"].as_str(),
         Some(MCP_PROTOCOL_VERSION)
     );
 
-    // 2. Parse error (-32700), Invalid Request (-32600) & unknown method (-32601)
     assert!(
         frames
             .iter()
@@ -248,7 +244,6 @@ fn memory_duplex_mcp_covers_handshake_resources_tools_schemas_subscriptions_and_
         Some(ERR_METHOD_NOT_FOUND)
     );
 
-    // 3. tools/list only exposes authorized actions & every inputSchema passes Draft 2020-12 meta-schema
     let tools = find_resp(3)["result"]["tools"].as_array().unwrap();
     let tool_names: Vec<&str> = tools.iter().map(|t| t["name"].as_str().unwrap()).collect();
     assert!(tool_names.contains(&"task.create"));
@@ -258,25 +253,21 @@ fn memory_duplex_mcp_covers_handshake_resources_tools_schemas_subscriptions_and_
         validate_meta_schema(&tool["inputSchema"]).expect("tool inputSchema passes Draft 2020-12");
     }
 
-    // 4. Schema validation rejection on unknown field
     assert_eq!(
         find_resp(6)["error"]["code"].as_i64(),
         Some(ERR_SCHEMA_VALIDATION)
     );
 
-    // 5. Permission denied on restricted action
     assert_eq!(
         find_resp(7)["error"]["code"].as_i64(),
         Some(ERR_PERMISSION_DENIED)
     );
 
-    // 6. Valid tool call succeeds & matches DispatchOutcome JSON Schema
     let dispatch_schema = export_core_schema(CoreSchemaName::DispatchOutcome);
     let call8 = &find_resp(8)["result"]["structuredContent"];
     validate_instance(&dispatch_schema, call8).expect("valid applied DispatchOutcome");
     assert_eq!(call8["state"].as_str(), Some("applied"));
 
-    // 7. Stale revision conflict & EditLease conflict
     assert_eq!(
         find_resp(9)["error"]["code"].as_i64(),
         Some(ERR_REVISION_CONFLICT)
@@ -286,12 +277,10 @@ fn memory_duplex_mcp_covers_handshake_resources_tools_schemas_subscriptions_and_
         Some(ERR_LEASE_CONFLICT)
     );
 
-    // 8. Destructive action suspends as PendingApproval & validates against DispatchOutcome schema
     let call11 = &find_resp(11)["result"]["structuredContent"];
     validate_instance(&dispatch_schema, call11).expect("valid pending DispatchOutcome");
     assert_eq!(call11["state"].as_str(), Some("pending_approval"));
 
-    // 9. Subscription pushed notifications/resources/updated
     let update_notes: Vec<&Value> = frames
         .iter()
         .filter(|f| {
@@ -307,7 +296,6 @@ fn memory_duplex_mcp_covers_handshake_resources_tools_schemas_subscriptions_and_
         Some("ironside://semantic/summary")
     );
 
-    // 10. Resource reads validate cleanly against core Draft 2020-12 schemas
     let summary_text = find_resp(12)["result"]["contents"][0]["text"]
         .as_str()
         .unwrap();
@@ -351,8 +339,7 @@ fn memory_duplex_mcp_covers_handshake_resources_tools_schemas_subscriptions_and_
     )
     .expect("subtree resource passes schema");
 
-    // 11. Verify traceparent reached ActionLog
-    let log = handle.action_log().wait();
+    let log = handle.action_log().wait().unwrap();
     assert!(
         log.iter().any(|entry| {
             entry.trace.as_ref().and_then(|t| t.traceparent.as_deref()) == Some(tp)
