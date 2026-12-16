@@ -54,16 +54,21 @@ git push origin main && git push origin v0.3.2
 
 ## 三、当前自动发布范围（Workspace 清单）
 
-凡是未在自身 `Cargo.toml` 中设置 `publish = false` 的 workspace 成员，都会随 `cargo publish --workspace` 按依赖拓扑顺序自动发布（内部工具 `ironside-xtask` 与暂缓发布的占位 crate 均标记了 `publish = false` 自动跳过）：
+凡是未在自身 `Cargo.toml` 中设置 `publish = false` 的 workspace 成员，都会随 `cargo publish --workspace` 按五层单向依赖拓扑顺序自动发布（当前共 **8 个可发布 crate**；未发布成员 `ironside-plugins`、`ironside-ui`、`ironside-xtask` 通过 `publish = false` 自动跳过）：
 
-| 层级 | 可发布 crate | 说明 |
+| 层级 | 可发布 crate | 依赖拓扑与职责说明 |
 | ---- | ------------ | ---- |
-| 1（响应式内核） | `ironside-reactivity` | 零外部依赖，按 ADR-002 可独立使用 |
-| 2（共享协议内核） | `ironside-core` | 零外部运行时依赖：`types` / `geometry` / `style` / `component` / `widget` / `scene` / `render` / `text` / `a11y` |
-| 3（核心引擎层） | `ironside-engine` | 响应式 `runtime`、Taffy `layout`、Hit Test、`SceneBuilder` 与 `memory_renderer` |
-| 4（平台与渲染后端） | `ironside-platform`、`ironside-render-gpu`、`ironside-render-terminal` | 平台宿主（含 Native View Island）、wgpu GPU 后端与 crossterm 终端后端（彼此零横向依赖） |
+| 1（响应式内核） | `ironside-reactivity` | 零内外依赖，按 ADR-002 可独立分发与发布（最先发布） |
+| 2（共享协议内核） | `ironside-core` | 纯数据、统一 `Semantic Tree` 与 8 大语义族、`Actor`/`Action`/`Revision`/`EditLease`/`Capability`/`Approval` 协议、组件与渲染 trait（可选 `schema` feature 隔离 JSON Schema 导出） |
+| 3（双核心运行时层） | `ironside-kernel`、`ironside-engine` | `ironside-kernel` 仅依赖 `ironside-core`，承载 Sans-I/O 无头确定性 `Agent Kernel`；`ironside-engine` 单向依赖 `ironside-core`、`ironside-reactivity`、`ironside-kernel` 与 `taffy`，承载响应式 `runtime`、布局、Hit Test、`SceneBuilder`、语义默认渲染映射与 `memory_renderer` |
+| 4（平台、后端与协议层） | `ironside-platform`、`ironside-render-gpu`、`ironside-render-terminal`、`ironside-protocol` | 彼此零横向依赖：`ironside-platform`（依赖 `core`）承载窗口/Surface/Native View Island；`ironside-render-gpu` 与 `ironside-render-terminal`（依赖 `core` + `engine`）承载 GPU 与终端渲染后端；`ironside-protocol`（依赖 `core` + `kernel`）承载 JSON Schema Draft 2020-12 校验、JSON-RPC 2.0 / MCP 适配与无头 CLI |
 
-> **如何调整发布范围**：需要暂缓发布某个 crate 时在其 `Cargo.toml` 加上 `publish = false`；需要新增发布（如门面 `ironside-ui`）时移除 `publish = false`（注意：被它依赖的内部 crate 须同样为可发布状态）。
+> **通过 `publish = false` 跳过的 3 个 Workspace 成员**：
+> - `ironside-plugins`（第 4 层，待 WASM Component Model / WIT 运行期沙箱落地后择机开放发布）
+> - `ironside-ui`（第 5 层，应用门面与跨端示例集合）
+> - `ironside-xtask`（第 5 层，内部工程治理与发布 CLI）
+>
+> **如何调整发布范围**：需要暂缓发布某个 crate 时在其 `Cargo.toml` 加上 `publish = false`；需要新增发布时移除 `publish = false`（注意：被它依赖的内部 crate 须同样为可发布状态）。
 
 ---
 
