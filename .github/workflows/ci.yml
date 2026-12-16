@@ -17,7 +17,7 @@ env:
 
 jobs:
   check:
-    name: Format, Clippy, Test, Publish Dry-Run
+    name: Rust Format, Clippy (Linux & Windows), Test, Examples, Publish Dry-Run
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
@@ -26,14 +26,20 @@ jobs:
       - name: Install toolchain from rust-toolchain.toml
         run: rustup show
 
+      - name: Add Windows cross-check target
+        run: rustup target add x86_64-pc-windows-msvc
+
       - name: Cache Cargo dependencies
         uses: Swatinem/rust-cache@v2
 
       - name: Check formatting
         run: cargo fmt --all -- --check
 
-      - name: Run Clippy
+      - name: Run Clippy (Linux host)
         run: cargo clippy --workspace --all-targets --locked -- -D warnings
+
+      - name: Run Clippy (Windows cross-check)
+        run: cargo clippy --workspace --all-targets --locked --target x86_64-pc-windows-msvc -- -D warnings
 
       # Headless GPU tests require a wgpu adapter; runners have no GPU, so install Mesa's software Vulkan driver.
       - name: Install software Vulkan driver (lavapipe)
@@ -42,8 +48,48 @@ jobs:
       - name: Run test suite
         run: cargo test --workspace --locked
 
+      - name: Build all facade examples
+        run: cargo build -p ironside-ui --examples --locked
+
       - name: Run facade example
         run: cargo run -p ironside-ui --example hello-world --locked
 
       - name: Verify crates.io packaging
         run: cargo publish --workspace --dry-run --locked
+
+  web:
+    name: Web Typecheck, Test, Build, Lint
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: apps/web
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 12.29.0
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version-file: apps/web/.node-version
+          cache: pnpm
+          cache-dependency-path: apps/web/pnpm-lock.yaml
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Typecheck
+        run: pnpm typecheck
+
+      - name: Run tests
+        run: pnpm test
+
+      - name: Build production bundle
+        run: pnpm build
+
+      - name: Run oxlint
+        run: pnpm exec oxlint
