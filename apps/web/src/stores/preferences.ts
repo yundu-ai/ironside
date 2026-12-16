@@ -1,7 +1,7 @@
 import { create } from "zustand"
 import { createJSONStorage, persist } from "zustand/middleware"
 
-import { i18next, nextLocale, parseLocale, type Locale } from "@/lib/i18n"
+import { i18next, type Locale, nextLocale, parseLocale } from "@/lib/i18n"
 
 export type ThemePreference = "system" | "light" | "dark"
 export type ResolvedTheme = "light" | "dark"

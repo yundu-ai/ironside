@@ -2,7 +2,7 @@ import { useGSAP } from "@gsap/react"
 import { ArrowRightIcon, CheckIcon } from "@phosphor-icons/react"
 import { Link } from "@tanstack/react-router"
 import { cn } from "cn"
-import gsap from "gsap"
+import { gsap } from "gsap"
 import { ScrollTrigger } from "gsap/ScrollTrigger"
 import { useRef, useState } from "react"
 import { useTranslation } from "react-i18next"
@@ -24,13 +24,16 @@ interface WorkspaceEntry {
 
 const WORKSPACE_ENTRIES: WorkspaceEntry[] = [
   { id: "reactivity", path: "crates/reactivity", layer: "L1", tag: "Signal" },
-  { id: "core", path: "crates/core", layer: "L2", tag: "Protocol" },
+  { id: "core", path: "crates/core", layer: "L2", tag: "Semantic" },
+  { id: "kernel", path: "crates/kernel", layer: "L3", tag: "Kernel" },
   { id: "engine", path: "crates/engine", layer: "L3", tag: "Taffy" },
   { id: "platform", path: "crates/platform", layer: "L4", tag: "Island" },
   { id: "render-gpu", path: "crates/render-gpu", layer: "L4", tag: "wgpu" },
   { id: "render-terminal", path: "crates/render-terminal", layer: "L4", tag: "Cell" },
   { id: "plugins", path: "crates/plugins", layer: "L4", tag: "Plugin" },
+  { id: "protocol", path: "crates/protocol", layer: "L4", tag: "MCP" },
   { id: "ui", path: "crates/ui", layer: "L5", tag: "Facade" },
+  { id: "todo-agent", path: "examples/todo-agent.rs", layer: "EX", tag: "Agent" },
   { id: "todo-gpu", path: "examples/todo-list-gpu.rs", layer: "EX", tag: "GPU" },
   { id: "todo-term", path: "examples/todo-list.rs", layer: "EX", tag: "TUI" },
 ]
@@ -121,7 +124,8 @@ export function RuntimeAppFrameSection() {
 
   const todoTemplates = t("runtime.initialTodos", { returnObjects: true })
   const todos = todoTemplates.map((item) => ({
-    ...item,
+    id: item.id,
+    title: item.title,
     done: doneById[item.id] ?? item.done,
   }))
 
@@ -176,7 +180,7 @@ export function RuntimeAppFrameSection() {
                 <i className="size-2 rounded-full bg-foreground/20" />
               </span>
               <span className="truncate">ironside / workspace</span>
-              <span>0.3.1</span>
+              <span>0.4.0</span>
             </div>
             <ul className="m-0 flex flex-1 list-none flex-col gap-0.5 overflow-clip p-2">
               {WORKSPACE_ENTRIES.map((entry) => {

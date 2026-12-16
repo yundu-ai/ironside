@@ -58,7 +58,7 @@
   </g>
 
   <g font-family="'IBM Plex Mono', monospace" font-size="11" fill="#6f7b8a" opacity="0.62">
-    <text x="64" y="132">0x01  SIGNAL  [0.3.1]</text>
+    <text x="64" y="132">0x01  SIGNAL  [0.4.0]</text>
     <text x="64" y="156">0x02  CORE    [PROTOCOL]</text>
     <text x="64" y="180">0x03  ENGINE  [TAFFY + SCENE]</text>
     <text x="64" y="204">0x04  RENDER  [WGPU | CELL]</text>

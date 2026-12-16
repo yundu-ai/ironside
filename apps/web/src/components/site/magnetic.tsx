@@ -1,6 +1,6 @@
 import { useGSAP } from "@gsap/react"
-import gsap from "gsap"
-import { useRef, type ReactNode } from "react"
+import { gsap } from "gsap"
+import { type ReactNode, useRef } from "react"
 
 interface MagneticProps {
   children: ReactNode

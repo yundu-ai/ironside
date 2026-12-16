@@ -40,21 +40,21 @@ export const Route = createRootRoute({
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1, viewport-fit=cover" },
       { name: "color-scheme", content: "light dark" },
-      { title: "Ironside: Rust UI framework for desktop, mobile and terminal" },
+      { title: "Ironside: Agent-First Rust framework for headless, desktop, mobile and terminal" },
       {
         name: "description",
         content:
-          "Build native Rust applications across seven platforms with wgpu, Native View Islands and first-class crossterm terminal rendering.",
+          "Agent-First Rust cross-platform framework with headless Agent Kernel, Semantic Tree, MCP/CLI protocol adapters, wgpu surfaces, Native View Islands and crossterm terminal rendering.",
       },
       { name: "site-kind", content: "software" },
       { name: "page-type", content: "software" },
       { name: "theme-color", content: THEME_COLOR_DARK, "data-dynamic-theme": "" } as Record<string, string>,
       { property: "og:type", content: "website" },
-      { property: "og:title", content: "Ironside: Rust UI framework for desktop, mobile and terminal" },
+      { property: "og:title", content: "Ironside: Agent-First Rust framework for headless, desktop, mobile and terminal" },
       {
         property: "og:description",
         content:
-          "Build native Rust applications across seven platforms with wgpu, Native View Islands and first-class crossterm terminal rendering.",
+          "Agent-First Rust cross-platform framework with headless Agent Kernel, Semantic Tree, MCP/CLI protocol adapters, wgpu surfaces, Native View Islands and crossterm terminal rendering.",
       },
       { property: "og:image", content: "/share.jpg" },
       { name: "twitter:card", content: "summary_large_image" },

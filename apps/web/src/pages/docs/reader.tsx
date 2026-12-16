@@ -140,7 +140,7 @@ export function Reader({ slug }: { slug: string }) {
             <div className="flex flex-col gap-3">
               <div className="flex items-center gap-2">
                 <Badge variant="accent">{page.tag}</Badge>
-                <Badge variant="secondary">v0.3.1</Badge>
+                <Badge variant="secondary">v0.4.0</Badge>
               </div>
               <h1 className="text-[clamp(30px,2.2vw+22px,44px)] leading-[1.1] font-medium tracking-tight">
                 {page.title}
@@ -182,11 +182,11 @@ export function Reader({ slug }: { slug: string }) {
                         </TableRow>
                       </TableHeader>
                       <TableBody>
-                        {sec.table.rows.map((row, rowIdx) => (
-                          <TableRow key={rowIdx}>
+                        {sec.table.rows.map((row) => (
+                          <TableRow key={row.join("\u001f")}>
                             {row.map((cell, cellIdx) => (
                               <TableCell
-                                key={cellIdx}
+                                key={sec.table?.headers[cellIdx] ?? cell}
                                 className={cn(
                                   "text-sm whitespace-normal",
                                   cellIdx === 0 && "font-mono font-medium text-foreground",

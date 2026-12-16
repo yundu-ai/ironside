@@ -17,6 +17,7 @@ import { usePreferencesStore } from "@/stores/preferences"
 import { DOC_GROUPS, type DocGroupId, getDocPages } from "./catalog"
 
 const QUICK_CMDS = [
+  "cargo run -p ironside-ui --example todo-agent -- --json observe",
   "cargo run -p ironside-ui --example todo-list-gpu",
   "cargo run -p ironside-ui --example todo-list",
 ]

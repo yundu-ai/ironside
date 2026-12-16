@@ -2,7 +2,7 @@ import { useGSAP } from "@gsap/react"
 import { ArrowRightIcon } from "@phosphor-icons/react"
 import { Link } from "@tanstack/react-router"
 import { cn } from "cn"
-import gsap from "gsap"
+import { gsap } from "gsap"
 import { ScrollTrigger } from "gsap/ScrollTrigger"
 import { useRef, useState } from "react"
 import { useTranslation } from "react-i18next"
@@ -136,7 +136,7 @@ export function WorkspaceCratesSection() {
           ))}
         </div>
 
-        {/* 9-Crate Bento Grid */}
+        {/* 11-Crate Bento Grid */}
         <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
           {crates.map((crate) => {
             const dimmed = layerFilter !== 0 && crate.layer !== layerFilter

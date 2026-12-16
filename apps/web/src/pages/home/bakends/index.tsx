@@ -1,7 +1,7 @@
 import { useGSAP } from "@gsap/react"
 import { CheckIcon, PauseIcon, PlayIcon } from "@phosphor-icons/react"
 import { cn } from "cn"
-import gsap from "gsap"
+import { gsap } from "gsap"
 import { ScrollTrigger } from "gsap/ScrollTrigger"
 import { useRef, useState } from "react"
 import { useTranslation } from "react-i18next"
@@ -323,7 +323,7 @@ export function BackendsGridSection() {
             </CardHeader>
             <CardContent className="mbs-auto border-bs border-border bg-code-bg p-0">
               <div className="flex items-center justify-between border-be border-border bg-surface/65 px-5 py-2.5 font-mono text-xs text-muted-foreground">
-                <span className="text-foreground">cargo release 0.3.1 --dry-run</span>
+                <span className="text-foreground">cargo release 0.4.0 --dry-run</span>
                 <Badge variant="accent">{t("backends.gatesBadge")}</Badge>
               </div>
               <ol className="m-0 flex list-none flex-col divide-y divide-border px-5 py-2">

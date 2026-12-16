@@ -1,6 +1,6 @@
 import { PauseIcon, PlayIcon } from "@phosphor-icons/react"
 import { cn } from "cn"
-import gsap from "gsap"
+import { gsap } from "gsap"
 import { useEffect, useRef, useState } from "react"
 
 import { useTranslation } from "react-i18next"
@@ -65,6 +65,10 @@ function buildParticleSeeds(count: number): { seeds: Float32Array; kinds: Float3
     kinds[i] = rand()
   }
   return { seeds, kinds }
+}
+
+function activateProgram(gl: WebGLRenderingContext, program: WebGLProgram | null) {
+  gl.useProgram(program)
 }
 
 export function SceneBackdrop() {
@@ -216,7 +220,7 @@ export function SceneBackdrop() {
 
         // Pass 1: PBR raymarched 5-layer monolith + orbital rings + Terminal Cell floor
         gl.disable(gl.BLEND)
-        gl.useProgram(monoProg)
+        activateProgram(gl, monoProg)
         gl.bindBuffer(gl.ARRAY_BUFFER, quadBuf)
         gl.enableVertexAttribArray(monoLoc.aPos)
         gl.vertexAttribPointer(monoLoc.aPos, 2, gl.FLOAT, false, 0, 0)
@@ -244,7 +248,7 @@ export function SceneBackdrop() {
         } else {
           gl.blendFunc(gl.SRC_ALPHA, gl.ONE)
         }
-        gl.useProgram(partProg)
+        activateProgram(gl, partProg)
 
         gl.bindBuffer(gl.ARRAY_BUFFER, seedBuf)
         gl.enableVertexAttribArray(partLoc.aSeed)

@@ -1,4 +1,4 @@
-import i18next from "i18next"
+import { createInstance } from "i18next"
 import { initReactI18next } from "react-i18next"
 
 import { en } from "./en"
@@ -25,8 +25,9 @@ export function nextLocale(current: Locale): Locale {
   return current === "en" ? "zh-CN" : "en"
 }
 
-if (!i18next.isInitialized) {
-  void i18next.use(initReactI18next).init({
+const i18next = createInstance()
+
+void i18next.use(initReactI18next).init({
     resources,
     lng: "en",
     fallbackLng: "en",
@@ -40,7 +41,6 @@ if (!i18next.isInitialized) {
       useSuspense: false,
     },
   })
-}
 
 declare module "i18next" {
   interface CustomTypeOptions {

@@ -117,6 +117,17 @@ export function Nav({ currentPage = "home" }: NavProps) {
                   <Link
                     className="flex flex-col gap-0.5 py-1 text-[15px] font-medium text-foreground no-underline hover:text-primary"
                     to="/docs/$slug"
+                    params={{ slug: "agent-kernel" }}
+                    onClick={() => setMegaOpen(false)}
+                  >
+                    {t("nav.mega.agentKernelTitle")}
+                    <span className="text-[13px] font-normal text-muted-foreground">
+                      {t("nav.mega.agentKernelDesc")}
+                    </span>
+                  </Link>
+                  <Link
+                    className="flex flex-col gap-0.5 py-1 text-[15px] font-medium text-foreground no-underline hover:text-primary"
+                    to="/docs/$slug"
                     params={{ slug: "reactivity" }}
                     onClick={() => setMegaOpen(false)}
                   >

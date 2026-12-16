@@ -1,7 +1,7 @@
 import { useGSAP } from "@gsap/react"
 import { ArrowRightIcon, CheckIcon, CopyIcon } from "@phosphor-icons/react"
 import { Link } from "@tanstack/react-router"
-import gsap from "gsap"
+import { gsap } from "gsap"
 import { ScrollTrigger } from "gsap/ScrollTrigger"
 import { useRef, useState } from "react"
 import { useTranslation } from "react-i18next"
