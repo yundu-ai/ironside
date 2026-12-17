@@ -13,12 +13,12 @@ pub use application::{Application, ApplicationStep};
 pub use desktop_host::DesktopApp;
 #[cfg(not(target_arch = "wasm32"))]
 pub use desktop_host::{DesktopWakeEvent, WinitHost};
-pub use ironside_engine::semantic_surface::{
-    KernelSurface, KernelSurfaceSync, SemanticRenderMetrics, SemanticViewContext,
-    ViewOverrideRegistry,
-};
 pub use ironside_render_gpu::{
     CosmicTextMeasurer, GpuRenderer, HeadlessFrame, SurfaceLifecycle, SurfaceState,
+};
+pub use ironside_widget::semantic_surface::{
+    KernelSurface, KernelSurfaceSync, SemanticRenderMetrics, SemanticViewContext,
+    ViewOverrideRegistry,
 };
 pub use plugin_bridge::KernelPluginBridge;
 

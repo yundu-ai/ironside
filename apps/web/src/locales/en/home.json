@@ -144,7 +144,7 @@
       {
         "name": "ironside-engine",
         "layer": 3,
-        "summary": "Component reconciliation, Taffy layout, Hit Test, SceneBuilder, Semantic Tree default surface mapping and memory renderer.",
+        "summary": "Component reconciliation, Taffy layout, Hit Test, SceneBuilder and memory renderer.",
         "published": true
       },
       {
@@ -163,6 +163,18 @@
         "name": "ironside-render-terminal",
         "layer": 4,
         "summary": "First-class crossterm CellBuffer backend with external wakeup sync and unicode-width measurement.",
+        "published": true
+      },
+      {
+        "name": "ironside-widget",
+        "layer": 4,
+        "summary": "Standard UI component library and Semantic Tree default surface projection (semantic_surface).",
+        "published": true
+      },
+      {
+        "name": "ironside-widget-macros",
+        "layer": 4,
+        "summary": "Compile-time procedural macros for declarative UI construction in ironside-widget.",
         "published": true
       },
       {
@@ -185,8 +197,8 @@
       }
     ],
     "proofCounts": [
-      { "value": 10, "label": "Framework crates" },
-      { "value": 8, "label": "Published crates.io packages" },
+      { "value": 12, "label": "Framework crates" },
+      { "value": 10, "label": "Published crates.io packages" },
       { "value": 5, "label": "Unidirectional layers" },
       { "value": 0, "label": "WebViews or DOM nodes" }
     ]

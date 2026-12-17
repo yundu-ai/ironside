@@ -117,14 +117,14 @@ fn main() {
             [
               "Layer 3",
               "ironside-kernel, ironside-engine",
-              "Sans-I/O headless Agent Kernel (ironside-kernel) + reactive UI runtime, Taffy layout, Hit Test, SceneBuilder, semantic default surface mapping and memory_renderer (ironside-engine)",
+              "Sans-I/O headless Agent Kernel (ironside-kernel) + reactive UI runtime, Taffy layout, Hit Test, SceneBuilder and memory_renderer (ironside-engine)",
               "Yes (2/2)",
             ],
             [
               "Layer 4",
-              "ironside-platform, render-gpu, render-terminal, plugins, protocol",
-              "Window & Native View Island, wgpu + cosmic-text, crossterm CellBuffer, unified Capability plugin runtime, and JSON Schema 2020-12 / MCP / CLI protocol adapters",
-              "4 of 5",
+              "ironside-platform, render-gpu, render-terminal, widget, widget-macros, plugins, protocol",
+              "Window & Native View Island, wgpu + cosmic-text, crossterm CellBuffer, standard controls & semantic_surface, declarative proc-macros, unified Capability plugin runtime, and JSON Schema 2020-12 / MCP / CLI protocol adapters",
+              "6 of 7",
             ],
             [
               "Layer 5",

@@ -2,6 +2,8 @@
 
 为落实 `ADR-0013` 的无头 **Agent Kernel** 与“所有外部接入边界必须遵循对应领域权威规范”的契约红线，我们决定将 `ADR-0012` 的 9 包架构演进为 **11 包五层单向依赖 Workspace**（新增 `crates/kernel` 与 `crates/protocol`），并在仓库级冻结 7 类外部边界的标准规范基线与三层回归验证要求。代码完成拓扑迁入后，本决策正式替代 `ADR-0012` 的 9 包边界清单（仍严格保留单文件 ≤ 500 行与第 4 层零横向依赖规则）。
 
+> **修订注记（ADR-0015）**：第 1 节的包清单已按 [ADR-0015](0015-app-component-api-and-controls-ownership.md) 演进为 13 包五层拓扑，在第 4 层新增 `crates/widget`（`ironside-widget`，迁入 `semantic_surface` 并承载标准控件库）与 `crates/widget-macros`（`ironside-widget-macros`）。
+
 ## 决策细节
 
 ### 1. 11 包五层单向依赖拓扑

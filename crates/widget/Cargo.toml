@@ -1,0 +1,20 @@
+[package]
+name = "ironside-widget"
+description = "Standard UI component library and semantic surface projection for Ironside (0.5+ replaces the deprecated 0.2.0 low-level widget tree crate)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+readme = "README.md"
+
+[dependencies]
+ironside-core.workspace = true
+ironside-engine.workspace = true
+ironside-kernel = { workspace = true, features = ["async-handle"] }
+ironside-reactivity.workspace = true
+ironside-widget-macros.workspace = true
+serde_json.workspace = true
+
+[lints]
+workspace = true

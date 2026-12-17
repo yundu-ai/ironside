@@ -42,11 +42,11 @@ describe("i18next JSON namespaces", () => {
     expect(collectShape(resources["zh-CN"].home)).toEqual(collectShape(resources.en.home))
     expect(collectShape(resources["zh-CN"].docs)).toEqual(collectShape(resources.en.docs))
 
-    expect(resources.en.home.crates.items).toHaveLength(10)
+    expect(resources.en.home.crates.items).toHaveLength(12)
     expect(resources.en.home.crates.items.map((item) => item.name)).not.toContain("ironside-xtask")
     expect(resources["zh-CN"].home.crates.items.map((item) => item.name)).not.toContain("ironside-xtask")
-    expect(resources.en.home.crates.items.filter((item) => item.published)).toHaveLength(8)
-    expect(resources["zh-CN"].home.crates.items.filter((item) => item.published)).toHaveLength(8)
+    expect(resources.en.home.crates.items.filter((item) => item.published)).toHaveLength(10)
+    expect(resources["zh-CN"].home.crates.items.filter((item) => item.published)).toHaveLength(10)
   })
 
   it("stays aligned on v0.4.0 across English and Simplified Chinese bundles", () => {

@@ -21,7 +21,7 @@ Ironside is a **Rust-first, zero-Web-runtime, cross-platform application and hyb
 - **Renderer Independent**: The component/widget model, `Semantic Tree` default surface mapping, and `RenderScene` are decoupled from concrete rendering backends.
 - **GPU First with Native Islands**: Defaults to custom GPU rendering (`wgpu` + `cosmic-text`) with opt-in Native View Islands for platform controls.
 - **Terminal as a First-Class Citizen**: Dedicated `TerminalRenderer` backend (`crossterm` + `CellBuffer`) with external wakeup sync.
-- **Clean Layered Modularity**: Flat 11-crate Cargo workspace with strict 5-layer unidirectional dependencies.
+- **Clean Layered Modularity**: Flat 13-crate Cargo workspace with strict 5-layer unidirectional dependencies.
 - **Plugin System**: Formal runtime plugin API, manifest model, and unified Default-Deny `Capability` governance.
 
 ## Target Platforms
@@ -39,17 +39,19 @@ Ironside is a **Rust-first, zero-Web-runtime, cross-platform application and hyb
 
 ## Project Structure
 
-A flat 11-crate Cargo workspace organized by functional domain with strict 5-layer unidirectional dependencies (see [.agents/rules/ironside-architecture.md](.agents/rules/ironside-architecture.md)):
+A flat 13-crate Cargo workspace organized by functional domain with strict 5-layer unidirectional dependencies (see [.agents/rules/ironside-architecture.md](.agents/rules/ironside-architecture.md)):
 
 ```text
 crates/
 ├── reactivity/       # Layer 1 · ironside-reactivity: zero-dependency reactive kernel (Signal / Observer)
 ├── core/             # Layer 2 · ironside-core: pure data & protocol kernel (types / geometry / style / component / widget / scene / render / text / a11y / semantic / agent)
 ├── kernel/           # Layer 3 · ironside-kernel: Sans-I/O headless Agent Kernel, Semantic Tree, Action/Revision/EditLease/Capability/Approval/Action Log
-├── engine/           # Layer 3 · ironside-engine: reactive runtime, Taffy layout, Hit Test, SceneBuilder, Semantic surface mapping, memory_renderer
+├── engine/           # Layer 3 · ironside-engine: reactive runtime, Taffy layout, Hit Test, SceneBuilder, memory_renderer
 ├── platform/         # Layer 4 · ironside-platform: platform host (winit, Window, Surface, Native View Island)
 ├── render-gpu/       # Layer 4 · ironside-render-gpu: wgpu + cosmic-text GPU rendering backend
 ├── render-terminal/  # Layer 4 · ironside-render-terminal: standalone crossterm Terminal Cell rendering backend
+├── widget/           # Layer 4 · ironside-widget: standard UI component library & Semantic Tree surface projection
+├── widget-macros/    # Layer 4 · ironside-widget-macros: declarative UI procedural macros (compile-time only)
 ├── plugins/          # Layer 4 · ironside-plugins: plugin API, manifest model, and unified Capability runtime
 ├── protocol/         # Layer 4 · ironside-protocol: JSON Schema Draft 2020-12, JSON-RPC 2.0 / MCP adapter, and headless CLI
 ├── ui/               # Layer 5 · ironside-ui: application-facing facade (DesktopHost, AppController, TodoKernelApp, examples)
@@ -107,7 +109,7 @@ cargo publish --workspace --dry-run --locked
 
 ## Release
 
-Releases are orchestrated via the built-in CLI (`cargo release`, powered by `crates/xtask`) together with GitHub Actions (`.github/workflows/release.yml`). Eight core crates are published automatically in topological order (`ironside-reactivity`, `ironside-core`, `ironside-kernel`, `ironside-engine`, `ironside-platform`, `ironside-render-gpu`, `ironside-render-terminal`, `ironside-protocol`), while internal/facade crates (`ironside-plugins`, `ironside-ui`, `ironside-xtask`) opt out via `publish = false`.
+Releases are orchestrated via the built-in CLI (`cargo release`, powered by `crates/xtask`) together with GitHub Actions (`.github/workflows/release.yml`). Ten core crates are published automatically in topological order (`ironside-reactivity`, `ironside-core`, `ironside-kernel`, `ironside-engine`, `ironside-platform`, `ironside-render-gpu`, `ironside-render-terminal`, `ironside-widget-macros`, `ironside-widget`, `ironside-protocol`), while internal/facade crates (`ironside-plugins`, `ironside-ui`, `ironside-xtask`) opt out via `publish = false`.
 
 ```bash
 # 1. Local dry run (bumps versions, syncs Cargo.lock, runs all gates & publish dry-run, then restores)
@@ -122,7 +124,7 @@ See [docs/RELEASE.md](docs/RELEASE.md) for one-time token/environment setup, pub
 ## Documentation
 
 - [README.zh-CN.md](README.zh-CN.md): Simplified Chinese README
-- [.agents/rules/ironside-architecture.md](.agents/rules/ironside-architecture.md): 11-crate workspace architecture, dependency layers, and coding standards
+- [.agents/rules/ironside-architecture.md](.agents/rules/ironside-architecture.md): 13-crate workspace architecture, dependency layers, and coding standards
 - [GLOSSARY.md](GLOSSARY.md): Canonical domain glossary (Chinese) / [docs/glossary.md](docs/glossary.md) (English quick reference)
 - [docs/RELEASE.md](docs/RELEASE.md): Release workflow and `cargo release` CLI guide
 - [docs/adr/](docs/adr/): Architecture Decision Records (ADR-001 – ADR-0014)

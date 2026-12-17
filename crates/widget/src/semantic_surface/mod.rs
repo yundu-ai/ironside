@@ -19,7 +19,7 @@ use ironside_core::style::{
 };
 use ironside_kernel::KernelHandle;
 
-use crate::media::MediaTextureRegistry;
+use ironside_engine::media::MediaTextureRegistry;
 
 pub use context::{KernelSurfaceSync, SemanticViewContext, ViewOverrideFn, ViewOverrideRegistry};
 

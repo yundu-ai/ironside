@@ -21,7 +21,7 @@ Ironside 是一个**面向人类与 AI Agent 双主体的 Rust-first 跨平台�
 - **Renderer Independent**：组件模型、语义默认渲染映射面与 `RenderScene` 同具体 Renderer 解耦
 - **GPU First + Native Island**：默认采用 GPU 自绘（`wgpu` + `cosmic-text`），按需通过 Native View Island 混合原生控件
 - **Terminal Is First-class**：独立的 Terminal Cell Renderer 后端（`crossterm` + `CellBuffer`），支持外部异步唤醒同步
-- **清晰分层模块化**：11 包扁平 Cargo Workspace，严格五层单向依赖
+- **清晰分层模块化**：13 包扁平 Cargo Workspace，严格五层单向依赖
 - **Plugin System**：正式的运行期插件协议、清单模型与统一的默认拒绝 `Capability` 治理
 
 ## 目标平台
@@ -39,17 +39,19 @@ Ironside 是一个**面向人类与 AI Agent 双主体的 Rust-first 跨平台�
 
 ## 项目结构
 
-按功能域组织的 11 包扁平 Cargo Workspace（五层单向依赖，详见 [.agents/rules/ironside-architecture.md](.agents/rules/ironside-architecture.md)）：
+按功能域组织的 13 包扁平 Cargo Workspace（五层单向依赖，详见 [.agents/rules/ironside-architecture.md](.agents/rules/ironside-architecture.md)）：
 
 ```text
 crates/
 ├── reactivity/       # 第 1 层 · ironside-reactivity：独立零依赖响应式内核（Signal / Observer）
 ├── core/             # 第 2 层 · ironside-core：纯数据与协议内核（types / geometry / style / component / widget / scene / render / text / a11y / semantic / agent）
 ├── kernel/           # 第 3 层 · ironside-kernel：Sans-I/O 无头 Agent Kernel、Semantic Tree、Action/Revision/EditLease/Capability/Approval/Action Log
-├── engine/           # 第 3 层 · ironside-engine：核心引擎（runtime、Taffy layout、Hit Test、SceneBuilder、语义默认渲染映射、memory_renderer）
+├── engine/           # 第 3 层 · ironside-engine：核心引擎（runtime、Taffy layout、Hit Test、SceneBuilder、memory_renderer）
 ├── platform/         # 第 4 层 · ironside-platform：平台宿主（winit、Window、Surface、Native View Island）
 ├── render-gpu/       # 第 4 层 · ironside-render-gpu：wgpu + cosmic-text GPU 自绘渲染后端
 ├── render-terminal/  # 第 4 层 · ironside-render-terminal：crossterm 独立终端 Cell 渲染后端
+├── widget/           # 第 4 层 · ironside-widget：标准 UI 控件库与 Semantic Tree 默认渲染映射（semantic_surface）
+├── widget-macros/    # 第 4 层 · ironside-widget-macros：声明式界面过程宏（仅编译期依赖）
 ├── plugins/          # 第 4 层 · ironside-plugins：插件协议、清单模型与统一 Capability 运行时
 ├── protocol/         # 第 4 层 · ironside-protocol：JSON Schema Draft 2020-12 校验、JSON-RPC 2.0 / MCP 适配与无头 CLI
 ├── ui/               # 第 5 层 · ironside-ui：应用开发者统一门面（DesktopHost / AppController / TodoKernelApp / 示例）
@@ -107,7 +109,7 @@ cargo publish --workspace --dry-run --locked
 
 ## 发布
 
-发布通过本地一键 CLI（`cargo release`，由 `crates/xtask` 提供）与 GitHub Actions（`.github/workflows/release.yml`）协同执行。当前自动发布 **8 个核心 crate**（`ironside-reactivity`、`ironside-core`、`ironside-kernel`、`ironside-engine`、`ironside-platform`、`ironside-render-gpu`、`ironside-render-terminal`、`ironside-protocol`），内部工具与门面/占位 crate（`ironside-plugins`、`ironside-ui`、`ironside-xtask`）均通过 `publish = false` 自动跳过。
+发布通过本地一键 CLI（`cargo release`，由 `crates/xtask` 提供）与 GitHub Actions（`.github/workflows/release.yml`）协同执行。当前自动发布 **10 个核心 crate**（`ironside-reactivity`、`ironside-core`、`ironside-kernel`、`ironside-engine`、`ironside-platform`、`ironside-render-gpu`、`ironside-render-terminal`、`ironside-widget-macros`、`ironside-widget`、`ironside-protocol`），内部工具与门面/占位 crate（`ironside-plugins`、`ironside-ui`、`ironside-xtask`）均通过 `publish = false` 自动跳过。
 
 ```bash
 # 1. 本地演练（自动改版本、同步 Cargo.lock、跑完全量门禁与打包干跑，结束后自动还原）
@@ -122,7 +124,7 @@ cargo release 0.4.1 --push
 ## 文档导航
 
 - [README.md](README.md)：英文版 README（默认）
-- [.agents/rules/ironside-architecture.md](.agents/rules/ironside-architecture.md)：11 包扁平架构、依赖分层与编码规范
+- [.agents/rules/ironside-architecture.md](.agents/rules/ironside-architecture.md)：13 包扁平架构、依赖分层与编码规范
 - [GLOSSARY.md](GLOSSARY.md)：核心领域术语表（权威定义）/ [docs/glossary.md](docs/glossary.md)（英文速查）
 - [docs/RELEASE.md](docs/RELEASE.md)：发版流程与一键 CLI 使用指南
 - [docs/adr/](docs/adr/)：架构决策记录（ADR-001 ~ ADR-0014）

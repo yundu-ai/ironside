@@ -291,7 +291,7 @@ cargo build -p ironside-ui --examples --locked`,
         id: "published-crates",
         heading: "crates.io 发布包清单",
         paragraphs: [
-          "8 个核心 Crate 按分层拓扑顺序发布至 crates.io：ironside-reactivity、ironside-core、ironside-kernel、ironside-engine、ironside-platform、ironside-render-gpu、ironside-render-terminal 与 ironside-protocol；ironside-plugins 与 ironside-ui 通过 publish = false 保持工作区内部使用。",
+          "10 个核心 Crate 按分层拓扑顺序发布至 crates.io：ironside-reactivity、ironside-core、ironside-kernel、ironside-engine、ironside-platform、ironside-render-gpu、ironside-render-terminal、ironside-widget-macros、ironside-widget 与 ironside-protocol；ironside-plugins 与 ironside-ui 通过 publish = false 保持工作区内部使用。",
         ],
         code: {
           filename: "package-check.sh",

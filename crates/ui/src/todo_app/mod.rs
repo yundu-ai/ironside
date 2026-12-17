@@ -13,7 +13,7 @@ use ironside_core::semantic::SemanticKey;
 use ironside_core::style::{
     Border, BorderStyle, Color, FlexAlign, FlexDirection, FlexLayout, LayoutMode, Overflow, Style,
 };
-use ironside_engine::semantic_surface::ViewOverrideRegistry;
+use ironside_widget::semantic_surface::ViewOverrideRegistry;
 
 use widgets::{AddButton, FilterButton, TodoInput, TodoRow};
 

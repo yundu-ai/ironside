@@ -69,7 +69,7 @@ _Avoid_: Event Log（易与物理输入事件混淆）、Debug Log
 _Avoid_: 视图（View，会与 View trait 冲突）、元素（Element）
 
 **Widget**：
-**Component** 被 **Runtime** 实例化后，在 **Widget Tree** 中存在的界面实例节点。一个 **Component** 定义产生一个 **Widget** 实例。
+**Component** 被 **Runtime** 实例化后，在 **Widget Tree** 中存在的界面实例节点。一个 **Component** 定义产生一个 **Widget** 实例。（注：`ironside-widget` 作为第 4 层 crate 名称指构造 **Widget** 的标准可复用 **Component** 库与 `semantic_surface` 投影层，详见 ADR-0015。）
 _Avoid_: 组件实例（Component Instance）
 
 **Widget Tree**：

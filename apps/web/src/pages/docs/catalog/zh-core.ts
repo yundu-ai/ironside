@@ -113,14 +113,14 @@ fn main() {
             [
               "第 3 层",
               "ironside-kernel, ironside-engine",
-              "Sans-I/O 无头确定性 Agent Kernel（ironside-kernel）+ 响应式 UI 运行时、Taffy 布局、命中测试、SceneBuilder、语义默认渲染映射与 memory_renderer（ironside-engine）",
+              "Sans-I/O 无头确定性 Agent Kernel（ironside-kernel）+ 响应式 UI 运行时、Taffy 布局、命中测试、SceneBuilder 与 memory_renderer（ironside-engine）",
               "是（2/2）",
             ],
             [
               "第 4 层",
-              "ironside-platform, render-gpu, render-terminal, plugins, protocol",
-              "系统窗口与 Native View Island、wgpu + cosmic-text、crossterm CellBuffer、统一 Capability 插件运行时，以及 JSON Schema 2020-12 / MCP / CLI 协议适配层",
-              "5 个中的 4 个",
+              "ironside-platform, render-gpu, render-terminal, widget, widget-macros, plugins, protocol",
+              "系统窗口与 Native View Island、wgpu + cosmic-text、crossterm CellBuffer、标准控件库与 semantic_surface、声明式过程宏、统一 Capability 插件运行时，以及 JSON Schema 2020-12 / MCP / CLI 协议适配层",
+              "7 个中的 6 个",
             ],
             ["第 5 层", "ironside-ui", "DesktopHost、移动端 AppController 与 TodoKernelApp 多端协同示例", "否（0/1）"],
           ],

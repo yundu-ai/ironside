@@ -19,7 +19,7 @@ use ironside_kernel::{
 use ironside_reactivity::{Signal, signal};
 use serde_json::Value;
 
-use crate::media::MediaTextureRegistry;
+use ironside_engine::media::MediaTextureRegistry;
 
 use super::SemanticRenderMetrics;
 use super::mapper::map_semantic_node;

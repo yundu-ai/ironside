@@ -22,6 +22,7 @@ ironside-engine.workspace = true
 ironside-platform.workspace = true
 ironside-render-gpu.workspace = true
 ironside-render-terminal.workspace = true
+ironside-widget.workspace = true
 ironside-plugins.workspace = true
 ironside-protocol.workspace = true
 serde.workspace = true

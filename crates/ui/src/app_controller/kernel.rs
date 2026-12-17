@@ -9,10 +9,10 @@ use ironside_core::agent::{
     ActionError, Actor, ApprovalDecision, ApprovalId, ApprovalRecord, Revision,
 };
 use ironside_core::geometry::Size;
-use ironside_engine::semantic_surface::{
+use ironside_kernel::{ApprovalResolution, KernelHandle, KernelSubscription};
+use ironside_widget::semantic_surface::{
     KernelSurface, KernelSurfaceSync, SemanticRenderMetrics, ViewOverrideRegistry,
 };
-use ironside_kernel::{ApprovalResolution, KernelHandle, KernelSubscription};
 
 use crate::desktop_host::DesktopApp;
 

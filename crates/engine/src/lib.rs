@@ -13,7 +13,6 @@ pub mod layout;
 pub mod media;
 pub mod memory_renderer;
 pub mod runtime;
-pub mod semantic_surface;
 #[cfg(feature = "svg")]
 pub mod vector;
 

@@ -24,13 +24,13 @@ use ironside_core::semantic::{
 use ironside_engine::layout::{LayoutTree, SceneBuilder};
 use ironside_engine::media::{MediaTextureRegistry, SyntheticMediaProvider};
 use ironside_engine::runtime::Runtime;
-use ironside_engine::semantic_surface::{
-    KernelSurface, SemanticRenderMetrics, ViewOverrideRegistry,
-};
 use ironside_kernel::{AgentKernel, KernelApp, KernelAppMetadata, KernelConfig, KernelHandle};
 use ironside_render_gpu::svg::svg_to_vector_graphic;
 use ironside_render_gpu::{CosmicTextMeasurer, GpuRenderer};
 use ironside_render_terminal::{TerminalRenderer, TerminalTextMeasurer};
+use ironside_widget::semantic_surface::{
+    KernelSurface, SemanticRenderMetrics, ViewOverrideRegistry,
+};
 use serde_json::{Value, json};
 
 const DEMO_SVG: &str = r##"

@@ -144,7 +144,7 @@
       {
         "name": "ironside-engine",
         "layer": 3,
-        "summary": "组件差分重建、Taffy 布局、命中测试、SceneBuilder、语义默认渲染映射与内存参考渲染器。",
+        "summary": "组件差分重建、Taffy 布局、命中测试、SceneBuilder 与内存参考渲染器。",
         "published": true
       },
       {
@@ -163,6 +163,18 @@
         "name": "ironside-render-terminal",
         "layer": 4,
         "summary": "一等公民 crossterm CellBuffer 后端，支持外部异步唤醒同步与 unicode-width 测量。",
+        "published": true
+      },
+      {
+        "name": "ironside-widget",
+        "layer": 4,
+        "summary": "标准 UI 控件库与 Semantic Tree 默认渲染映射（semantic_surface）。",
+        "published": true
+      },
+      {
+        "name": "ironside-widget-macros",
+        "layer": 4,
+        "summary": "面向 ironside-widget 声明式界面构建的编译期过程宏包。",
         "published": true
       },
       {
@@ -185,8 +197,8 @@
       }
     ],
     "proofCounts": [
-      { "value": 10, "label": "框架 Crate" },
-      { "value": 8, "label": "crates.io 已发布包" },
+      { "value": 12, "label": "框架 Crate" },
+      { "value": 10, "label": "crates.io 已发布包" },
       { "value": 5, "label": "严格单向依赖层" },
       { "value": 0, "label": "WebView 或 DOM 节点" }
     ]

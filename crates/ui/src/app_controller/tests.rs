@@ -9,8 +9,8 @@ use ironside_core::agent::{
 use ironside_core::geometry::Size;
 use ironside_core::semantic::SemanticKey;
 use ironside_core::widget::WidgetKind;
-use ironside_engine::semantic_surface::{KernelSurface, SemanticRenderMetrics};
 use ironside_kernel::{AgentKernel, KernelHandle};
+use ironside_widget::semantic_surface::{KernelSurface, SemanticRenderMetrics};
 use serde_json::json;
 
 use crate::desktop_host::DesktopApp;

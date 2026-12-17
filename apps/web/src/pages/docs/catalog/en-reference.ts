@@ -333,7 +333,7 @@ cargo build -p ironside-ui --examples --locked`,
         id: "published-crates",
         heading: "Published crates.io packages",
         paragraphs: [
-          "Eight core crates publish to crates.io in topological layer order: ironside-reactivity, ironside-core, ironside-kernel, ironside-engine, ironside-platform, ironside-render-gpu, ironside-render-terminal and ironside-protocol. ironside-plugins and ironside-ui remain workspace-only via publish = false.",
+          "Ten core crates publish to crates.io in topological layer order: ironside-reactivity, ironside-core, ironside-kernel, ironside-engine, ironside-platform, ironside-render-gpu, ironside-render-terminal, ironside-widget-macros, ironside-widget and ironside-protocol. ironside-plugins and ironside-ui remain workspace-only via publish = false.",
         ],
         code: {
           filename: "package-check.sh",

@@ -3,8 +3,8 @@
 use std::ptr;
 
 use ironside_core::agent::Actor;
-use ironside_engine::semantic_surface::SemanticRenderMetrics;
 use ironside_kernel::{AgentKernel, KernelHandle};
+use ironside_widget::semantic_surface::SemanticRenderMetrics;
 
 use crate::app_controller::{AppController, AppLifecycleState};
 use crate::todo_app::{

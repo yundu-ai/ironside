@@ -1785,12 +1785,34 @@ dependencies = [
  "ironside-reactivity",
  "ironside-render-gpu",
  "ironside-render-terminal",
+ "ironside-widget",
  "serde",
  "serde_json",
  "wat",
  "winit",
  "wit-component",
  "wit-parser",
+]
+
+[[package]]
+name = "ironside-widget"
+version = "0.4.0"
+dependencies = [
+ "ironside-core",
+ "ironside-engine",
+ "ironside-kernel",
+ "ironside-reactivity",
+ "ironside-widget-macros",
+ "serde_json",
+]
+
+[[package]]
+name = "ironside-widget-macros"
+version = "0.4.0"
+dependencies = [
+ "proc-macro2",
+ "quote",
+ "syn 2.0.119",
 ]
 
 [[package]]
