@@ -107,15 +107,15 @@
     "act3Title": "Ready to ship Agent-First Rust apps?",
     "act3Body": "Start with runnable v0.4.0 workspace examples covering headless Agent CLI/MCP, wgpu desktop, macOS AppKit Native View Island and Terminal Cell rendering.",
     "act3PrimaryCta": "Read the docs",
-    "act3SecondaryCta": "Inspect 10 crates"
+    "act3SecondaryCta": "Inspect 12 crates"
   },
   "crates": {
-    "eyebrow": "// 04 · FLAT 10-CRATE WORKSPACE",
-    "title": "Ten Rust crates in five layers",
+    "eyebrow": "// 04 · FLAT 12-CRATE WORKSPACE",
+    "title": "Twelve Rust crates in five layers",
     "badgePublished": "crates.io",
     "badgeWorkspace": "workspace",
     "layerFilters": [
-      { "id": 0, "label": "All 10 crates" },
+      { "id": 0, "label": "All 12 crates" },
       { "id": 1, "label": "L1 Reactivity" },
       { "id": 2, "label": "L2 Core" },
       { "id": 3, "label": "L3 Kernel & Engine" },
@@ -255,7 +255,7 @@
       {
         "id": "v040-status",
         "q": "What is the stability status at v0.4.0?",
-        "a": "All target platforms are Experimental. Headless Agent CLI/MCP, Desktop GPU, macOS Native Island, headless memory and Terminal examples build and pass workspace CI today, with 8 core crates published on crates.io."
+        "a": "All target platforms are Experimental. Headless Agent CLI/MCP, Desktop GPU, macOS Native Island, headless memory and Terminal examples build and pass workspace CI today, with 10 core crates published on crates.io."
       }
     ]
   }

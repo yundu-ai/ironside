@@ -7,7 +7,7 @@
   "badgeVersion": "文档 // v0.4.0",
   "badgeToolchain": "Rust 1.85 · Edition 2024",
   "title": "Ironside 开发文档",
-  "summary": "与 10 包 Agent-First 框架架构同步的 Agent Kernel 与 Semantic Tree 指南、协议适配契约、渲染后端、领域术语表、ADR-001 至 ADR-014 归档与 CI 质量门禁。",
+  "summary": "与 12 包 Agent-First 框架架构同步的 Agent Kernel 与 Semantic Tree 指南、协议适配契约、渲染后端、领域术语表、ADR-001 至 ADR-018 归档与 CI 质量门禁。",
   "searchLabel": "搜索文档",
   "searchPlaceholder": "筛选指南、Agent Kernel、Semantic Tree、MCP、WGSL、ADR...",
   "fastestStart": "// 最快上手",

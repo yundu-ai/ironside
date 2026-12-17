@@ -22,7 +22,7 @@ description: Ironside 十三包扁平 Cargo Workspace 的五层单向依赖架�
    - `crates/platform`（`ironside-platform`）：仅依赖 `ironside-core`、`winit` 与平台绑定（macOS `objc2-app-kit`），提供窗口事件、Surface 与 Native View Island 宿主。
    - `crates/render-gpu`（`ironside-render-gpu`）：仅依赖 `ironside-core`、`ironside-engine`、`wgpu` 与 `cosmic-text`。
    - `crates/render-terminal`（`ironside-render-terminal`）：仅依赖 `ironside-core`、`ironside-engine`、`crossterm` 与 `unicode-width`。
-   - `crates/widget`（`ironside-widget`）：仅依赖 `ironside-core`、`ironside-reactivity`、`ironside-kernel`、`ironside-engine` 与 `ironside-widget-macros`，承载标准控件库（`controls/`）与 `Semantic Tree` 默认渲染映射（`semantic_surface/`）。
+   - `crates/widget`（`ironside-widget`）：仅依赖 `ironside-core`、`ironside-reactivity`、`ironside-kernel`、`ironside-engine`、`serde_json` 与其伴生编译期过程宏包 `ironside-widget-macros`（按 ADR-0015 决策 6 豁免第 4 层横向依赖规则），承载标准控件库（`controls/`）与 `Semantic Tree` 默认渲染映射（`semantic_surface/`）。
    - `crates/widget-macros`（`ironside-widget-macros`）：声明式界面过程宏（`proc-macro = true`），仅依赖编译期 `proc-macro2`/`quote`/`syn`，零 Ironside 运行时依赖。
    - `crates/plugins`（`ironside-plugins`）：插件宿主协议（`api`）、清单解析（`manifest`）与运行时（`runtime`），复用 `ironside-core` 统一 `Capability` 契约。
    - `crates/protocol`（`ironside-protocol`）：单向依赖 `ironside-core` 与 `ironside-kernel`，统一承载 JSON Schema Draft 2020-12 契约校验、JSON-RPC 2.0 本地 IPC、MCP 适配器与标准化无头 CLI 协议适配。

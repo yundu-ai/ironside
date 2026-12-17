@@ -89,9 +89,9 @@ fn main() {
     group: "core-architecture",
     order: 2,
     tag: "02 // WORKSPACE",
-    title: "Five-Layer 10-Crate Architecture",
+    title: "Five-Layer 12-Crate Architecture",
     summary:
-      "Ten framework crates organized by functional domain with strict five-layer unidirectional dependencies and zero lateral Layer 4 coupling.",
+      "Twelve framework crates organized by functional domain with strict five-layer unidirectional dependencies and zero lateral Layer 4 coupling.",
     sections: [
       {
         id: "layer-model",

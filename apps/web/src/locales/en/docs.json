@@ -7,7 +7,7 @@
   "badgeVersion": "DOCS // v0.4.0",
   "badgeToolchain": "Rust 1.85 · Edition 2024",
   "title": "Ironside documentation",
-  "summary": "Agent Kernel and Semantic Tree guides, protocol adapter contracts, rendering backends, domain glossary, ADR-001 to ADR-014 archive and CI gates synced with the 10-crate architecture.",
+  "summary": "Agent Kernel and Semantic Tree guides, protocol adapter contracts, rendering backends, domain glossary, ADR-001 to ADR-018 archive and CI gates synced with the 12-crate architecture.",
   "searchLabel": "Search documentation",
   "searchPlaceholder": "Filter guides, Agent Kernel, Semantic Tree, MCP, WGSL, ADR...",
   "fastestStart": "// FASTEST START",

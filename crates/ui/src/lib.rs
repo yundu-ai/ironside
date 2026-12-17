@@ -70,6 +70,7 @@ pub use ironside_render_terminal::{
 };
 #[cfg(not(target_arch = "wasm32"))]
 pub use ironside_render_terminal::{TerminalHost, map_crossterm_event};
+pub use ironside_widget as widget;
 
 #[cfg(test)]
 mod tests {

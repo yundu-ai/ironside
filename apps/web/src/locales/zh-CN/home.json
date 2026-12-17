@@ -107,15 +107,15 @@
     "act3Title": "准备好交付 Agent-First 原生 Rust 应用了吗？",
     "act3Body": "从可本地运行的 v0.4.0 工作区示例起步，完整覆盖无头 Agent CLI/MCP、wgpu 桌面、macOS AppKit 原生岛与终端字符网格渲染。",
     "act3PrimaryCta": "阅读文档",
-    "act3SecondaryCta": "查看 10 个核心 Crate"
+    "act3SecondaryCta": "查看 12 个核心 Crate"
   },
   "crates": {
-    "eyebrow": "// 04 · 十包扁平工作区",
-    "title": "五个严格层级，十个 Rust Crate",
+    "eyebrow": "// 04 · 十二包扁平工作区",
+    "title": "五个严格层级，十二个 Rust Crate",
     "badgePublished": "crates.io",
     "badgeWorkspace": "工作区内部",
     "layerFilters": [
-      { "id": 0, "label": "全部 10 个包" },
+      { "id": 0, "label": "全部 12 个包" },
       { "id": 1, "label": "L1 响应式" },
       { "id": 2, "label": "L2 核心协议" },
       { "id": 3, "label": "L3 双核心运行时" },
@@ -255,7 +255,7 @@
       {
         "id": "v040-status",
         "q": "v0.4.0 当前的稳定性处于什么阶段？",
-        "a": "各目标平台目前均为实验阶段（Experimental）。无头 Agent CLI/MCP、桌面 GPU、macOS Native Island、无头内存渲染器与终端示例均已可本地运行并通过全量工作区 CI，8 个核心 Crate 已支持 crates.io 发布。"
+        "a": "各目标平台目前均为实验阶段（Experimental）。无头 Agent CLI/MCP、桌面 GPU、macOS Native Island、无头内存渲染器与终端示例均已可本地运行并通过全量工作区 CI，10 个核心 Crate 已支持 crates.io 发布。"
       }
     ]
   }

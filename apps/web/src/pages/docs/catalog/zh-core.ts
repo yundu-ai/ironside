@@ -86,8 +86,8 @@ fn main() {
     group: "core-architecture",
     order: 2,
     tag: "02 // 工作区架构",
-    title: "十包五层扁平工作区架构",
-    summary: "按功能域划分的 10 个框架 Crate，严格遵守自上而下的五层单向依赖，第 4 层彼此零横向耦合。",
+    title: "十二包五层扁平工作区架构",
+    summary: "按功能域划分的 12 个框架 Crate，严格遵守自上而下的五层单向依赖，第 4 层彼此零横向耦合。",
     sections: [
       {
         id: "layer-model",

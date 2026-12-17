@@ -268,7 +268,7 @@ export const DOC_PAGES_ZH_REFERENCE: DocPage[] = [
     order: 9,
     tag: "09 // 质量门禁",
     title: "CI 质量门禁与发布包清单",
-    summary: "在本地复现全量工作区质量门禁，并了解按拓扑顺序发布到 crates.io 的 8 个核心 Crate。",
+    summary: "在本地复现全量工作区质量门禁，并了解按拓扑顺序发布到 crates.io 的 10 个核心 Crate。",
     sections: [
       {
         id: "quality-gates",

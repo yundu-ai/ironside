@@ -310,7 +310,7 @@ export const DOC_PAGES_EN_REFERENCE: DocPage[] = [
     order: 9,
     tag: "09 // QUALITY GATES",
     title: "CI Quality Gates & Published Crates",
-    summary: "Run full workspace checks locally and inspect the eight core crates published to crates.io.",
+    summary: "Run full workspace checks locally and inspect the ten core crates published to crates.io.",
     sections: [
       {
         id: "quality-gates",
