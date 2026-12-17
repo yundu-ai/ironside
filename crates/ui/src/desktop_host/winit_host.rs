@@ -237,6 +237,7 @@ impl ApplicationHandler<DesktopWakeEvent> for WinitRunner {
                     ) {
                         window.request_redraw();
                     }
+                    window.set_cursor(map_cursor_icon(app.cursor_shape()));
                 }
             }
             WindowEvent::CursorLeft { .. } => {
@@ -442,5 +443,20 @@ impl ApplicationHandler<DesktopWakeEvent> for WinitRunner {
             window.request_redraw();
         }
         self.sync_control_flow(event_loop);
+    }
+}
+
+fn map_cursor_icon(shape: ironside_core::style::CursorShape) -> winit::window::CursorIcon {
+    use ironside_core::style::CursorShape;
+    use winit::window::CursorIcon;
+    match shape {
+        CursorShape::Default => CursorIcon::Default,
+        CursorShape::Pointer => CursorIcon::Pointer,
+        CursorShape::Text => CursorIcon::Text,
+        CursorShape::ColResize => CursorIcon::ColResize,
+        CursorShape::RowResize => CursorIcon::RowResize,
+        CursorShape::NotAllowed => CursorIcon::NotAllowed,
+        CursorShape::Grab => CursorIcon::Grab,
+        CursorShape::Grabbing => CursorIcon::Grabbing,
     }
 }

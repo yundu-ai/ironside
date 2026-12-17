@@ -234,6 +234,10 @@ impl DesktopApp {
         self.layout.geometry(focused).map(|g| g.rect)
     }
 
+    pub fn cursor_shape(&self) -> ironside_core::style::CursorShape {
+        self.runtime.hovered_cursor()
+    }
+
     pub fn handle_keyboard(&mut self, key: Key, modifiers: KeyModifiers) -> bool {
         let _ = self.runtime.dispatch_keyboard(key, modifiers);
         self.flush_changes()

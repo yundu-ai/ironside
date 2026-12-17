@@ -16,6 +16,59 @@ const DEFAULT_CHAR_WIDTH_RATIO: f32 = 0.6;
 const DEFAULT_LINE_HEIGHT_RATIO: f32 = 1.5;
 pub(crate) const DEFAULT_FONT_SIZE: f32 = 14.0;
 
+/// Truncates a single line of `text` to fit within `max_width` using `measurer`, appending `'…'`
+/// when truncation occurs.
+pub fn truncate_with_ellipsis(
+    text: &str,
+    max_width: f32,
+    font_size: f32,
+    letter_spacing: f32,
+    measurer: &dyn TextMeasurer,
+) -> String {
+    let single_line = text.lines().next().unwrap_or("");
+    if !max_width.is_finite() || max_width <= 0.0 || single_line.is_empty() {
+        return String::new();
+    }
+    let spacing = if letter_spacing.is_finite() {
+        letter_spacing.max(0.0)
+    } else {
+        0.0
+    };
+    let measure_style = Style {
+        font_size: Some(font_size),
+        ..Style::default()
+    };
+    let width_of = |s: &str| -> f32 {
+        let base = measurer.measure(s, Some(&measure_style), None).width;
+        let count = s.chars().count();
+        base + spacing * count.saturating_sub(1) as f32
+    };
+    if width_of(single_line) <= max_width {
+        return single_line.to_string();
+    }
+    let ellipsis = "…";
+    if width_of(ellipsis) > max_width {
+        return String::new();
+    }
+    let mut best = String::new();
+    let mut candidate = String::new();
+    for ch in single_line.chars() {
+        candidate.push(ch);
+        let mut with_ellipsis = candidate.clone();
+        with_ellipsis.push('…');
+        if width_of(&with_ellipsis) <= max_width {
+            best = with_ellipsis;
+        } else {
+            break;
+        }
+    }
+    if best.is_empty() {
+        ellipsis.to_string()
+    } else {
+        best
+    }
+}
+
 #[derive(Debug, Clone, Copy, PartialEq)]
 enum MetricsMode {
     Proportional,

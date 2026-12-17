@@ -22,8 +22,13 @@ pub struct Style {
     pub background_color: Option<Color>,
     pub background_gradient: Option<LinearGradient>,
     pub color: Option<Color>,
+    pub font_family: Option<String>,
     pub font_size: Option<f32>,
     pub font_weight: Option<FontWeight>,
+    pub line_height: Option<f32>,
+    pub letter_spacing: Option<f32>,
+    pub text_overflow: Option<TextOverflow>,
+    pub cursor: Option<CursorShape>,
     pub border: Option<Border>,
     pub border_sides: Option<BorderSides>,
     pub corner_radius: Option<f32>,
@@ -65,8 +70,16 @@ impl Style {
             background_color: source.background_color.or(self.background_color),
             background_gradient: source.background_gradient.or(self.background_gradient),
             color: source.color.or(self.color),
+            font_family: source
+                .font_family
+                .clone()
+                .or_else(|| self.font_family.clone()),
             font_size: source.font_size.or(self.font_size),
             font_weight: source.font_weight.or(self.font_weight),
+            line_height: source.line_height.or(self.line_height),
+            letter_spacing: source.letter_spacing.or(self.letter_spacing),
+            text_overflow: source.text_overflow.or(self.text_overflow),
+            cursor: source.cursor.or(self.cursor),
             border: source.border.or(self.border),
             border_sides: source.border_sides.or(self.border_sides),
             corner_radius: source.corner_radius.or(self.corner_radius),
@@ -99,6 +112,26 @@ impl Style {
         }
         resolved
     }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum TextOverflow {
+    #[default]
+    Clip,
+    Ellipsis,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum CursorShape {
+    #[default]
+    Default,
+    Pointer,
+    Text,
+    ColResize,
+    RowResize,
+    NotAllowed,
+    Grab,
+    Grabbing,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

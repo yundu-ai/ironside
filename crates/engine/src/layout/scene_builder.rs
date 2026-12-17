@@ -3,13 +3,13 @@ use std::sync::Arc;
 
 use ironside_core::geometry::{Point, Rect};
 use ironside_core::scene::{Clip, DrawCall, RenderScene};
-use ironside_core::style::{Border, Color, Overflow, Style, WidgetInteractionState};
+use ironside_core::style::{Border, Color, Overflow, Style, TextOverflow, WidgetInteractionState};
 use ironside_core::types::WidgetId;
 use ironside_core::widget::{Widget, WidgetKind, WidgetTree};
 
 use crate::runtime::Runtime;
 
-use super::text::DEFAULT_FONT_SIZE;
+use super::text::{DEFAULT_FONT_SIZE, MonospaceTextMeasurer, truncate_with_ellipsis};
 use super::tree::LayoutTree;
 
 /// Translates a `WidgetTree` and computed `LayoutTree` into a backend-agnostic `RenderScene`.
@@ -148,13 +148,22 @@ impl<F: Fn(WidgetId) -> WidgetInteractionState, S: Fn(WidgetId) -> (f32, f32)> B
                     let color = style.and_then(|s| s.color).unwrap_or(Color::black());
                     let font_size = sanitize_font_size(style);
                     let padding = style.and_then(|s| s.padding);
+                    let inner_w = (rect.width - padding.map_or(0.0, |p| p.left + p.right)).max(0.0);
+                    let rendered_text =
+                        if style.and_then(|s| s.text_overflow) == Some(TextOverflow::Ellipsis) {
+                            let spacing = style.and_then(|s| s.letter_spacing).unwrap_or(0.0);
+                            let measurer = MonospaceTextMeasurer::default();
+                            truncate_with_ellipsis(text, inner_w, font_size, spacing, &measurer)
+                        } else {
+                            text.clone()
+                        };
                     let position = Point::new(
                         rect.x + padding.map_or(0.0, |p| p.left),
                         rect.y + padding.map_or(0.0, |p| p.top),
                     );
                     self.scene.add_draw_call(DrawCall::Text {
                         position,
-                        text: text.clone(),
+                        text: rendered_text,
                         color,
                         font_size,
                     });

@@ -220,6 +220,19 @@ impl Runtime {
         self.pointer.hovered_widgets()
     }
 
+    /// Resolves the active [`ironside_core::style::CursorShape`] from the innermost hovered widget.
+    pub fn hovered_cursor(&self) -> ironside_core::style::CursorShape {
+        let Some(tree) = self.widget_tree.as_ref() else {
+            return ironside_core::style::CursorShape::Default;
+        };
+        for &id in self.pointer.hovered_widgets().iter().rev() {
+            if let Some(cursor) = tree.get(id).and_then(|w| w.style()).and_then(|s| s.cursor) {
+                return cursor;
+            }
+        }
+        ironside_core::style::CursorShape::Default
+    }
+
     pub fn set_disabled(&mut self, id: WidgetId, disabled: bool) {
         self.pointer.set_disabled(id, disabled);
     }

@@ -12,8 +12,8 @@ pub use layout::{
     StackAlign, StackLayout,
 };
 pub use style::{
-    Border, BorderSides, BorderStyle, BoxShadow, CornerRadii, FontWeight, LinearGradient,
-    StateStyle, Style, WidgetInteractionState,
+    Border, BorderSides, BorderStyle, BoxShadow, CornerRadii, CursorShape, FontWeight,
+    LinearGradient, StateStyle, Style, TextOverflow, WidgetInteractionState,
 };
 
 #[cfg(test)]
@@ -42,8 +42,13 @@ mod tests {
             background_color: Some(Color::rgb(255, 0, 0)),
             background_gradient: None,
             color: Some(Color::white()),
+            font_family: None,
             font_size: Some(14.0),
             font_weight: Some(FontWeight::Normal),
+            line_height: None,
+            letter_spacing: None,
+            text_overflow: None,
+            cursor: None,
             border: Some(Border {
                 width: 1.0,
                 color: Color::black(),
@@ -78,8 +83,13 @@ mod tests {
             background_color: None,
             background_gradient: None,
             color: Some(Color::black()),
+            font_family: Some("monospace".into()),
             font_size: None,
             font_weight: Some(FontWeight::Bold),
+            line_height: Some(1.4),
+            letter_spacing: Some(0.5),
+            text_overflow: Some(TextOverflow::Ellipsis),
+            cursor: Some(CursorShape::Pointer),
             border: None,
             border_sides: None,
             corner_radius: Some(8.0),

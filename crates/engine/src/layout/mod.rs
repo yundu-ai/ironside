@@ -16,7 +16,7 @@ pub use ironside_core::style::{
 };
 pub use placement::{Placement, PlacementAlign, PlacementSide, place};
 pub use scene_builder::SceneBuilder;
-pub use text::{MonospaceTextMeasurer, TextMeasurer};
+pub use text::{MonospaceTextMeasurer, TextMeasurer, truncate_with_ellipsis};
 pub use tree::LayoutTree;
 
 #[cfg(test)]
