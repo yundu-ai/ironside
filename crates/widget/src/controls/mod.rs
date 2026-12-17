@@ -6,7 +6,9 @@ pub mod progress;
 pub mod select;
 pub mod selectable_text;
 pub mod switch;
+pub mod tabs;
 pub mod text_input;
+pub mod tree;
 pub mod virtual_list;
 
 pub use basic::{Button, Checkbox, RadioGroup, RadioOption};
@@ -15,5 +17,7 @@ pub use progress::{CircularProgress, ProgressBar, ProgressSegment, SegmentedProg
 pub use select::{Select, SelectOption};
 pub use selectable_text::{SelectableText, TextSelectionState};
 pub use switch::Switch;
+pub use tabs::{TabItem, Tabs};
 pub use text_input::{TextInput, TextInputMode};
+pub use tree::{CheckState, FlatTreeRow, TreeNode, TreeState, TreeView};
 pub use virtual_list::{VirtualList, VirtualListSource, max_scroll_offset, visible_row_range};

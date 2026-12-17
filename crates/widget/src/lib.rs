@@ -5,10 +5,11 @@ pub mod semantic_surface;
 pub mod surface_app;
 
 pub use controls::{
-    Button, Checkbox, CircularProgress, NumberInput, ProgressBar, ProgressSegment, RadioGroup,
-    RadioOption, SegmentedProgressBar, Select, SelectOption, SelectableText, Slider, Switch,
-    TextInput, TextInputMode, TextSelectionState, VirtualList, VirtualListSource,
-    max_scroll_offset, visible_row_range,
+    Button, CheckState, Checkbox, CircularProgress, FlatTreeRow, NumberInput, ProgressBar,
+    ProgressSegment, RadioGroup, RadioOption, SegmentedProgressBar, Select, SelectOption,
+    SelectableText, Slider, Switch, TabItem, Tabs, TextInput, TextInputMode, TextSelectionState,
+    TreeNode, TreeState, TreeView, VirtualList, VirtualListSource, max_scroll_offset,
+    visible_row_range,
 };
 pub use ironside_core::component::{WidgetNode, WidgetSemantics};
 pub use ironside_core::rich_text::{TextSpan, TextSpanStyle, rich_text_plain};
