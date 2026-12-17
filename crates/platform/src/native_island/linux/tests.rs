@@ -200,6 +200,7 @@ fn wayland_fallback_host_never_claims_focus_and_is_idempotent() {
         frame: Rect::new(0.0, 0.0, 120.0, 32.0),
         value: "wayland".into(),
         placeholder: String::new(),
+        visible: true,
     }]);
     assert!(manager.process_host_events().is_empty());
     assert!(manager.should_route_keyboard_to_runtime());

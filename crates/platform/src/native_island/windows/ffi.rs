@@ -14,9 +14,9 @@ use windows_sys::Win32::UI::Input::KeyboardAndMouse::{GetFocus, SetFocus};
 use windows_sys::Win32::UI::Shell::{DefSubclassProc, RemoveWindowSubclass, SetWindowSubclass};
 use windows_sys::Win32::UI::WindowsAndMessaging::{
     CreateWindowExW, DestroyWindow, EN_CHANGE, EN_KILLFOCUS, EN_SETFOCUS, ES_AUTOHSCROLL, ES_LEFT,
-    GWL_STYLE, GetWindowTextLengthW, GetWindowTextW, HMENU, SWP_NOACTIVATE, SWP_NOZORDER,
-    SendMessageW, SetWindowPos, SetWindowTextW, WM_COMMAND, WM_NCDESTROY, WM_SETFONT, WS_BORDER,
-    WS_CHILD, WS_CLIPCHILDREN, WS_TABSTOP, WS_VISIBLE,
+    GWL_STYLE, GetWindowTextLengthW, GetWindowTextW, HMENU, SW_HIDE, SW_SHOW, SWP_NOACTIVATE,
+    SWP_NOZORDER, SendMessageW, SetWindowPos, SetWindowTextW, ShowWindow, WM_COMMAND, WM_NCDESTROY,
+    WM_SETFONT, WS_BORDER, WS_CHILD, WS_CLIPCHILDREN, WS_TABSTOP, WS_VISIBLE,
 };
 
 use super::super::NativeIslandError;
@@ -399,6 +399,17 @@ impl Win32Backend for RealWin32Backend {
         // events from the child EDIT control to winit and the Rust runtime.
         unsafe {
             SetFocus(self.parent_hwnd);
+        }
+    }
+
+    #[allow(unsafe_code)]
+    fn set_edit_visible(&mut self, handle: Self::Handle, visible: bool) {
+        if !self.shared.parent_alive.get() {
+            return;
+        }
+        // SAFETY: `handle` is a live child EDIT window created by `create_edit`.
+        unsafe {
+            ShowWindow(handle.as_raw(), if visible { SW_SHOW } else { SW_HIDE });
         }
     }
 

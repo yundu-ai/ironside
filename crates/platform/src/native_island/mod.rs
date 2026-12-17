@@ -121,6 +121,10 @@ pub trait NativeViewHost {
     /// Blurs the native view and returns keyboard focus to the Rust runtime.
     fn blur(&mut self, id: WidgetId);
 
+    /// Shows or hides the native view without destroying it or discarding its text content
+    /// (ADR-0017 §9).
+    fn set_visible(&mut self, _id: WidgetId, _visible: bool) {}
+
     fn destroy(&mut self, id: WidgetId);
 
     /// Notifies the host about viewport logical size and HiDPI scale factor changes.
@@ -186,12 +190,31 @@ pub struct NativeTextInputState {
     pub frame: Rect<f32>,
     pub value: String,
     pub placeholder: String,
+    pub visible: bool,
+}
+
+impl NativeTextInputState {
+    pub fn new(
+        id: WidgetId,
+        frame: Rect<f32>,
+        value: impl Into<String>,
+        placeholder: impl Into<String>,
+    ) -> Self {
+        Self {
+            id,
+            frame,
+            value: value.into(),
+            placeholder: placeholder.into(),
+            visible: true,
+        }
+    }
 }
 
 #[derive(Debug, Clone, PartialEq)]
 struct LiveIsland {
     frame: Rect<f32>,
     value: String,
+    visible: bool,
 }
 
 /// Platform-independent coordinator for native view island lifecycles, loop-free text sync, and focus exclusivity.
@@ -264,11 +287,15 @@ impl<H: NativeViewHost> NativeIslandManager<H> {
                         &spec.value,
                         &spec.placeholder,
                     );
+                    if !spec.visible {
+                        self.host.set_visible(spec.id, false);
+                    }
                     self.live.insert(
                         spec.id,
                         LiveIsland {
                             frame: spec.frame,
                             value: spec.value.clone(),
+                            visible: spec.visible,
                         },
                     );
                 }
@@ -281,9 +308,43 @@ impl<H: NativeViewHost> NativeIslandManager<H> {
                         entry.value = spec.value.clone();
                         self.host.update_text(spec.id, &spec.value);
                     }
+                    if entry.visible != spec.visible {
+                        entry.visible = spec.visible;
+                        if !spec.visible && self.native_focused == Some(spec.id) {
+                            self.native_focused = None;
+                            self.host.blur(spec.id);
+                        }
+                        self.host.set_visible(spec.id, spec.visible);
+                    }
                 }
             }
         }
+    }
+
+    /// Reconciles live native subviews while automatically hiding islands occluded by any active
+    /// modal overlay or intersecting non-modal overlay (ADR-0017 §9).
+    ///
+    /// Hidden islands are blurred first (returning focus to the Rust runtime) and hidden without
+    /// destroying them, preserving their text state across overlay open/close cycles.
+    pub fn sync_with_overlays(
+        &mut self,
+        desired: &[NativeTextInputState],
+        has_modal_overlay: bool,
+        non_modal_overlay_rects: &[Rect<f32>],
+    ) {
+        let adjusted: Vec<NativeTextInputState> = desired
+            .iter()
+            .map(|spec| {
+                let occluded = has_modal_overlay
+                    || non_modal_overlay_rects
+                        .iter()
+                        .any(|ov| rects_intersect(spec.frame, *ov));
+                let mut next = spec.clone();
+                next.visible = spec.visible && !occluded;
+                next
+            })
+            .collect();
+        self.sync(&adjusted);
     }
 
     /// Records focus on a native island, ignoring stale IDs that are no longer live.
@@ -378,9 +439,24 @@ pub enum NativeHostCall {
     Blur {
         id: WidgetId,
     },
+    SetVisible {
+        id: WidgetId,
+        visible: bool,
+    },
     Destroy {
         id: WidgetId,
     },
+}
+
+fn rects_intersect(a: Rect<f32>, b: Rect<f32>) -> bool {
+    a.width > 0.0
+        && a.height > 0.0
+        && b.width > 0.0
+        && b.height > 0.0
+        && a.x < b.x + b.width
+        && a.x + a.width > b.x
+        && a.y < b.y + b.height
+        && a.y + a.height > b.y
 }
 
 #[derive(Debug, Default)]
@@ -441,6 +517,10 @@ impl NativeViewHost for MockNativeViewHost {
 
     fn blur(&mut self, id: WidgetId) {
         self.calls.push(NativeHostCall::Blur { id });
+    }
+
+    fn set_visible(&mut self, id: WidgetId, visible: bool) {
+        self.calls.push(NativeHostCall::SetVisible { id, visible });
     }
 
     fn destroy(&mut self, id: WidgetId) {

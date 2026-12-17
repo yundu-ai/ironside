@@ -123,6 +123,7 @@ pub trait Win32Backend {
     fn get_edit_text(&self, handle: Self::Handle) -> Vec<u16>;
     fn is_focused(&self, handle: Self::Handle) -> bool;
     fn focus_parent(&mut self);
+    fn set_edit_visible(&mut self, _handle: Self::Handle, _visible: bool) {}
     fn destroy_edit(&mut self, handle: Self::Handle);
     fn drain_raw_events(&mut self) -> Vec<Win32RawEvent<Self::Handle>>;
 
@@ -362,6 +363,15 @@ impl<B: Win32Backend> NativeViewHost for Win32HostCore<B> {
             if should_focus_parent {
                 self.backend.focus_parent();
             }
+        }
+    }
+
+    fn set_visible(&mut self, id: WidgetId, visible: bool) {
+        if !self.is_parent_alive() || self.tearing_down {
+            return;
+        }
+        if let Some(record) = self.fields.get(&id) {
+            self.backend.set_edit_visible(record.handle, visible);
         }
     }
 

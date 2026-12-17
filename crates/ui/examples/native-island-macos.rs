@@ -123,6 +123,7 @@ fn main() -> Result<(), ironside_ui::Error> {
                                     frame: geom.rect,
                                     value: self.text.get(),
                                     placeholder: "在此输入中文/英文...".to_string(),
+                                    visible: true,
                                 });
                             }
                         }
@@ -132,7 +133,7 @@ fn main() -> Result<(), ironside_ui::Error> {
                     }
                 }
             }
-            islands.sync(&desired);
+            app.sync_native_islands(islands, &desired);
         }
     }
 

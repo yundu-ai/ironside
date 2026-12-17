@@ -43,6 +43,7 @@ pub trait X11Backend {
     );
     fn focus_window(&mut self, window: Self::WindowId);
     fn focus_parent(&mut self);
+    fn set_window_visible(&mut self, _window: Self::WindowId, _visible: bool) {}
     fn destroy_window(&mut self, window: Self::WindowId);
     fn flush(&mut self);
     fn poll_raw_events(&mut self) -> Vec<X11RawEvent<Self::WindowId>>;
@@ -274,6 +275,16 @@ impl<B: X11Backend> NativeViewHost for X11HostCore<B> {
                     .redraw_text(rec.window, &rec.text, &rec.placeholder, rec.caret, false);
                 self.backend.flush();
             }
+        }
+    }
+
+    fn set_visible(&mut self, id: WidgetId, visible: bool) {
+        if !self.parent_alive {
+            return;
+        }
+        if let Some(rec) = self.fields.get(&id) {
+            self.backend.set_window_visible(rec.window, visible);
+            self.backend.flush();
         }
     }
 

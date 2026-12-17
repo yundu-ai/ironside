@@ -124,6 +124,7 @@ fn collect_islands(app: &DesktopApp, text: &Signal<String>) -> Vec<NativeTextInp
                         frame: geom.rect,
                         value: text.get(),
                         placeholder: "输入中文或英文...".to_string(),
+                        visible: true,
                     });
                 }
             }

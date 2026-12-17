@@ -89,6 +89,10 @@ mod real_host {
             self.core.blur(id);
         }
 
+        fn set_visible(&mut self, id: WidgetId, visible: bool) {
+            self.core.set_visible(id, visible);
+        }
+
         fn destroy(&mut self, id: WidgetId) {
             self.core.destroy(id);
         }

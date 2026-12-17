@@ -226,6 +226,18 @@ impl NativeViewHost for DesktopNativeViewHost {
         }
     }
 
+    fn set_visible(&mut self, id: WidgetId, visible: bool) {
+        match self {
+            #[cfg(target_os = "macos")]
+            Self::MacOs(host) => host.set_visible(id, visible),
+            #[cfg(target_os = "windows")]
+            Self::Win32(host) => host.set_visible(id, visible),
+            #[cfg(target_os = "linux")]
+            Self::Linux(host) => host.set_visible(id, visible),
+            Self::Fallback(host) => host.set_visible(id, visible),
+        }
+    }
+
     fn destroy(&mut self, id: WidgetId) {
         match self {
             #[cfg(target_os = "macos")]

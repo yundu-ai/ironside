@@ -44,6 +44,7 @@ fn process_host_events_handles_focus_blur_and_deduplicated_text() {
         frame: Rect::new(0.0, 0.0, 120.0, 32.0),
         value: "init".into(),
         placeholder: String::new(),
+        visible: true,
     }]);
     manager.host_mut().clear_calls();
 
@@ -72,6 +73,7 @@ fn process_host_events_handles_focus_blur_and_deduplicated_text() {
         frame: Rect::new(0.0, 0.0, 120.0, 32.0),
         value: "updated".into(),
         placeholder: String::new(),
+        visible: true,
     }]);
     assert!(manager.host().calls().is_empty());
 
@@ -91,12 +93,14 @@ fn destroy_all_and_drop_destroy_in_deterministic_widget_id_order() {
             frame: Rect::new(0.0, 0.0, 50.0, 20.0),
             value: String::new(),
             placeholder: String::new(),
+            visible: true,
         },
         NativeTextInputState {
             id: WidgetId::new(5),
             frame: Rect::new(0.0, 30.0, 50.0, 20.0),
             value: String::new(),
             placeholder: String::new(),
+            visible: true,
         },
     ]);
     manager.on_native_focus(WidgetId::new(30));
@@ -129,12 +133,14 @@ fn destroy_all_and_drop_destroy_in_deterministic_widget_id_order() {
                 frame: Rect::new(0.0, 0.0, 10.0, 10.0),
                 value: String::new(),
                 placeholder: String::new(),
+                visible: true,
             },
             NativeTextInputState {
                 id: WidgetId::new(2),
                 frame: Rect::new(0.0, 10.0, 10.0, 10.0),
                 value: String::new(),
                 placeholder: String::new(),
+                visible: true,
             },
         ]);
     }
@@ -163,6 +169,7 @@ fn fallback_host_reports_unsupported_and_never_claims_focus() {
         frame: Rect::new(10.0, 10.0, 200.0, 32.0),
         value: "hello".into(),
         placeholder: "hint".into(),
+        visible: true,
     }]);
     assert!(manager.process_host_events().is_empty());
     assert!(manager.should_route_keyboard_to_runtime());

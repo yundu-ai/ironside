@@ -178,6 +178,14 @@ mod real_host {
             }
         }
 
+        fn set_visible(&mut self, id: WidgetId, visible: bool) {
+            match &mut self.inner {
+                LinuxHostInner::X11(core) => core.set_visible(id, visible),
+                LinuxHostInner::WaylandFallback(fb) => fb.set_visible(id, visible),
+                LinuxHostInner::Fallback(fb) => fb.set_visible(id, visible),
+            }
+        }
+
         fn destroy(&mut self, id: WidgetId) {
             match &mut self.inner {
                 LinuxHostInner::X11(core) => core.destroy(id),

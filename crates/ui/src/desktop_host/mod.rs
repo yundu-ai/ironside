@@ -285,6 +285,28 @@ impl DesktopApp {
         self.runtime.hovered_cursor()
     }
 
+    /// Returns `true` when at least one modal overlay is currently open (ADR-0017 §9).
+    pub fn has_modal_overlay(&self) -> bool {
+        self.runtime.has_modal_overlay()
+    }
+
+    /// Returns laid-out rectangles of all active non-modal overlays (ADR-0017 §9).
+    pub fn non_modal_overlay_rects(&self) -> Vec<Rect<f32>> {
+        self.runtime.non_modal_overlay_rects(&self.layout)
+    }
+
+    /// Synchronizes native view islands while hiding islands occluded by modal or intersecting
+    /// non-modal overlays, returning native focus to the Rust runtime first (ADR-0017 §9).
+    pub fn sync_native_islands<H: ironside_platform::NativeViewHost>(
+        &self,
+        manager: &mut ironside_platform::NativeIslandManager<H>,
+        desired: &[ironside_platform::NativeTextInputState],
+    ) {
+        let has_modal = self.has_modal_overlay();
+        let non_modal_rects = self.non_modal_overlay_rects();
+        manager.sync_with_overlays(desired, has_modal, &non_modal_rects);
+    }
+
     pub fn handle_keyboard(&mut self, key: Key, modifiers: KeyModifiers) -> bool {
         let _ = self.runtime.dispatch_keyboard(key, modifiers);
         self.flush_changes()

@@ -176,6 +176,12 @@ impl NativeViewHost for MacOsNativeViewHost {
         }
     }
 
+    fn set_visible(&mut self, id: WidgetId, visible: bool) {
+        if let Some(field) = self.views.get(&id) {
+            field.setHidden(!visible);
+        }
+    }
+
     fn destroy(&mut self, id: WidgetId) {
         self.frames.remove(&id);
         self.last_texts.remove(&id);

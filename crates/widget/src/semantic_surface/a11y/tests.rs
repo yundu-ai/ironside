@@ -233,7 +233,7 @@ fn spawn_test_surface() -> (KernelHandle, Runtime, LayoutTree, KernelSurfaceSync
         KernelConfig::default().with_policy(policy),
     )
     .expect("mount test app");
-    let handle = KernelHandle::spawn(kernel);
+    let handle = KernelHandle::local(kernel);
 
     let mut overrides = ViewOverrideRegistry::new();
     overrides.register(SemanticKey::new("app/title").unwrap(), |node, ctx| {

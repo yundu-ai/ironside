@@ -268,6 +268,7 @@ impl Runner {
                                 frame: geom.rect,
                                 value: self.text.get(),
                                 placeholder: "在此输入文本...".to_string(),
+                                visible: true,
                             });
                         }
                     }
@@ -277,7 +278,7 @@ impl Runner {
                 }
             }
         }
-        islands.sync(&desired);
+        app.sync_native_islands(islands, &desired);
     }
 
     fn apply_resize(&mut self, physical_width: u32, physical_height: u32, scale: f32) {

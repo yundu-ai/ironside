@@ -337,6 +337,14 @@ impl X11Backend for RealX11Backend {
             .set_input_focus(InputFocus::PARENT, self.parent_window, CURRENT_TIME);
     }
 
+    fn set_window_visible(&mut self, window: Self::WindowId, visible: bool) {
+        if visible {
+            let _ = self.conn.map_window(window);
+        } else {
+            let _ = self.conn.unmap_window(window);
+        }
+    }
+
     fn destroy_window(&mut self, window: Self::WindowId) {
         if let Some(gcs) = self.children.remove(&window) {
             let _ = self.conn.free_gc(gcs.bg_gc);
