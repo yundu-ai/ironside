@@ -122,7 +122,10 @@ fn map_crossterm_event_maps_key_presses_modifiers_backtab_and_ignores_release() 
             KeyModifiers::NONE,
             KeyEventKind::Press,
         )),
-        None
+        Some(TerminalInput::Key {
+            key: Key::F(1),
+            modifiers: Modifiers::default(),
+        })
     );
 }
 
@@ -145,11 +148,27 @@ fn map_crossterm_event_maps_mouse_down_clicks_resize_and_ignores_other_events() 
 
     assert_eq!(
         map_crossterm_event(mouse_event(MouseEventKind::Up(MouseButton::Left), 12, 5)),
-        None
+        Some(TerminalInput::PointerUp {
+            col: 12,
+            row: 5,
+            button: PointerButton::Left,
+        })
     );
     assert_eq!(
         map_crossterm_event(mouse_event(MouseEventKind::Moved, 4, 2)),
-        None
+        Some(TerminalInput::PointerMove { col: 4, row: 2 })
+    );
+    assert_eq!(
+        map_crossterm_event(mouse_event(MouseEventKind::ScrollUp, 4, 2)),
+        Some(TerminalInput::Scroll {
+            col: 4,
+            row: 2,
+            delta_y: -1,
+        })
+    );
+    assert_eq!(
+        map_crossterm_event(CrosstermEvent::Paste("pasted".into())),
+        Some(TerminalInput::Paste("pasted".into()))
     );
 
     assert_eq!(

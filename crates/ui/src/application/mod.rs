@@ -3,10 +3,12 @@
 
 use std::cell::Cell;
 use std::rc::Rc;
+use std::time::Duration;
 
 use ironside_core::component::{
-    Component, Event, Key, KeyboardEvent, Modifiers as KeyModifiers, PointerButton, PointerEvent,
-    WindowEvent,
+    Component, DropPayload, DroppedFile, Event, ExternalDropEvent, ExternalDropKind, ImeEvent,
+    ImeEventKind, Key, KeyboardEvent, Modifiers as KeyModifiers, PointerButton, PointerEvent,
+    PointerEventKind, ScrollDelta, WheelEvent, WindowEvent,
 };
 use ironside_core::geometry::{Point, Size};
 use ironside_core::render::Renderer;
@@ -16,8 +18,8 @@ use ironside_engine::layout::{LayoutTree, MonospaceTextMeasurer, SceneBuilder, T
 use ironside_engine::runtime::Runtime;
 use ironside_platform::{
     Event as PlatformEvent, InputEvent, LifecycleEvent, Modifiers as PlatformModifiers,
-    PlatformHost, PointerButton as PlatformPointerButton, PointerKind,
-    WindowEvent as PlatformWindowEvent,
+    PlatformFileDrop, PlatformHost, PlatformImeEvent, PointerButton as PlatformPointerButton,
+    PointerKind, WindowEvent as PlatformWindowEvent,
 };
 
 /// Result of processing a single [`PlatformEvent`] inside [`Application`].
@@ -139,34 +141,139 @@ impl Application {
                 needs_redraw: false,
             },
             PlatformEvent::Input(InputEvent::Pointer(ptr)) => {
-                if let PointerKind::Down(button) = ptr.kind {
-                    self.ensure_layout_ready();
-                    let hit = self
-                        .runtime
-                        .widget_tree()
-                        .and_then(|tree| self.layout.hit_test(tree, Point::new(ptr.x, ptr.y)));
-                    if let Some(target_id) = hit {
-                        let focus_target = self.runtime.nearest_focusable(target_id);
+                self.ensure_layout_ready();
+                let hit = self
+                    .runtime
+                    .widget_tree()
+                    .and_then(|tree| self.layout.hit_test(tree, Point::new(ptr.x, ptr.y)));
+                let fallback_id = self
+                    .runtime
+                    .widget_tree()
+                    .map_or(ironside_core::types::WidgetId::new(0), |t| t.root().id());
+                let target_id = hit.unwrap_or(fallback_id);
+
+                match ptr.kind {
+                    PointerKind::Down(button) => {
+                        let focus_target = hit.and_then(|id| self.runtime.nearest_focusable(id));
                         let _ = self.runtime.set_focus(focus_target);
-                        let _ = self
-                            .runtime
-                            .dispatch_event(Event::Pointer(PointerEvent::down(
+                        let _ = self.runtime.dispatch_pointer(
+                            hit,
+                            PointerEvent::down(
                                 target_id,
                                 (ptr.x, ptr.y),
                                 map_pointer_button(button),
-                            )));
-                    } else {
-                        let _ = self.runtime.set_focus(None);
+                            ),
+                        );
+                        let changed = self.flush_updates(false);
+                        return ApplicationStep {
+                            keep_running: true,
+                            needs_redraw: changed || hit.is_some(),
+                        };
                     }
-                    let changed = self.flush_updates(false);
-                    return ApplicationStep {
-                        keep_running: true,
-                        needs_redraw: changed || hit.is_some(),
-                    };
+                    PointerKind::Up(button) => {
+                        let _ = self.runtime.dispatch_pointer(
+                            hit,
+                            PointerEvent {
+                                kind: PointerEventKind::Up,
+                                ..PointerEvent::down(
+                                    target_id,
+                                    (ptr.x, ptr.y),
+                                    map_pointer_button(button),
+                                )
+                            },
+                        );
+                    }
+                    PointerKind::Move | PointerKind::Entered => {
+                        let _ = self.runtime.dispatch_pointer(
+                            hit,
+                            PointerEvent {
+                                kind: PointerEventKind::Move,
+                                click_count: 0,
+                                ..PointerEvent::down(target_id, (ptr.x, ptr.y), PointerButton::Left)
+                            },
+                        );
+                    }
+                    PointerKind::Left => {
+                        let _ = self.runtime.dispatch_pointer(
+                            None,
+                            PointerEvent {
+                                kind: PointerEventKind::Move,
+                                click_count: 0,
+                                ..PointerEvent::down(
+                                    fallback_id,
+                                    (ptr.x, ptr.y),
+                                    PointerButton::Left,
+                                )
+                            },
+                        );
+                    }
+                    PointerKind::Scroll(dx, dy) => {
+                        if let Some(id) = hit {
+                            let _ = self.runtime.dispatch_event(Event::Wheel(WheelEvent {
+                                widget_id: id,
+                                delta: ScrollDelta::Lines(dx as f32, dy as f32),
+                                position: (ptr.x, ptr.y),
+                                modifiers: KeyModifiers::default(),
+                            }));
+                        }
+                    }
                 }
+                let changed = self.flush_updates(false);
                 ApplicationStep {
                     keep_running: true,
-                    needs_redraw: false,
+                    needs_redraw: changed,
+                }
+            }
+            PlatformEvent::Input(InputEvent::Ime(ime)) => {
+                let handled = if let Some(focused) = self.runtime.focused_widget() {
+                    let kind = match ime {
+                        PlatformImeEvent::Enabled => ImeEventKind::Enabled,
+                        PlatformImeEvent::Preedit { text, cursor } => {
+                            ImeEventKind::Preedit { text, cursor }
+                        }
+                        PlatformImeEvent::Commit(text) => ImeEventKind::Commit(text),
+                        PlatformImeEvent::Disabled => ImeEventKind::Disabled,
+                    };
+                    self.runtime
+                        .dispatch_event(Event::Ime(ImeEvent {
+                            widget_id: focused,
+                            kind,
+                        }))
+                        .is_ok()
+                } else {
+                    false
+                };
+                let changed = self.flush_updates(false);
+                ApplicationStep {
+                    keep_running: true,
+                    needs_redraw: changed || handled,
+                }
+            }
+            PlatformEvent::Input(InputEvent::FileDrop(drop_evt)) => {
+                let target_id = self
+                    .runtime
+                    .focused_widget()
+                    .or_else(|| self.runtime.widget_tree().map(|t| t.root().id()));
+                if let Some(widget_id) = target_id {
+                    let kind = match drop_evt {
+                        PlatformFileDrop::Hovered(path) => ExternalDropKind::Hover {
+                            payload: DropPayload::Files(vec![dropped_file_from_path(path, 1)]),
+                            position: (0.0, 0.0),
+                        },
+                        PlatformFileDrop::Dropped(path) => ExternalDropKind::Drop {
+                            payload: DropPayload::Files(vec![dropped_file_from_path(path, 1)]),
+                            position: (0.0, 0.0),
+                        },
+                        PlatformFileDrop::Cancelled => ExternalDropKind::Cancel,
+                    };
+                    let _ = self
+                        .runtime
+                        .dispatch_event(Event::ExternalDrop(ExternalDropEvent { widget_id, kind }));
+                }
+                let changed = self.flush_updates(false);
+                ApplicationStep {
+                    keep_running: true,
+                    needs_redraw: changed,
                 }
             }
             PlatformEvent::Input(InputEvent::Keyboard(kb)) => {
@@ -280,6 +387,15 @@ impl Application {
         dirty
     }
 
+    pub fn advance_time(&mut self, now: Duration) -> bool {
+        let fired = self.runtime.advance_time(now);
+        self.flush_updates(false) || fired > 0
+    }
+
+    pub fn next_deadline(&self) -> Option<Duration> {
+        self.runtime.next_deadline()
+    }
+
     fn sync_and_compute_layout(&mut self) {
         let Some(tree) = self.runtime.widget_tree() else {
             return;
@@ -313,18 +429,45 @@ fn map_modifiers(modifiers: PlatformModifiers) -> KeyModifiers {
     }
 }
 
+fn dropped_file_from_path(path: std::path::PathBuf, handle: u64) -> DroppedFile {
+    let name = path
+        .file_name()
+        .map(|s| s.to_string_lossy().into_owned())
+        .unwrap_or_default();
+    DroppedFile {
+        name,
+        path: Some(path),
+        size: None,
+        handle,
+    }
+}
+
 fn map_platform_key(raw: &str) -> Option<Key> {
     match raw {
         "" => None,
+        " " | "Space" => Some(Key::Space),
         "Enter" | "\n" | "\r" => Some(Key::Enter),
         "Escape" => Some(Key::Escape),
         "Backspace" => Some(Key::Backspace),
+        "Delete" => Some(Key::Delete),
+        "Home" => Some(Key::Home),
+        "End" => Some(Key::End),
+        "PageUp" => Some(Key::PageUp),
+        "PageDown" => Some(Key::PageDown),
+        "Insert" => Some(Key::Insert),
         "Tab" | "\t" => Some(Key::Tab),
         "ArrowUp" => Some(Key::ArrowUp),
         "ArrowDown" => Some(Key::ArrowDown),
         "ArrowLeft" => Some(Key::ArrowLeft),
         "ArrowRight" => Some(Key::ArrowRight),
-        other => Some(Key::Character(other.to_string())),
+        other => {
+            if let Some(num) = other.strip_prefix('F').and_then(|s| s.parse::<u8>().ok())
+                && (1..=24).contains(&num)
+            {
+                return Some(Key::F(num));
+            }
+            Some(Key::Character(other.to_string()))
+        }
     }
 }
 

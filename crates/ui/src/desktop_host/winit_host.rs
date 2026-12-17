@@ -1,16 +1,20 @@
 use std::sync::Arc;
+use std::time::Instant;
 
 use ironside_core::component::Component;
 use ironside_core::geometry::Size;
 use ironside_core::types::Error;
-use ironside_engine::runtime::{Modifiers as KeyModifiers, PointerButton};
+use ironside_engine::runtime::{
+    DropPayload, DroppedFile, ExternalDropKind, ImeEventKind, Modifiers as KeyModifiers,
+    PointerButton, PointerEventKind, PointerType, ScrollDelta,
+};
 use ironside_kernel::KernelSubscription;
 use ironside_platform::{WindowConfig, map_winit_modifiers, map_winit_mouse_button};
 use ironside_render_gpu::GpuRenderer;
 use ironside_widget::semantic_surface::KernelSurfaceSync;
 use winit::application::ApplicationHandler;
-use winit::dpi::LogicalSize;
-use winit::event::{ElementState, WindowEvent};
+use winit::dpi::{LogicalPosition, LogicalSize};
+use winit::event::{ElementState, Ime, MouseScrollDelta, WindowEvent};
 use winit::event_loop::{ActiveEventLoop, ControlFlow, EventLoop};
 use winit::window::{Window, WindowId};
 
@@ -65,6 +69,8 @@ impl WinitHost {
             app: None,
             cursor_pos: (0.0, 0.0),
             modifiers: KeyModifiers::default(),
+            started_at: Instant::now(),
+            next_drop_handle: 1,
             startup_error: None,
         };
 
@@ -88,7 +94,34 @@ struct WinitRunner {
     app: Option<DesktopApp>,
     cursor_pos: (f64, f64),
     modifiers: KeyModifiers,
+    started_at: Instant,
+    next_drop_handle: u64,
     startup_error: Option<Error>,
+}
+
+impl WinitRunner {
+    fn sync_ime(&self) {
+        let (Some(app), Some(window)) = (self.app.as_ref(), self.window.as_ref()) else {
+            return;
+        };
+        if let Some(rect) = app.ime_cursor_area() {
+            window.set_ime_allowed(true);
+            window.set_ime_cursor_area(
+                LogicalPosition::new(rect.x, rect.y),
+                LogicalSize::new(rect.width.max(1.0), rect.height.max(1.0)),
+            );
+        } else {
+            window.set_ime_allowed(false);
+        }
+    }
+
+    fn sync_control_flow(&self, event_loop: &ActiveEventLoop) {
+        if let Some(deadline) = self.app.as_ref().and_then(DesktopApp::next_deadline) {
+            event_loop.set_control_flow(ControlFlow::WaitUntil(self.started_at + deadline));
+        } else {
+            event_loop.set_control_flow(ControlFlow::Wait);
+        }
+    }
 }
 
 struct BoxedRoot(Box<dyn Component>);
@@ -192,25 +225,162 @@ impl ApplicationHandler<DesktopWakeEvent> for WinitRunner {
             }
             WindowEvent::CursorMoved { position, .. } => {
                 self.cursor_pos = (position.x, position.y);
+                if let (Some(app), Some(window)) = (self.app.as_mut(), self.window.as_ref()) {
+                    let _ = app.advance_time(self.started_at.elapsed());
+                    if app.handle_physical_pointer(
+                        PointerEventKind::Move,
+                        position.x,
+                        position.y,
+                        PointerButton::Left,
+                        PointerType::Mouse,
+                        self.modifiers,
+                    ) {
+                        window.request_redraw();
+                    }
+                }
             }
-            WindowEvent::MouseInput {
-                state: ElementState::Pressed,
-                button,
-                ..
-            } => {
+            WindowEvent::CursorLeft { .. } => {
+                if let (Some(app), Some(window)) = (self.app.as_mut(), self.window.as_ref())
+                    && app.handle_physical_pointer(
+                        PointerEventKind::Leave,
+                        self.cursor_pos.0,
+                        self.cursor_pos.1,
+                        PointerButton::Left,
+                        PointerType::Mouse,
+                        self.modifiers,
+                    )
+                {
+                    window.request_redraw();
+                }
+            }
+            WindowEvent::MouseInput { state, button, .. } => {
                 if let (Some(btn), Some(app), Some(window)) = (
                     map_winit_mouse_button(button),
                     self.app.as_mut(),
                     self.window.as_ref(),
                 ) {
+                    let _ = app.advance_time(self.started_at.elapsed());
                     let rt_btn = match btn {
                         ironside_platform::PointerButton::Left => PointerButton::Left,
                         ironside_platform::PointerButton::Middle => PointerButton::Middle,
                         ironside_platform::PointerButton::Right => PointerButton::Right,
                     };
-                    if app.handle_physical_click(self.cursor_pos.0, self.cursor_pos.1, rt_btn) {
+                    let kind = match state {
+                        ElementState::Pressed => PointerEventKind::Down,
+                        ElementState::Released => PointerEventKind::Up,
+                    };
+                    if app.handle_physical_pointer(
+                        kind,
+                        self.cursor_pos.0,
+                        self.cursor_pos.1,
+                        rt_btn,
+                        PointerType::Mouse,
+                        self.modifiers,
+                    ) {
                         window.request_redraw();
                     }
+                    self.sync_ime();
+                }
+            }
+            WindowEvent::MouseWheel { delta, .. } => {
+                if let (Some(app), Some(window)) = (self.app.as_mut(), self.window.as_ref()) {
+                    let mapped = match delta {
+                        MouseScrollDelta::LineDelta(x, y) => ScrollDelta::Lines(x, y),
+                        MouseScrollDelta::PixelDelta(pos) => {
+                            let scale = app.scale_factor();
+                            ScrollDelta::Pixels(pos.x as f32 / scale, pos.y as f32 / scale)
+                        }
+                    };
+                    if app.handle_physical_wheel(
+                        self.cursor_pos.0,
+                        self.cursor_pos.1,
+                        mapped,
+                        self.modifiers,
+                    ) {
+                        window.request_redraw();
+                    }
+                }
+            }
+            WindowEvent::Ime(ime) => {
+                if let (Some(app), Some(window)) = (self.app.as_mut(), self.window.as_ref()) {
+                    let kind = match ime {
+                        Ime::Enabled => ImeEventKind::Enabled,
+                        Ime::Preedit(text, cursor) => ImeEventKind::Preedit { text, cursor },
+                        Ime::Commit(text) => ImeEventKind::Commit(text),
+                        Ime::Disabled => ImeEventKind::Disabled,
+                    };
+                    if app.handle_ime(kind) {
+                        window.request_redraw();
+                    }
+                }
+            }
+            WindowEvent::HoveredFile(path) => {
+                let handle = self.next_drop_handle;
+                self.next_drop_handle += 1;
+                if let (Some(app), Some(window)) = (self.app.as_mut(), self.window.as_ref()) {
+                    let name = path
+                        .file_name()
+                        .map(|s| s.to_string_lossy().into_owned())
+                        .unwrap_or_default();
+                    let pos = (
+                        self.cursor_pos.0 as f32 / app.scale_factor(),
+                        self.cursor_pos.1 as f32 / app.scale_factor(),
+                    );
+                    if app.handle_external_drop(
+                        self.cursor_pos.0,
+                        self.cursor_pos.1,
+                        ExternalDropKind::Hover {
+                            payload: DropPayload::Files(vec![DroppedFile {
+                                name,
+                                path: Some(path),
+                                size: None,
+                                handle,
+                            }]),
+                            position: pos,
+                        },
+                    ) {
+                        window.request_redraw();
+                    }
+                }
+            }
+            WindowEvent::DroppedFile(path) => {
+                let handle = self.next_drop_handle;
+                self.next_drop_handle += 1;
+                if let (Some(app), Some(window)) = (self.app.as_mut(), self.window.as_ref()) {
+                    let name = path
+                        .file_name()
+                        .map(|s| s.to_string_lossy().into_owned())
+                        .unwrap_or_default();
+                    let pos = (
+                        self.cursor_pos.0 as f32 / app.scale_factor(),
+                        self.cursor_pos.1 as f32 / app.scale_factor(),
+                    );
+                    if app.handle_external_drop(
+                        self.cursor_pos.0,
+                        self.cursor_pos.1,
+                        ExternalDropKind::Drop {
+                            payload: DropPayload::Files(vec![DroppedFile {
+                                name,
+                                path: Some(path),
+                                size: None,
+                                handle,
+                            }]),
+                            position: pos,
+                        },
+                    ) {
+                        window.request_redraw();
+                    }
+                }
+            }
+            WindowEvent::HoveredFileCancelled => {
+                if let (Some(app), Some(window)) = (self.app.as_mut(), self.window.as_ref())
+                    && app.handle_external_drop(
+                        self.cursor_pos.0,
+                        self.cursor_pos.1,
+                        ExternalDropKind::Cancel,
+                    )
+                {
+                    window.request_redraw();
                 }
             }
             WindowEvent::KeyboardInput { event, .. } => {
@@ -222,6 +392,7 @@ impl ApplicationHandler<DesktopWakeEvent> for WinitRunner {
                     if app.handle_keyboard(key, self.modifiers) {
                         window.request_redraw();
                     }
+                    self.sync_ime();
                 }
             }
             WindowEvent::Resized(new_size) => {
@@ -261,5 +432,15 @@ impl ApplicationHandler<DesktopWakeEvent> for WinitRunner {
             }
             _ => {}
         }
+        self.sync_control_flow(event_loop);
+    }
+
+    fn about_to_wait(&mut self, event_loop: &ActiveEventLoop) {
+        if let (Some(app), Some(window)) = (self.app.as_mut(), self.window.as_ref())
+            && app.advance_time(self.started_at.elapsed())
+        {
+            window.request_redraw();
+        }
+        self.sync_control_flow(event_loop);
     }
 }

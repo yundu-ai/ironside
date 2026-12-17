@@ -1,5 +1,7 @@
 use ironside_core::agent::{ApprovalDecision, ApprovalId, ApprovalRecord};
-use ironside_core::component::{BuildContext, Component, Event, EventPropagation, Key, WidgetNode};
+use ironside_core::component::{
+    BuildContext, Component, Event, EventPropagation, Key, PointerEventKind, WidgetNode,
+};
 use ironside_core::geometry::Insets;
 use ironside_core::semantic::{ActionBinding, SemanticNode};
 use ironside_core::style::{
@@ -15,7 +17,7 @@ use super::{
 fn bind_activation_handler(ctx: &mut BuildContext, on_activate: impl Fn() + 'static) {
     ctx.set_focusable(true);
     ctx.on_event(move |event| match event {
-        Event::Pointer(_) => {
+        Event::Pointer(p) if p.kind == PointerEventKind::Down => {
             on_activate();
             EventPropagation::Stop
         }

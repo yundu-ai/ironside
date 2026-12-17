@@ -1,7 +1,9 @@
 //! Single-touch, focus, and soft-keyboard/IME input forwarding for `AppController`.
 
 use ironside_core::types::WidgetId;
-use ironside_engine::runtime::{Key, Modifiers as KeyModifiers, PointerButton};
+use ironside_engine::runtime::{
+    ImeEventKind, Key, Modifiers as KeyModifiers, PointerButton, PointerEventKind, PointerType,
+};
 
 use super::{AppController, AppLifecycleState, TouchPhase};
 
@@ -14,21 +16,34 @@ impl AppController {
         let Some(app) = self.app.as_mut() else {
             return false;
         };
-        match phase {
+        let kind = match phase {
             TouchPhase::Down => {
                 self.touch_active = true;
-                app.handle_physical_click(
-                    f64::from(physical_x),
-                    f64::from(physical_y),
-                    PointerButton::Left,
-                )
+                PointerEventKind::Down
             }
-            TouchPhase::Move => false,
-            TouchPhase::Up | TouchPhase::Cancel => {
+            TouchPhase::Move => {
+                if !self.touch_active {
+                    return false;
+                }
+                PointerEventKind::Move
+            }
+            TouchPhase::Up => {
                 self.touch_active = false;
-                false
+                PointerEventKind::Up
             }
-        }
+            TouchPhase::Cancel => {
+                self.touch_active = false;
+                PointerEventKind::Cancel
+            }
+        };
+        app.handle_physical_pointer(
+            kind,
+            f64::from(physical_x),
+            f64::from(physical_y),
+            PointerButton::Left,
+            PointerType::Touch,
+            KeyModifiers::default(),
+        )
     }
 
     /// Dispatches a keyboard event to the focused widget in `Active` or `StartedNoSurface`;
@@ -45,13 +60,25 @@ impl AppController {
             .is_some_and(|app| app.handle_keyboard(key, modifiers))
     }
 
-    /// Dispatches committed UTF-8 text from a soft keyboard or IME, ignoring empty or control-only
-    /// payloads.
+    /// Dispatches committed UTF-8 text from a soft keyboard or IME as `Ime::Commit` (and fallback
+    /// `Key::Character` for widgets listening only to keyboard events), ignoring empty or
+    /// control-only payloads.
     pub fn on_text_input(&mut self, text: &str) -> bool {
         if text.is_empty() || text.chars().all(char::is_control) {
             return false;
         }
-        self.on_key(Key::Character(text.to_string()), KeyModifiers::default())
+        if !matches!(
+            self.state,
+            AppLifecycleState::Active | AppLifecycleState::StartedNoSurface
+        ) {
+            return false;
+        }
+        let ime_changed = self
+            .app
+            .as_mut()
+            .is_some_and(|app| app.handle_ime(ImeEventKind::Commit(text.to_string())));
+        let key_changed = self.on_key(Key::Character(text.to_string()), KeyModifiers::default());
+        ime_changed || key_changed
     }
 
     /// Alias for [`Self::on_text_input`].

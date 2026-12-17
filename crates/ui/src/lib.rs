@@ -65,8 +65,8 @@ pub use ironside_kernel::{AgentKernel, KernelApp, KernelAppMetadata};
 pub use ironside_platform::{
     Event as PlatformEvent, InputEvent, KeyboardEvent as PlatformKeyboardEvent, LifecycleEvent,
     MockNativeViewHost, Modifiers, NativeHostCall, NativeIslandManager, NativeTextInputState,
-    NativeViewHost, PlatformHost, PointerEvent as PlatformPointerEvent, WindowConfig,
-    WindowEvent as PlatformWindowEvent,
+    NativeViewHost, PlatformFileDrop, PlatformHost, PlatformImeEvent,
+    PointerEvent as PlatformPointerEvent, WindowConfig, WindowEvent as PlatformWindowEvent,
 };
 pub use ironside_plugins::api::{ExtensionPointId, PluginId, PluginMetadata, PluginVersion};
 pub use ironside_protocol as protocol;

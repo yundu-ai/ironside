@@ -4,6 +4,8 @@
 
 pub mod native_island;
 
+use std::path::PathBuf;
+
 use ironside_core::types::Error;
 
 pub use native_island::{
@@ -67,6 +69,26 @@ pub enum WindowEvent {
 pub enum InputEvent {
     Pointer(PointerEvent),
     Keyboard(KeyboardEvent),
+    Ime(PlatformImeEvent),
+    FileDrop(PlatformFileDrop),
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum PlatformImeEvent {
+    Enabled,
+    Preedit {
+        text: String,
+        cursor: Option<(usize, usize)>,
+    },
+    Commit(String),
+    Disabled,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum PlatformFileDrop {
+    Hovered(PathBuf),
+    Dropped(PathBuf),
+    Cancelled,
 }
 
 #[derive(Debug, Clone)]
@@ -81,6 +103,8 @@ pub enum PointerKind {
     Down(PointerButton),
     Up(PointerButton),
     Move,
+    Entered,
+    Left,
     Scroll(i32, i32),
 }
 

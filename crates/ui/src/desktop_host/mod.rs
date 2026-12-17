@@ -8,15 +8,17 @@ mod winit_host;
 
 use std::cell::RefCell;
 use std::rc::Rc;
+use std::time::Duration;
 
 use ironside_core::component::Component;
-use ironside_core::geometry::{Point, Size};
+use ironside_core::geometry::{Point, Rect, Size};
 use ironside_core::scene::RenderScene;
 use ironside_core::types::WidgetId;
 use ironside_engine::layout::{LayoutTree, SceneBuilder};
 use ironside_engine::runtime::{
-    ChangeSubscription, Event, Key, Modifiers as KeyModifiers, PointerButton, PointerEvent,
-    Runtime, WidgetChanges,
+    ChangeSubscription, Event, ExternalDropEvent, ExternalDropKind, ImeEvent, ImeEventKind, Key,
+    Modifiers as KeyModifiers, PointerButton, PointerEvent, PointerEventKind, PointerType, Runtime,
+    ScrollDelta, WheelEvent, WidgetChanges,
 };
 use ironside_render_gpu::CosmicTextMeasurer;
 use winit::event::{ElementState, KeyEvent};
@@ -95,32 +97,139 @@ impl DesktopApp {
         physical_y: f64,
         button: PointerButton,
     ) -> bool {
+        self.handle_physical_pointer(
+            PointerEventKind::Down,
+            physical_x,
+            physical_y,
+            button,
+            PointerType::Mouse,
+            KeyModifiers::default(),
+        )
+    }
+
+    /// Dispatches any full-lifecycle pointer event at physical pixel coordinates.
+    pub fn handle_physical_pointer(
+        &mut self,
+        kind: PointerEventKind,
+        physical_x: f64,
+        physical_y: f64,
+        button: PointerButton,
+        pointer_type: PointerType,
+        modifiers: KeyModifiers,
+    ) -> bool {
         let logical = Point::new(
             (physical_x as f32) / self.scale_factor,
             (physical_y as f32) / self.scale_factor,
         );
-        let hit = self
+        let hit = if kind == PointerEventKind::Leave {
+            None
+        } else {
+            self.runtime
+                .widget_tree()
+                .and_then(|tree| self.layout.hit_test(tree, logical))
+        };
+        if kind == PointerEventKind::Down {
+            let focus_target = hit.and_then(|id| self.runtime.nearest_focusable(id));
+            let _ = self.runtime.set_focus(focus_target);
+        }
+        let fallback_id = self
             .runtime
             .widget_tree()
-            .and_then(|tree| self.layout.hit_test(tree, logical));
+            .map_or(WidgetId::new(0), |t| t.root().id());
+        let event_kind = if kind == PointerEventKind::Leave {
+            PointerEventKind::Move
+        } else {
+            kind
+        };
+        let _ = self.runtime.dispatch_pointer(
+            hit,
+            PointerEvent {
+                widget_id: hit.unwrap_or(fallback_id),
+                position: (logical.x, logical.y),
+                button,
+                kind: event_kind,
+                pointer_type,
+                pointer_id: 0,
+                click_count: u8::from(kind == PointerEventKind::Down),
+                modifiers,
+            },
+        );
+        self.flush_changes()
+    }
 
-        match hit {
-            Some(hit_id) => {
-                let focus_target = self.runtime.nearest_focusable(hit_id);
-                let _ = self.runtime.set_focus(focus_target);
-                let _ = self
-                    .runtime
-                    .dispatch_event(Event::Pointer(PointerEvent::down(
-                        hit_id,
-                        (logical.x, logical.y),
-                        button,
-                    )));
-            }
-            None => {
-                let _ = self.runtime.set_focus(None);
-            }
+    pub fn handle_physical_wheel(
+        &mut self,
+        physical_x: f64,
+        physical_y: f64,
+        delta: ScrollDelta,
+        modifiers: KeyModifiers,
+    ) -> bool {
+        let logical = Point::new(
+            (physical_x as f32) / self.scale_factor,
+            (physical_y as f32) / self.scale_factor,
+        );
+        if let Some(hit_id) = self
+            .runtime
+            .widget_tree()
+            .and_then(|tree| self.layout.hit_test(tree, logical))
+        {
+            let _ = self.runtime.dispatch_event(Event::Wheel(WheelEvent {
+                widget_id: hit_id,
+                delta,
+                position: (logical.x, logical.y),
+                modifiers,
+            }));
         }
         self.flush_changes()
+    }
+
+    pub fn handle_ime(&mut self, kind: ImeEventKind) -> bool {
+        if let Some(focused) = self.runtime.focused_widget() {
+            let _ = self.runtime.dispatch_event(Event::Ime(ImeEvent {
+                widget_id: focused,
+                kind,
+            }));
+        }
+        self.flush_changes()
+    }
+
+    pub fn handle_external_drop(
+        &mut self,
+        physical_x: f64,
+        physical_y: f64,
+        kind: ExternalDropKind,
+    ) -> bool {
+        let logical = Point::new(
+            (physical_x as f32) / self.scale_factor,
+            (physical_y as f32) / self.scale_factor,
+        );
+        let target_id = self
+            .runtime
+            .widget_tree()
+            .and_then(|tree| self.layout.hit_test(tree, logical))
+            .or_else(|| self.runtime.focused_widget())
+            .or_else(|| self.runtime.widget_tree().map(|t| t.root().id()));
+        if let Some(widget_id) = target_id {
+            let _ = self
+                .runtime
+                .dispatch_event(Event::ExternalDrop(ExternalDropEvent { widget_id, kind }));
+        }
+        self.flush_changes()
+    }
+
+    pub fn advance_time(&mut self, now: Duration) -> bool {
+        let fired = self.runtime.advance_time(now);
+        self.flush_changes() || fired > 0
+    }
+
+    pub fn next_deadline(&self) -> Option<Duration> {
+        self.runtime.next_deadline()
+    }
+
+    /// Returns the logical bounding rectangle of the currently focused widget for IME positioning.
+    pub fn ime_cursor_area(&self) -> Option<Rect<f32>> {
+        let focused = self.runtime.focused_widget()?;
+        self.layout.geometry(focused).map(|g| g.rect)
     }
 
     pub fn handle_keyboard(&mut self, key: Key, modifiers: KeyModifiers) -> bool {
@@ -165,8 +274,7 @@ impl DesktopApp {
             return None;
         }
         self.needs_redraw = false;
-        let tree = self.runtime.widget_tree()?;
-        Some(SceneBuilder::build(tree, &self.layout))
+        SceneBuilder::build_for_runtime(&self.runtime, &self.layout)
     }
 
     pub fn needs_redraw(&self) -> bool {
@@ -223,11 +331,30 @@ pub fn map_winit_key_event(event: &KeyEvent) -> Option<Key> {
         WinitKey::Named(NamedKey::Enter) => Some(Key::Enter),
         WinitKey::Named(NamedKey::Escape) => Some(Key::Escape),
         WinitKey::Named(NamedKey::Backspace) => Some(Key::Backspace),
+        WinitKey::Named(NamedKey::Delete) => Some(Key::Delete),
+        WinitKey::Named(NamedKey::Home) => Some(Key::Home),
+        WinitKey::Named(NamedKey::End) => Some(Key::End),
+        WinitKey::Named(NamedKey::PageUp) => Some(Key::PageUp),
+        WinitKey::Named(NamedKey::PageDown) => Some(Key::PageDown),
+        WinitKey::Named(NamedKey::Insert) => Some(Key::Insert),
+        WinitKey::Named(NamedKey::Space) => Some(Key::Space),
         WinitKey::Named(NamedKey::Tab) => Some(Key::Tab),
         WinitKey::Named(NamedKey::ArrowUp) => Some(Key::ArrowUp),
         WinitKey::Named(NamedKey::ArrowDown) => Some(Key::ArrowDown),
         WinitKey::Named(NamedKey::ArrowLeft) => Some(Key::ArrowLeft),
         WinitKey::Named(NamedKey::ArrowRight) => Some(Key::ArrowRight),
+        WinitKey::Named(NamedKey::F1) => Some(Key::F(1)),
+        WinitKey::Named(NamedKey::F2) => Some(Key::F(2)),
+        WinitKey::Named(NamedKey::F3) => Some(Key::F(3)),
+        WinitKey::Named(NamedKey::F4) => Some(Key::F(4)),
+        WinitKey::Named(NamedKey::F5) => Some(Key::F(5)),
+        WinitKey::Named(NamedKey::F6) => Some(Key::F(6)),
+        WinitKey::Named(NamedKey::F7) => Some(Key::F(7)),
+        WinitKey::Named(NamedKey::F8) => Some(Key::F(8)),
+        WinitKey::Named(NamedKey::F9) => Some(Key::F(9)),
+        WinitKey::Named(NamedKey::F10) => Some(Key::F(10)),
+        WinitKey::Named(NamedKey::F11) => Some(Key::F(11)),
+        WinitKey::Named(NamedKey::F12) => Some(Key::F(12)),
         WinitKey::Character(text) => {
             let s = text.as_str();
             if s.is_empty() || s.chars().all(char::is_control) {
