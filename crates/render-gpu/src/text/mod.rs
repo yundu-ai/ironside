@@ -1,6 +1,8 @@
 mod measurer;
+mod registry;
 
 pub use measurer::CosmicTextMeasurer;
+pub use registry::SharedFontRegistry;
 
 use std::collections::HashMap;
 
@@ -47,9 +49,12 @@ struct AtlasRegion {
     height: u32,
     left: i32,
     top: i32,
+    is_color: bool,
 }
 
 pub(crate) struct TextPipelineState {
+    registry: SharedFontRegistry,
+    synced_chunks: usize,
     font_system: FontSystem,
     swash_cache: SwashCache,
     atlas_texture: wgpu::Texture,
@@ -78,7 +83,7 @@ impl TextPipelineState {
             mip_level_count: 1,
             sample_count: 1,
             dimension: wgpu::TextureDimension::D2,
-            format: wgpu::TextureFormat::R8Unorm,
+            format: wgpu::TextureFormat::Rgba8Unorm,
             usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST,
             view_formats: &[],
         });
@@ -162,8 +167,15 @@ impl TextPipelineState {
             cache: None,
         });
 
+        let registry = SharedFontRegistry::global();
+        let mut font_system = FontSystem::new();
+        let mut synced_chunks = 0;
+        registry.sync_into(&mut font_system, &mut synced_chunks);
+
         Self {
-            font_system: FontSystem::new(),
+            registry,
+            synced_chunks,
+            font_system,
             swash_cache: SwashCache::new(),
             atlas_texture,
             bind_group,
@@ -177,8 +189,17 @@ impl TextPipelineState {
     }
 
     pub(crate) fn load_font_bytes(&mut self, bytes: Vec<u8>) {
-        self.font_system.db_mut().load_font_data(bytes);
-        self.glyph_cache.clear();
+        self.registry.register_font_bytes(bytes);
+        self.sync_registry();
+    }
+
+    fn sync_registry(&mut self) {
+        if self
+            .registry
+            .sync_into(&mut self.font_system, &mut self.synced_chunks)
+        {
+            self.glyph_cache.clear();
+        }
     }
 
     pub(crate) fn pipeline(&self) -> &wgpu::RenderPipeline {
@@ -211,6 +232,7 @@ impl TextPipelineState {
             f32::from(color.a) / 255.0,
         ];
 
+        self.sync_registry();
         let logical_fs = sanitize_font_size(Some(font_size));
         if self.font_system.db().is_empty() {
             return self.prepare_fallback_bitmap_text(
@@ -218,23 +240,22 @@ impl TextPipelineState {
             );
         }
 
-        let phys_fs = (logical_fs * scale).max(1.0);
-        let phys_lh = (logical_fs * LINE_HEIGHT_RATIO).ceil() * scale;
-        let metrics = Metrics::new(phys_fs, phys_lh);
+        // Shape and wrap in logical coordinates (matching `CosmicTextMeasurer` identically), then
+        // rasterize glyphs at physical `scale` so CJK/ASCII line breaks stay consistent across DPI.
+        let logical_lh = (logical_fs * LINE_HEIGHT_RATIO).ceil();
+        let metrics = Metrics::new(logical_fs, logical_lh);
 
         let mut buffer = Buffer::new(&mut self.font_system, metrics);
-        let phys_wrap = max_width
-            .filter(|w| w.is_finite())
-            .map(|w| (w * scale).max(1.0));
+        let logical_wrap = max_width.filter(|w| w.is_finite()).map(|w| w.max(1.0));
         buffer.set_wrap(
             &mut self.font_system,
-            if phys_wrap.is_some() {
+            if logical_wrap.is_some() {
                 Wrap::WordOrGlyph
             } else {
                 Wrap::None
             },
         );
-        buffer.set_size(&mut self.font_system, phys_wrap, None);
+        buffer.set_size(&mut self.font_system, logical_wrap, None);
         buffer.set_text(
             &mut self.font_system,
             text,
@@ -249,18 +270,24 @@ impl TextPipelineState {
         let mut instances = Vec::new();
 
         for run in buffer.layout_runs() {
+            let scaled_line_y = (run.line_y * scale).round() as i32;
             for glyph in run.glyphs {
-                let physical = glyph.physical((origin_x, origin_y), 1.0);
+                let physical = glyph.physical((origin_x, origin_y), scale);
                 let region = self.get_or_upload_glyph(queue, physical.cache_key);
                 let Some(region) = region else {
                     continue;
                 };
                 let gx = (physical.x + region.left) as f32;
-                let gy = (run.line_y.round() as i32 + physical.y - region.top) as f32;
+                let gy = (scaled_line_y + physical.y - region.top) as f32;
+                let instance_color = if region.is_color {
+                    [1.0, 1.0, 1.0, rgba[3]]
+                } else {
+                    rgba
+                };
                 instances.push(GlyphInstance {
                     rect: [gx, gy, region.width as f32, region.height as f32],
                     uv: region.uv,
-                    color: rgba,
+                    color: instance_color,
                     viewport,
                 });
             }
@@ -284,36 +311,48 @@ impl TextPipelineState {
             return None;
         }
 
-        let alpha_bytes: Vec<u8> = match image.content {
-            SwashContent::Mask => image.data,
-            SwashContent::Color => image.data.chunks_exact(4).map(|px| px[3]).collect(),
-            SwashContent::SubpixelMask => image
-                .data
-                .chunks_exact(4)
-                .map(|px| ((u16::from(px[0]) + u16::from(px[1]) + u16::from(px[2])) / 3) as u8)
-                .collect(),
+        let (rgba_bytes, is_color): (Vec<u8>, bool) = match image.content {
+            SwashContent::Color => (image.data, true),
+            SwashContent::Mask => {
+                let mut out = Vec::with_capacity(image.data.len() * 4);
+                for a in image.data {
+                    out.extend_from_slice(&[255, 255, 255, a]);
+                }
+                (out, false)
+            }
+            SwashContent::SubpixelMask => {
+                let mut out = Vec::with_capacity(image.data.len());
+                for px in image.data.chunks_exact(4) {
+                    let a = ((u16::from(px[0]) + u16::from(px[1]) + u16::from(px[2])) / 3) as u8;
+                    out.extend_from_slice(&[255, 255, 255, a]);
+                }
+                (out, false)
+            }
         };
 
-        let region = self.upload_bitmap(
+        let region = self.upload_rgba(
             queue,
             w,
             h,
             image.placement.left,
             image.placement.top,
-            &alpha_bytes,
+            &rgba_bytes,
+            is_color,
         );
         self.glyph_cache.insert(key, region);
         region
     }
 
-    fn upload_bitmap(
+    #[allow(clippy::too_many_arguments)]
+    fn upload_rgba(
         &mut self,
         queue: &wgpu::Queue,
         width: u32,
         height: u32,
         left: i32,
         top: i32,
-        data: &[u8],
+        rgba_data: &[u8],
+        is_color: bool,
     ) -> Option<AtlasRegion> {
         if width + 2 > ATLAS_SIZE || height + 2 > ATLAS_SIZE {
             return None;
@@ -344,10 +383,10 @@ impl TextPipelineState {
                 origin: wgpu::Origin3d { x, y, z: 0 },
                 aspect: wgpu::TextureAspect::All,
             },
-            data,
+            rgba_data,
             wgpu::TexelCopyBufferLayout {
                 offset: 0,
-                bytes_per_row: Some(width),
+                bytes_per_row: Some(width * 4),
                 rows_per_image: Some(height),
             },
             wgpu::Extent3d {
@@ -369,6 +408,7 @@ impl TextPipelineState {
             height,
             left,
             top,
+            is_color,
         })
     }
 
@@ -396,8 +436,8 @@ impl TextPipelineState {
                     let region = if let Some(cached) = self.fallback_cache.get(&ch).copied() {
                         Some(cached)
                     } else {
-                        let bitmap = [255u8; 4 * 6];
-                        let uploaded = self.upload_bitmap(queue, 4, 6, 0, 0, &bitmap);
+                        let bitmap = [255u8; 4 * 6 * 4];
+                        let uploaded = self.upload_rgba(queue, 4, 6, 0, 0, &bitmap, false);
                         if let Some(r) = uploaded {
                             self.fallback_cache.insert(ch, r);
                         }

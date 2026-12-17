@@ -126,12 +126,12 @@ fn vs_glyph(
 
 @fragment
 fn fs_glyph(in: GlyphVertexOutput) -> @location(0) vec4<f32> {
-    let coverage = textureSample(glyph_atlas_tex, glyph_atlas_sampler, in.uv).r;
-    let alpha = coverage * in.color.a;
+    let sample = textureSample(glyph_atlas_tex, glyph_atlas_sampler, in.uv);
+    let alpha = sample.a * in.color.a;
     if alpha <= 0.0 {
         discard;
     }
-    return vec4<f32>(in.color.rgb, alpha);
+    return vec4<f32>(sample.rgb * in.color.rgb, alpha);
 }
 
 @group(0) @binding(0)

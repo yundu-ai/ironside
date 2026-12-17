@@ -13,7 +13,7 @@ pub use frame::HeadlessFrame;
 pub use ironside_engine::vector as svg;
 pub use renderer::GpuRenderer;
 pub use surface::{SurfaceLifecycle, SurfaceState};
-pub use text::CosmicTextMeasurer;
+pub use text::{CosmicTextMeasurer, SharedFontRegistry};
 pub use wgpu::SurfaceTarget;
 
 #[cfg(test)]
