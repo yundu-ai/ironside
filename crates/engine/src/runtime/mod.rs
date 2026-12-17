@@ -9,6 +9,7 @@ mod pointer;
 mod reconcile;
 #[allow(clippy::module_inception)]
 mod runtime;
+mod semantic_projection;
 
 pub use change::{ChangeSubscription, WidgetChanges};
 pub use clock::{DoubleClickConfig, TimerId};
@@ -16,8 +17,9 @@ pub use ironside_core::component::{
     Clipboard, ClipboardText, DropPayload, DroppedFile, Event, EventPropagation, ExternalDropEvent,
     ExternalDropKind, FocusEvent, ImeEvent, ImeEventKind, Key, KeyboardEvent, Modifiers,
     PointerButton, PointerEvent, PointerEventKind, PointerType, ScrollDelta, WheelEvent,
-    WindowEvent,
+    WidgetSemantics, WindowEvent,
 };
 pub use ironside_core::style::WidgetInteractionState;
 pub use keymap::{EditCommand, Keymap, MemoryClipboard};
 pub use runtime::Runtime;
+pub use semantic_projection::project_widget_tree_to_semantic_tree;

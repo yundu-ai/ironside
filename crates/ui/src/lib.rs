@@ -22,6 +22,9 @@ pub use ironside_widget::semantic_surface::{
     KernelSurface, KernelSurfaceSync, SemanticRenderMetrics, SemanticViewContext,
     ViewOverrideRegistry,
 };
+pub use ironside_widget::surface_app::{
+    WidgetActionCommand, WidgetSurfaceApp, WidgetSurfaceBridge, WidgetSurfaceQueue,
+};
 pub use plugin_bridge::KernelPluginBridge;
 
 pub use ironside_core::a11y::{AccessibilityTree, AccessibleNode, Role, State};
@@ -29,7 +32,9 @@ pub use ironside_core::agent::{
     ActionDescriptor, ActionError, ActionOutcome, ActionRequest, ActionRisk, Actor, ActorKind,
     Revision, TraceContext,
 };
-pub use ironside_core::component::{BuildContext, Component, VoidComponent, WidgetNode};
+pub use ironside_core::component::{
+    BuildContext, Component, VoidComponent, WidgetNode, WidgetSemantics,
+};
 pub use ironside_core::geometry::{Insets, Point, Rect, Size, Transform};
 pub use ironside_core::render::Renderer;
 pub use ironside_core::scene::{Clip, DrawCall, ImageId, PathOp, RenderScene, TransformOp};

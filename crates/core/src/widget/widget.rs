@@ -1,5 +1,6 @@
 use std::sync::Arc;
 
+use crate::component::WidgetSemantics;
 use crate::scene::ImageId;
 use crate::semantic::VectorGraphicData;
 use crate::style::Style;
@@ -29,6 +30,7 @@ pub struct Widget {
     kind: WidgetKind,
     children: Vec<WidgetId>,
     style: Option<Style>,
+    semantics: Option<Box<WidgetSemantics>>,
 }
 
 impl Widget {
@@ -44,11 +46,17 @@ impl Widget {
             kind,
             children,
             style: None,
+            semantics: None,
         }
     }
 
     pub fn with_style(mut self, style: Option<Style>) -> Self {
         self.style = style;
+        self
+    }
+
+    pub fn with_semantics(mut self, semantics: Option<Box<WidgetSemantics>>) -> Self {
+        self.semantics = semantics;
         self
     }
 
@@ -71,5 +79,9 @@ impl Widget {
 
     pub fn style(&self) -> Option<&Style> {
         self.style.as_ref()
+    }
+
+    pub fn semantics(&self) -> Option<&WidgetSemantics> {
+        self.semantics.as_deref()
     }
 }

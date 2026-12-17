@@ -153,48 +153,11 @@ impl<'a> Reconciler<'a> {
             plan.added_ids.insert(id);
         }
         match node {
-            WidgetNode::Empty => {
-                plan.nodes
-                    .insert(id, Widget::new(id, parent, WidgetKind::Empty, Vec::new()));
-            }
-            WidgetNode::Text { text, style } => {
-                plan.nodes.insert(
-                    id,
-                    Widget::new(id, parent, WidgetKind::Text(text), Vec::new())
-                        .with_style(merge_styles(style, outer_style)),
-                );
-            }
-            WidgetNode::Placeholder { key, style } => {
-                plan.nodes.insert(
-                    id,
-                    Widget::new(id, parent, WidgetKind::Placeholder { key }, Vec::new())
-                        .with_style(merge_styles(style, outer_style)),
-                );
-            }
-            WidgetNode::Image {
-                image_id,
-                alt_text,
+            WidgetNode::Container {
+                children,
                 style,
+                semantics,
             } => {
-                plan.nodes.insert(
-                    id,
-                    Widget::new(
-                        id,
-                        parent,
-                        WidgetKind::Image { image_id, alt_text },
-                        Vec::new(),
-                    )
-                    .with_style(merge_styles(style, outer_style)),
-                );
-            }
-            WidgetNode::VectorGraphic { data, style } => {
-                plan.nodes.insert(
-                    id,
-                    Widget::new(id, parent, WidgetKind::VectorGraphic(data), Vec::new())
-                        .with_style(merge_styles(style, outer_style)),
-                );
-            }
-            WidgetNode::Container { children, style } => {
                 let mut child_ids = Vec::with_capacity(children.len());
                 plan.nodes.reserve(children.len());
                 for child in children {
@@ -203,6 +166,7 @@ impl<'a> Reconciler<'a> {
                             component,
                             key,
                             style: child_style,
+                            semantics: _,
                         } => self.build_new_component(component, key, Some(id), child_style, plan),
                         inline => {
                             let child_id = self.id_generator.next_widget_id();
@@ -215,21 +179,28 @@ impl<'a> Reconciler<'a> {
                 plan.nodes.insert(
                     id,
                     Widget::new(id, parent, WidgetKind::Container, child_ids)
-                        .with_style(merge_styles(style, outer_style)),
+                        .with_style(merge_styles(style, outer_style))
+                        .with_semantics(semantics),
                 );
             }
             WidgetNode::Component {
                 component,
                 key,
                 style,
+                semantics,
             } => {
                 let forwarded_style = merge_styles(style, outer_style);
                 let child_id =
                     self.build_new_component(component, key, Some(id), forwarded_style, plan);
                 plan.nodes.insert(
                     id,
-                    Widget::new(id, parent, WidgetKind::Component, vec![child_id]),
+                    Widget::new(id, parent, WidgetKind::Component, vec![child_id])
+                        .with_semantics(semantics),
                 );
+            }
+            leaf => {
+                plan.nodes
+                    .insert(id, build_leaf_widget(id, parent, leaf, outer_style));
             }
         }
     }
@@ -247,48 +218,21 @@ impl<'a> Reconciler<'a> {
         let old_children: &[WidgetId] = old_widget.map(Widget::children).unwrap_or(&[]);
 
         let new_widget = match node {
-            WidgetNode::Empty => {
-                plan.unclaimed_old_subtrees.extend_from_slice(old_children);
-                Widget::new(id, parent, WidgetKind::Empty, Vec::new())
-            }
-            WidgetNode::Text { text, style } => {
-                plan.unclaimed_old_subtrees.extend_from_slice(old_children);
-                Widget::new(id, parent, WidgetKind::Text(text), Vec::new())
-                    .with_style(merge_styles(style, outer_style))
-            }
-            WidgetNode::Placeholder { key, style } => {
-                plan.unclaimed_old_subtrees.extend_from_slice(old_children);
-                Widget::new(id, parent, WidgetKind::Placeholder { key }, Vec::new())
-                    .with_style(merge_styles(style, outer_style))
-            }
-            WidgetNode::Image {
-                image_id,
-                alt_text,
+            WidgetNode::Container {
+                children,
                 style,
+                semantics,
             } => {
-                plan.unclaimed_old_subtrees.extend_from_slice(old_children);
-                Widget::new(
-                    id,
-                    parent,
-                    WidgetKind::Image { image_id, alt_text },
-                    Vec::new(),
-                )
-                .with_style(merge_styles(style, outer_style))
-            }
-            WidgetNode::VectorGraphic { data, style } => {
-                plan.unclaimed_old_subtrees.extend_from_slice(old_children);
-                Widget::new(id, parent, WidgetKind::VectorGraphic(data), Vec::new())
-                    .with_style(merge_styles(style, outer_style))
-            }
-            WidgetNode::Container { children, style } => {
                 let child_ids = self.reconcile_children(id, old_children, children, plan);
                 Widget::new(id, parent, WidgetKind::Container, child_ids)
                     .with_style(merge_styles(style, outer_style))
+                    .with_semantics(semantics)
             }
             WidgetNode::Component {
                 component,
                 key,
                 style,
+                semantics,
             } => {
                 let forwarded_style = merge_styles(style, outer_style);
                 let child_ids = self.reconcile_children(
@@ -298,10 +242,15 @@ impl<'a> Reconciler<'a> {
                         component,
                         key,
                         style: forwarded_style,
+                        semantics: None,
                     }],
                     plan,
                 );
-                Widget::new(id, parent, WidgetKind::Component, child_ids)
+                Widget::new(id, parent, WidgetKind::Component, child_ids).with_semantics(semantics)
+            }
+            leaf => {
+                plan.unclaimed_old_subtrees.extend_from_slice(old_children);
+                build_leaf_widget(id, parent, leaf, outer_style)
             }
         };
 
@@ -349,6 +298,7 @@ impl<'a> Reconciler<'a> {
                     component,
                     key,
                     style: child_outer_style,
+                    semantics: _,
                 } => {
                     let new_type = component.as_ref().type_id();
                     let matched_id = match &key {
@@ -396,14 +346,22 @@ impl<'a> Reconciler<'a> {
                         )
                     }
                 }
-                WidgetNode::Placeholder { key, style } => {
+                WidgetNode::Placeholder {
+                    key,
+                    style,
+                    semantics,
+                } => {
                     let matched_id = placeholder_pool.get_mut(&key).and_then(VecDeque::pop_front);
                     if let Some(old_id) = matched_id {
                         claimed.insert(old_id);
                         self.reconcile_node(
                             old_id,
                             Some(parent_id),
-                            WidgetNode::Placeholder { key, style },
+                            WidgetNode::Placeholder {
+                                key,
+                                style,
+                                semantics,
+                            },
                             None,
                             false,
                             plan,
@@ -414,7 +372,11 @@ impl<'a> Reconciler<'a> {
                         self.instantiate_new_node(
                             new_id,
                             Some(parent_id),
-                            WidgetNode::Placeholder { key, style },
+                            WidgetNode::Placeholder {
+                                key,
+                                style,
+                                semantics,
+                            },
                             None,
                             plan,
                         );
@@ -461,6 +423,54 @@ fn merge_styles(base: Option<Style>, override_style: Option<Style>) -> Option<St
         (Some(base), None) => Some(base),
         (None, Some(override_style)) => Some(override_style),
         (None, None) => None,
+    }
+}
+
+fn build_leaf_widget(
+    id: WidgetId,
+    parent: Option<WidgetId>,
+    node: WidgetNode,
+    outer_style: Option<Style>,
+) -> Widget {
+    match node {
+        WidgetNode::Empty => Widget::new(id, parent, WidgetKind::Empty, Vec::new()),
+        WidgetNode::Text {
+            text,
+            style,
+            semantics,
+        } => Widget::new(id, parent, WidgetKind::Text(text), Vec::new())
+            .with_style(merge_styles(style, outer_style))
+            .with_semantics(semantics),
+        WidgetNode::Placeholder {
+            key,
+            style,
+            semantics,
+        } => Widget::new(id, parent, WidgetKind::Placeholder { key }, Vec::new())
+            .with_style(merge_styles(style, outer_style))
+            .with_semantics(semantics),
+        WidgetNode::Image {
+            image_id,
+            alt_text,
+            style,
+            semantics,
+        } => Widget::new(
+            id,
+            parent,
+            WidgetKind::Image { image_id, alt_text },
+            Vec::new(),
+        )
+        .with_style(merge_styles(style, outer_style))
+        .with_semantics(semantics),
+        WidgetNode::VectorGraphic {
+            data,
+            style,
+            semantics,
+        } => Widget::new(id, parent, WidgetKind::VectorGraphic(data), Vec::new())
+            .with_style(merge_styles(style, outer_style))
+            .with_semantics(semantics),
+        WidgetNode::Container { .. } | WidgetNode::Component { .. } => {
+            unreachable!("Container and Component are handled by caller")
+        }
     }
 }
 

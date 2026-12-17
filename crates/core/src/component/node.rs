@@ -6,6 +6,7 @@ use crate::semantic::VectorGraphicData;
 use crate::style::Style;
 
 use super::component::Component;
+use super::semantics::WidgetSemantics;
 
 /// Declarative node returned by `Component::build`.
 ///
@@ -15,28 +16,34 @@ pub enum WidgetNode {
     Text {
         text: String,
         style: Option<Style>,
+        semantics: Option<Box<WidgetSemantics>>,
     },
     Container {
         children: Vec<WidgetNode>,
         style: Option<Style>,
+        semantics: Option<Box<WidgetSemantics>>,
     },
     Placeholder {
         key: String,
         style: Option<Style>,
+        semantics: Option<Box<WidgetSemantics>>,
     },
     Image {
         image_id: ImageId,
         alt_text: Option<String>,
         style: Option<Style>,
+        semantics: Option<Box<WidgetSemantics>>,
     },
     VectorGraphic {
         data: Arc<VectorGraphicData>,
         style: Option<Style>,
+        semantics: Option<Box<WidgetSemantics>>,
     },
     Component {
         component: Box<dyn Component>,
         key: Option<String>,
         style: Option<Style>,
+        semantics: Option<Box<WidgetSemantics>>,
     },
 }
 
@@ -49,6 +56,7 @@ impl WidgetNode {
         Self::Text {
             text: text.into(),
             style: None,
+            semantics: None,
         }
     }
 
@@ -56,6 +64,7 @@ impl WidgetNode {
         Self::Container {
             children,
             style: None,
+            semantics: None,
         }
     }
 
@@ -63,6 +72,7 @@ impl WidgetNode {
         Self::Placeholder {
             key: key.into(),
             style: None,
+            semantics: None,
         }
     }
 
@@ -71,6 +81,7 @@ impl WidgetNode {
             image_id,
             alt_text: None,
             style: None,
+            semantics: None,
         }
     }
 
@@ -79,11 +90,16 @@ impl WidgetNode {
             image_id,
             alt_text: Some(alt_text.into()),
             style: None,
+            semantics: None,
         }
     }
 
     pub fn vector_graphic(data: Arc<VectorGraphicData>) -> Self {
-        Self::VectorGraphic { data, style: None }
+        Self::VectorGraphic {
+            data,
+            style: None,
+            semantics: None,
+        }
     }
 
     pub fn component<C: Component>(component: C) -> Self {
@@ -91,6 +107,7 @@ impl WidgetNode {
             component: Box::new(component),
             key: None,
             style: None,
+            semantics: None,
         }
     }
 
@@ -99,6 +116,7 @@ impl WidgetNode {
             component: Box::new(component),
             key: Some(key.into()),
             style: None,
+            semantics: None,
         }
     }
 
@@ -117,48 +135,104 @@ impl WidgetNode {
         }
         self
     }
+
+    /// Attaches semantic metadata for `SemanticTree` projection (no-op for `WidgetNode::Empty`).
+    pub fn semantics(mut self, semantics: WidgetSemantics) -> Self {
+        match &mut self {
+            Self::Empty => {}
+            Self::Text {
+                semantics: slot, ..
+            }
+            | Self::Container {
+                semantics: slot, ..
+            }
+            | Self::Placeholder {
+                semantics: slot, ..
+            }
+            | Self::Image {
+                semantics: slot, ..
+            }
+            | Self::VectorGraphic {
+                semantics: slot, ..
+            }
+            | Self::Component {
+                semantics: slot, ..
+            } => {
+                *slot = Some(Box::new(semantics));
+            }
+        }
+        self
+    }
 }
 
 impl fmt::Debug for WidgetNode {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::Empty => f.write_str("Empty"),
-            Self::Text { text, style } => f
+            Self::Text {
+                text,
+                style,
+                semantics,
+            } => f
                 .debug_struct("Text")
                 .field("text", text)
                 .field("style", style)
+                .field("semantics", semantics)
                 .finish(),
-            Self::Container { children, style } => f
+            Self::Container {
+                children,
+                style,
+                semantics,
+            } => f
                 .debug_struct("Container")
                 .field("children", children)
                 .field("style", style)
+                .field("semantics", semantics)
                 .finish(),
-            Self::Placeholder { key, style } => f
+            Self::Placeholder {
+                key,
+                style,
+                semantics,
+            } => f
                 .debug_struct("Placeholder")
                 .field("key", key)
                 .field("style", style)
+                .field("semantics", semantics)
                 .finish(),
             Self::Image {
                 image_id,
                 alt_text,
                 style,
+                semantics,
             } => f
                 .debug_struct("Image")
                 .field("image_id", image_id)
                 .field("alt_text", alt_text)
                 .field("style", style)
+                .field("semantics", semantics)
                 .finish(),
-            Self::VectorGraphic { data, style } => f
+            Self::VectorGraphic {
+                data,
+                style,
+                semantics,
+            } => f
                 .debug_struct("VectorGraphic")
                 .field("title", &data.title)
                 .field("primitives", &data.primitives.len())
                 .field("style", style)
+                .field("semantics", semantics)
                 .finish(),
-            Self::Component { key, style, .. } => f
+            Self::Component {
+                key,
+                style,
+                semantics,
+                ..
+            } => f
                 .debug_struct("Component")
                 .field("key", key)
                 .field("style", style)
-                .finish_non_exhaustive(),
+                .field("semantics", semantics)
+                .finish(),
         }
     }
 }

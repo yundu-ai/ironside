@@ -8,9 +8,9 @@ mod event;
 #[cfg(test)]
 mod event_tests;
 mod node;
+mod semantics;
 
 pub use clipboard::{Clipboard, ClipboardText};
-
 pub use component::{Component, VoidComponent};
 pub use context::BuildContext;
 pub use event::{
@@ -20,3 +20,4 @@ pub use event::{
     WindowEvent,
 };
 pub use node::WidgetNode;
+pub use semantics::WidgetSemantics;
