@@ -11,5 +11,6 @@ pub mod scene;
 pub mod semantic;
 pub mod style;
 pub mod text;
+pub mod theme;
 pub mod types;
 pub mod widget;

@@ -6,12 +6,12 @@
 
 **Blocked by:** 25, 30
 
-**Status:** ready-for-agent
+**Status:** done
 
-- [ ] Design Token、浅色/深色主题、`System` 模式
-- [ ] 控件与 `semantic_surface` 的硬编码颜色改为 token
-- [ ] 切换时重算样式并重绘，GPU 与终端都生效
-- [ ] 离线测试：切换后 **RenderScene** 颜色变化
-- [ ] 全量门禁通过（`.agents/rules/ironside-architecture.md` 第 3 节，含 Linux/Windows 交叉 clippy；工单 41 完成后还包括 ADR-0018 的 wasm clippy；0 warning）
+- [x] Design Token、浅色/深色主题、`System` 模式
+- [x] 控件与 `semantic_surface` 的硬编码颜色改为 token
+- [x] 切换时重算样式并重绘，GPU 与终端都生效
+- [x] 离线测试：切换后 **RenderScene** 颜色变化
+- [x] 全量门禁通过（`.agents/rules/ironside-architecture.md` 第 3 节，含 Linux/Windows 交叉 clippy；工单 41 完成后还包括 ADR-0018 的 wasm clippy；0 warning）
 
 ## Comments

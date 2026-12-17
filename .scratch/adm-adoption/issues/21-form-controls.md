@@ -8,7 +8,7 @@
 
 **Status:** done
 
-- [x] Button、Checkbox、Radio/RadioGroup、Switch、Label、Input、Progress、Form、DatePicker、DateRangePicker、TimeRangePicker、Password、Fieldset
+- [x] Button、Checkbox、Radio/RadioGroup、Switch、Label、Input、Progress、Form、DatePicker、DateRangePicker、TimeRangePicker、Password、Fieldset、Cascader、ColorPicker、Upload
 - [x] Slider（指针捕获拖动、键盘步进）、SpinButton/数字输入（范围、步长、校验）
 - [x] Select（基于覆盖层，键盘导航、类型跳转）
 - [x] 每个控件自动填写语义标注；`semantic_surface` 对应角色的适配

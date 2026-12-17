@@ -4,6 +4,7 @@ pub mod controls;
 pub mod semantic_surface;
 pub mod surface_app;
 pub mod test_seam;
+pub mod theme;
 
 pub use controls::{
     Button, CheckState, Checkbox, CircularProgress, ContextMenuItem, DataTable, FlatTreeRow,
@@ -39,3 +40,7 @@ pub use surface_app::{
     WidgetSurfaceApp, WidgetSurfaceBridge, WidgetSurfaceQueue,
 };
 pub use test_seam::UiTestHarness;
+pub use theme::{
+    SystemColorScheme, ThemeMode, ThemeState, ThemeTokens, current_theme_tokens, set_custom_theme,
+    set_system_color_scheme, set_theme_mode, theme_signal,
+};

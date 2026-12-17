@@ -1,4 +1,4 @@
-<p>
+<p style="text-align: center;">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/assets/brand/ironside-logo-dark.svg">
     <source media="(prefers-color-scheme: light)" srcset="docs/assets/brand/ironside-logo-light.svg">

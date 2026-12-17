@@ -9,18 +9,12 @@ use ironside_core::component::{
 use ironside_core::geometry::Insets;
 use ironside_core::semantic::{SemanticKey, SemanticRole, SemanticState};
 use ironside_core::style::{
-    Border, BorderStyle, Color, CursorShape, FlexAlign, FlexDirection, FlexLayout, LayoutMode,
-    StateStyle, Style,
+    Border, BorderStyle, CursorShape, FlexAlign, FlexDirection, FlexLayout, LayoutMode, StateStyle,
+    Style,
 };
 use ironside_reactivity::Signal;
 
-const BG_BUTTON: Color = Color::rgb(59, 130, 246);
-const BG_BUTTON_HOVER: Color = Color::rgb(37, 99, 235);
-const BG_BUTTON_ACTIVE: Color = Color::rgb(29, 78, 216);
-const BG_DISABLED: Color = Color::rgb(71, 85, 105);
-const BG_CONTROL: Color = Color::rgb(30, 41, 59);
-const BORDER_CONTROL: Color = Color::rgb(100, 116, 139);
-const ACCENT: Color = Color::rgb(59, 130, 246);
+use crate::theme::current_theme_tokens;
 
 type ClickCallback = Rc<dyn Fn()>;
 type BoolCallback = Rc<dyn Fn(bool)>;
@@ -95,14 +89,15 @@ impl Component for Button {
             }
         });
 
+        let tokens = current_theme_tokens();
         let mut base = Style {
             padding: Some(Insets::new(6.0, 12.0, 6.0, 12.0)),
             background_color: Some(if self.disabled {
-                BG_DISABLED
+                tokens.disabled_bg
             } else {
-                BG_BUTTON
+                tokens.accent_primary
             }),
-            color: Some(Color::white()),
+            color: Some(tokens.text_on_accent),
             corner_radius: Some(6.0),
             cursor: Some(if self.disabled {
                 CursorShape::NotAllowed
@@ -111,11 +106,11 @@ impl Component for Button {
             }),
             states: Some(Box::new(StateStyle {
                 hovered: Style {
-                    background_color: Some(BG_BUTTON_HOVER),
+                    background_color: Some(tokens.accent_hover),
                     ..Style::empty()
                 },
                 pressed: Style {
-                    background_color: Some(BG_BUTTON_ACTIVE),
+                    background_color: Some(tokens.accent_active),
                     ..Style::empty()
                 },
                 ..StateStyle::default()
@@ -129,7 +124,7 @@ impl Component for Button {
         let mut node =
             WidgetNode::container(vec![WidgetNode::text(self.label.clone()).with_style(
                 Style {
-                    color: Some(Color::white()),
+                    color: Some(tokens.text_on_accent),
                     ..Style::empty()
                 },
             )])
@@ -216,20 +211,29 @@ impl Component for Checkbox {
             }
         });
 
+        let tokens = current_theme_tokens();
         let is_checked = self.checked.get();
         let indicator = if is_checked { "[x]" } else { "[ ]" };
         let mut node = WidgetNode::container(vec![
             WidgetNode::text(format!("{indicator} {}", self.label)).with_style(Style {
-                color: Some(Color::white()),
+                color: Some(if is_checked {
+                    tokens.text_on_accent
+                } else {
+                    tokens.text_primary
+                }),
                 ..Style::empty()
             }),
         ])
         .with_style(Style {
             padding: Some(Insets::new(4.0, 8.0, 4.0, 8.0)),
-            background_color: Some(if is_checked { ACCENT } else { BG_CONTROL }),
+            background_color: Some(if is_checked {
+                tokens.accent_primary
+            } else {
+                tokens.surface_control
+            }),
             border: Some(Border {
                 width: 1.0,
-                color: BORDER_CONTROL,
+                color: tokens.border_normal,
                 style: BorderStyle::Solid,
             }),
             corner_radius: Some(4.0),
@@ -331,17 +335,26 @@ impl Component for RadioItem {
             }
         });
 
+        let tokens = current_theme_tokens();
         let is_selected = self.selected.get() == self.option.value;
         let mark = if is_selected { "(o)" } else { "( )" };
         let mut node = WidgetNode::container(vec![
             WidgetNode::text(format!("{mark} {}", self.option.label)).with_style(Style {
-                color: Some(Color::white()),
+                color: Some(if is_selected {
+                    tokens.text_on_accent
+                } else {
+                    tokens.text_primary
+                }),
                 ..Style::empty()
             }),
         ])
         .with_style(Style {
             padding: Some(Insets::new(4.0, 8.0, 4.0, 8.0)),
-            background_color: Some(if is_selected { ACCENT } else { BG_CONTROL }),
+            background_color: Some(if is_selected {
+                tokens.accent_primary
+            } else {
+                tokens.surface_control
+            }),
             corner_radius: Some(4.0),
             cursor: Some(CursorShape::Pointer),
             ..Style::default()

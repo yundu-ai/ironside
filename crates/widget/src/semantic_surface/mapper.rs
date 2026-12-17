@@ -7,12 +7,11 @@ use ironside_core::style::{
 };
 
 use crate::controls::ProgressBar;
+use crate::theme::current_theme_tokens;
 
+use super::SemanticViewContext;
 use super::media_widgets::{map_audio_or_track_node, map_vector_graphic_node, map_video_node};
 use super::widgets::{SemanticActionButton, SemanticCheckbox, SemanticTextInput};
-use super::{
-    BG_PANEL, BORDER_NORMAL, FG_MUTED, FG_PRIMARY, FG_TITLE, FG_WARN, SemanticViewContext,
-};
 
 pub(super) fn map_semantic_node(node: &SemanticNode, ctx: &SemanticViewContext) -> WidgetNode {
     let widget = if let Some(override_fn) = ctx.override_for(&node.key) {
@@ -26,6 +25,13 @@ pub(super) fn map_semantic_node(node: &SemanticNode, ctx: &SemanticViewContext) 
 fn map_default_semantic_node(node: &SemanticNode, ctx: &SemanticViewContext) -> WidgetNode {
     let snap = ctx.snapshot();
     let m = ctx.metrics();
+    let tokens = current_theme_tokens();
+    let bg_panel = tokens.surface_panel;
+    let border_normal = tokens.border_normal;
+    let fg_muted = tokens.text_muted;
+    let fg_primary = tokens.text_primary;
+    let fg_title = tokens.text_title;
+    let fg_warn = tokens.status_warning;
     let render_children = || -> Vec<WidgetNode> {
         node.children
             .iter()
@@ -81,7 +87,7 @@ fn map_default_semantic_node(node: &SemanticNode, ctx: &SemanticViewContext) -> 
             let mut children = render_children();
             if children.is_empty() {
                 children.push(WidgetNode::text("(空)").with_style(Style {
-                    color: Some(FG_MUTED),
+                    color: Some(fg_muted),
                     font_size: Some(m.font_size),
                     ..Style::empty()
                 }));
@@ -97,11 +103,11 @@ fn map_default_semantic_node(node: &SemanticNode, ctx: &SemanticViewContext) -> 
                 min_height: Some(m.input_height),
                 padding: Some(Insets::all(m.padding)),
                 overflow: Some(Overflow::Auto),
-                background_color: Some(BG_PANEL),
+                background_color: Some(bg_panel),
                 corner_radius: Some(m.corner_radius),
                 border: Some(Border {
                     width: 1.0,
-                    color: BORDER_NORMAL,
+                    color: border_normal,
                     style: BorderStyle::Solid,
                 }),
                 ..Style::empty()
@@ -117,11 +123,11 @@ fn map_default_semantic_node(node: &SemanticNode, ctx: &SemanticViewContext) -> 
                     ..GridLayout::default()
                 })),
                 padding: Some(Insets::all(m.padding)),
-                background_color: Some(BG_PANEL),
+                background_color: Some(bg_panel),
                 corner_radius: Some(m.corner_radius),
                 border: Some(Border {
                     width: 1.0,
-                    color: BORDER_NORMAL,
+                    color: border_normal,
                     style: BorderStyle::Solid,
                 }),
                 ..Style::empty()
@@ -145,7 +151,7 @@ fn map_default_semantic_node(node: &SemanticNode, ctx: &SemanticViewContext) -> 
             let mut body = Vec::new();
             if let Some(title) = &node.label {
                 body.push(WidgetNode::text(title.clone()).with_style(Style {
-                    color: Some(FG_TITLE),
+                    color: Some(fg_title),
                     font_size: Some(m.title_font_size),
                     ..Style::empty()
                 }));
@@ -159,11 +165,11 @@ fn map_default_semantic_node(node: &SemanticNode, ctx: &SemanticViewContext) -> 
                     gap: m.gap,
                 })),
                 padding: Some(Insets::all(m.padding.max(8.0))),
-                background_color: Some(BG_PANEL),
+                background_color: Some(bg_panel),
                 corner_radius: Some(m.corner_radius),
                 border: Some(Border {
                     width: 1.0,
-                    color: BORDER_NORMAL,
+                    color: border_normal,
                     style: BorderStyle::Solid,
                 }),
                 ..Style::empty()
@@ -174,7 +180,7 @@ fn map_default_semantic_node(node: &SemanticNode, ctx: &SemanticViewContext) -> 
             let mut body = Vec::new();
             if let Some(title) = &node.label {
                 body.push(WidgetNode::text(title.clone()).with_style(Style {
-                    color: Some(FG_TITLE),
+                    color: Some(fg_title),
                     font_size: Some(m.font_size),
                     ..Style::empty()
                 }));
@@ -188,11 +194,11 @@ fn map_default_semantic_node(node: &SemanticNode, ctx: &SemanticViewContext) -> 
                     gap: m.gap,
                 })),
                 padding: Some(Insets::all(m.padding.max(4.0))),
-                background_color: Some(BG_PANEL),
+                background_color: Some(bg_panel),
                 corner_radius: Some(m.corner_radius),
                 border: Some(Border {
                     width: 1.0,
-                    color: BORDER_NORMAL,
+                    color: border_normal,
                     style: BorderStyle::Solid,
                 }),
                 ..Style::empty()
@@ -202,17 +208,17 @@ fn map_default_semantic_node(node: &SemanticNode, ctx: &SemanticViewContext) -> 
         SemanticRole::Tooltip => {
             let text = format_node_text(node);
             let tip = WidgetNode::container(vec![WidgetNode::text(text).with_style(Style {
-                color: Some(FG_PRIMARY),
+                color: Some(fg_primary),
                 font_size: Some(m.font_size),
                 ..Style::empty()
             })])
             .with_style(Style {
                 padding: Some(Insets::all(m.padding.max(4.0))),
-                background_color: Some(BG_PANEL),
+                background_color: Some(bg_panel),
                 corner_radius: Some(m.corner_radius),
                 border: Some(Border {
                     width: 1.0,
-                    color: BORDER_NORMAL,
+                    color: border_normal,
                     style: BorderStyle::Solid,
                 }),
                 ..Style::empty()
@@ -224,7 +230,7 @@ fn map_default_semantic_node(node: &SemanticNode, ctx: &SemanticViewContext) -> 
             if children.is_empty() {
                 let text = format_node_text(node);
                 WidgetNode::text(text).with_style(Style {
-                    color: Some(FG_PRIMARY),
+                    color: Some(fg_primary),
                     font_size: Some(m.font_size),
                     height: Some(m.row_height),
                     ..Style::empty()
@@ -245,7 +251,7 @@ fn map_default_semantic_node(node: &SemanticNode, ctx: &SemanticViewContext) -> 
         SemanticRole::Heading => {
             let text = format_node_text(node);
             WidgetNode::text(text).with_style(Style {
-                color: Some(FG_TITLE),
+                color: Some(fg_title),
                 font_size: Some(m.title_font_size),
                 height: Some(m.row_height),
                 ..Style::empty()
@@ -254,7 +260,7 @@ fn map_default_semantic_node(node: &SemanticNode, ctx: &SemanticViewContext) -> 
         SemanticRole::Status | SemanticRole::Alert => {
             let text = format_node_text(node);
             WidgetNode::text(text).with_style(Style {
-                color: Some(FG_WARN),
+                color: Some(fg_warn),
                 font_size: Some(m.font_size),
                 height: Some(m.row_height),
                 ..Style::empty()
@@ -300,7 +306,7 @@ fn map_default_semantic_node(node: &SemanticNode, ctx: &SemanticViewContext) -> 
             let children = render_children();
             if children.is_empty() {
                 WidgetNode::text(text).with_style(Style {
-                    color: Some(FG_PRIMARY),
+                    color: Some(fg_primary),
                     font_size: Some(m.font_size),
                     ..Style::empty()
                 })
@@ -308,7 +314,7 @@ fn map_default_semantic_node(node: &SemanticNode, ctx: &SemanticViewContext) -> 
                 let mut all = Vec::with_capacity(children.len() + 1);
                 if !text.is_empty() {
                     all.push(WidgetNode::text(text).with_style(Style {
-                        color: Some(FG_PRIMARY),
+                        color: Some(fg_primary),
                         font_size: Some(m.font_size),
                         ..Style::empty()
                     }));

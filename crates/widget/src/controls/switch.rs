@@ -8,11 +8,10 @@ use ironside_core::component::{
 };
 use ironside_core::geometry::Insets;
 use ironside_core::semantic::{SemanticKey, SemanticRole, SemanticState};
-use ironside_core::style::{Color, CursorShape, Style};
+use ironside_core::style::{CursorShape, Style};
 use ironside_reactivity::Signal;
 
-const BG_OFF: Color = Color::rgb(30, 41, 59);
-const BG_ON: Color = Color::rgb(34, 197, 94);
+use crate::theme::current_theme_tokens;
 
 type BoolCallback = Rc<dyn Fn(bool)>;
 
@@ -83,17 +82,26 @@ impl Component for Switch {
             }
         });
 
+        let tokens = current_theme_tokens();
         let is_on = self.checked.get();
         let pill = if is_on { "[ON]" } else { "[OFF]" };
         let mut node = WidgetNode::container(vec![
             WidgetNode::text(format!("{} {pill}", self.label)).with_style(Style {
-                color: Some(Color::white()),
+                color: Some(if is_on {
+                    tokens.text_on_accent
+                } else {
+                    tokens.text_primary
+                }),
                 ..Style::empty()
             }),
         ])
         .with_style(Style {
             padding: Some(Insets::new(4.0, 10.0, 4.0, 10.0)),
-            background_color: Some(if is_on { BG_ON } else { BG_OFF }),
+            background_color: Some(if is_on {
+                tokens.status_success
+            } else {
+                tokens.surface_control
+            }),
             corner_radius: Some(12.0),
             cursor: Some(CursorShape::Pointer),
             ..Style::default()
