@@ -62,6 +62,7 @@ impl LayoutTree {
             }
             WidgetKind::Container
             | WidgetKind::Text(_)
+            | WidgetKind::RichText(_)
             | WidgetKind::Placeholder { .. }
             | WidgetKind::Image { .. }
             | WidgetKind::VectorGraphic(_) => {

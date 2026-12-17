@@ -9,7 +9,7 @@ use ironside_core::widget::{Widget, WidgetKind, WidgetTree};
 
 use crate::runtime::{OverlayEntry, Runtime};
 
-use super::text::{DEFAULT_FONT_SIZE, MonospaceTextMeasurer, truncate_with_ellipsis};
+use super::text::{DEFAULT_FONT_SIZE, MonospaceTextMeasurer, TextMeasurer, truncate_with_ellipsis};
 use super::tree::LayoutTree;
 
 /// Translates a `WidgetTree` and computed `LayoutTree` into a backend-agnostic `RenderScene`.
@@ -207,6 +207,62 @@ impl<F: Fn(WidgetId) -> WidgetInteractionState, S: Fn(WidgetId) -> (f32, f32)> B
                     }
                 } else {
                     self.visit_children(widget);
+                }
+            }
+            WidgetKind::RichText(spans) => {
+                let Some(geom) = self.layout.geometry(widget.id()) else {
+                    return;
+                };
+                let rect = self.shifted_rect(geom.rect);
+                let resolved = self.effective_style(widget);
+                let style = resolved.as_deref();
+                emit_rect_if_visible(self.scene, rect, style);
+
+                let base_color = style.and_then(|s| s.color).unwrap_or(Color::black());
+                let base_font_size = sanitize_font_size(style);
+                let padding = style.and_then(|s| s.padding);
+                let mut cursor_x = rect.x + padding.map_or(0.0, |p| p.left);
+                let text_y = rect.y + padding.map_or(0.0, |p| p.top);
+                let measurer = MonospaceTextMeasurer::default();
+
+                for span in spans {
+                    if span.text.is_empty() {
+                        continue;
+                    }
+                    let font_size = span
+                        .style
+                        .font_size
+                        .filter(|s| s.is_finite() && *s > 0.0)
+                        .unwrap_or(base_font_size);
+                    let color = span.style.color.unwrap_or(base_color);
+                    let mut span_style = Style {
+                        font_size: Some(font_size),
+                        ..Style::default()
+                    };
+                    if span.style.monospace {
+                        span_style.font_family = Some("monospace".to_string());
+                    }
+                    let span_size = measurer.measure(&span.text, Some(&span_style), None);
+                    let bold_factor = if span.style.bold { 1.05 } else { 1.0 };
+                    let advance = span_size.width * bold_factor;
+
+                    if let Some(bg) = span.style.background_color
+                        && bg.a > 0
+                    {
+                        self.scene.add_draw_call(DrawCall::Rectangle {
+                            rect: Rect::new(cursor_x, text_y, advance, span_size.height),
+                            color: bg,
+                            corner_radius: 2.0,
+                            border: None,
+                        });
+                    }
+                    self.scene.add_draw_call(DrawCall::Text {
+                        text: span.text.clone(),
+                        position: Point::new(cursor_x, text_y),
+                        color,
+                        font_size,
+                    });
+                    cursor_x += advance;
                 }
             }
             WidgetKind::Text(text) => {

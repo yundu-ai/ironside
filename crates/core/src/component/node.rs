@@ -1,6 +1,7 @@
 use std::fmt;
 use std::sync::Arc;
 
+use crate::rich_text::TextSpan;
 use crate::scene::ImageId;
 use crate::semantic::VectorGraphicData;
 use crate::style::Style;
@@ -16,6 +17,11 @@ pub enum WidgetNode {
     Empty,
     Text {
         text: String,
+        style: Option<Style>,
+        semantics: Option<Box<WidgetSemantics>>,
+    },
+    RichText {
+        spans: Vec<TextSpan>,
         style: Option<Style>,
         semantics: Option<Box<WidgetSemantics>>,
     },
@@ -63,6 +69,14 @@ impl WidgetNode {
     pub fn text(text: impl Into<String>) -> Self {
         Self::Text {
             text: text.into(),
+            style: None,
+            semantics: None,
+        }
+    }
+
+    pub fn rich_text(spans: Vec<TextSpan>) -> Self {
+        Self::RichText {
+            spans,
             style: None,
             semantics: None,
         }
@@ -142,6 +156,7 @@ impl WidgetNode {
         match &mut self {
             Self::Empty => {}
             Self::Text { style: slot, .. }
+            | Self::RichText { style: slot, .. }
             | Self::Container { style: slot, .. }
             | Self::Placeholder { style: slot, .. }
             | Self::Image { style: slot, .. }
@@ -159,6 +174,9 @@ impl WidgetNode {
         match &mut self {
             Self::Empty => {}
             Self::Text {
+                semantics: slot, ..
+            }
+            | Self::RichText {
                 semantics: slot, ..
             }
             | Self::Container {
@@ -197,6 +215,16 @@ impl fmt::Debug for WidgetNode {
             } => f
                 .debug_struct("Text")
                 .field("text", text)
+                .field("style", style)
+                .field("semantics", semantics)
+                .finish(),
+            Self::RichText {
+                spans,
+                style,
+                semantics,
+            } => f
+                .debug_struct("RichText")
+                .field("spans", spans)
                 .field("style", style)
                 .field("semantics", semantics)
                 .finish(),

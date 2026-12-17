@@ -1,5 +1,6 @@
 use std::cmp::Reverse;
 
+use ironside_core::rich_text::rich_text_plain;
 use ironside_core::types::WidgetId;
 use ironside_core::widget::{Widget, WidgetChanges, WidgetKind, WidgetTree};
 
@@ -133,6 +134,7 @@ impl LayoutTree {
                     );
                 }
                 WidgetKind::Text(_)
+                | WidgetKind::RichText(_)
                 | WidgetKind::Placeholder { .. }
                 | WidgetKind::Image { .. }
                 | WidgetKind::VectorGraphic(_)
@@ -143,6 +145,13 @@ impl LayoutTree {
                     match widget.kind() {
                         WidgetKind::Text(content) => {
                             self.upsert_leaf(id, widget.style().cloned(), Some(content.clone()));
+                        }
+                        WidgetKind::RichText(spans) => {
+                            self.upsert_leaf(
+                                id,
+                                widget.style().cloned(),
+                                Some(rich_text_plain(spans)),
+                            );
                         }
                         WidgetKind::Placeholder { .. }
                         | WidgetKind::Image { .. }
@@ -210,6 +219,9 @@ impl LayoutTree {
             WidgetKind::Text(content) => {
                 self.upsert_leaf(id, style, Some(content.clone()));
             }
+            WidgetKind::RichText(spans) => {
+                self.upsert_leaf(id, style, Some(rich_text_plain(spans)));
+            }
             WidgetKind::Placeholder { .. }
             | WidgetKind::Image { .. }
             | WidgetKind::VectorGraphic(_) => {
@@ -236,6 +248,7 @@ pub(crate) fn resolve_layout_target(tree: &WidgetTree, start_id: WidgetId) -> Op
             WidgetKind::Empty | WidgetKind::Overlay(_) => return None,
             WidgetKind::Container
             | WidgetKind::Text(_)
+            | WidgetKind::RichText(_)
             | WidgetKind::Placeholder { .. }
             | WidgetKind::Image { .. }
             | WidgetKind::VectorGraphic(_) => {
@@ -266,6 +279,7 @@ fn nearest_concrete_ancestor(tree: &WidgetTree, id: WidgetId) -> Option<WidgetId
             WidgetKind::Container
             | WidgetKind::Overlay(_)
             | WidgetKind::Text(_)
+            | WidgetKind::RichText(_)
             | WidgetKind::Placeholder { .. }
             | WidgetKind::Image { .. }
             | WidgetKind::VectorGraphic(_) => {
@@ -382,6 +396,7 @@ fn collect_widget_tree(
             postorder_concrete.push(id);
         }
         WidgetKind::Text(_)
+        | WidgetKind::RichText(_)
         | WidgetKind::Placeholder { .. }
         | WidgetKind::Image { .. }
         | WidgetKind::VectorGraphic(_) => {

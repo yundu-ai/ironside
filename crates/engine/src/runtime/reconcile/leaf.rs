@@ -27,6 +27,13 @@ pub(super) fn build_leaf_widget(
         } => Widget::new(id, parent, WidgetKind::Text(text), Vec::new())
             .with_style(merge_styles(style, outer_style))
             .with_semantics(semantics),
+        WidgetNode::RichText {
+            spans,
+            style,
+            semantics,
+        } => Widget::new(id, parent, WidgetKind::RichText(spans), Vec::new())
+            .with_style(merge_styles(style, outer_style))
+            .with_semantics(semantics),
         WidgetNode::Placeholder {
             key,
             style,
@@ -67,6 +74,7 @@ pub(super) fn inline_kind_matches(old_kind: &WidgetKind, new_node: &WidgetNode) 
         (old_kind, new_node),
         (WidgetKind::Empty, WidgetNode::Empty)
             | (WidgetKind::Text(_), WidgetNode::Text { .. })
+            | (WidgetKind::RichText(_), WidgetNode::RichText { .. })
             | (WidgetKind::Image { .. }, WidgetNode::Image { .. })
             | (
                 WidgetKind::VectorGraphic(_),

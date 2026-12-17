@@ -1,6 +1,7 @@
 use std::sync::Arc;
 
 use crate::component::{OverlaySpec, WidgetSemantics};
+use crate::rich_text::TextSpan;
 use crate::scene::ImageId;
 use crate::semantic::VectorGraphicData;
 use crate::style::Style;
@@ -10,6 +11,7 @@ use crate::types::WidgetId;
 pub enum WidgetKind {
     Empty,
     Text(String),
+    RichText(Vec<TextSpan>),
     Container,
     Placeholder {
         key: String,

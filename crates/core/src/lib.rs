@@ -6,6 +6,7 @@ pub mod agent;
 pub mod component;
 pub mod geometry;
 pub mod render;
+pub mod rich_text;
 pub mod scene;
 pub mod semantic;
 pub mod style;

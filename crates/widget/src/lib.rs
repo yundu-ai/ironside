@@ -5,10 +5,12 @@ pub mod semantic_surface;
 pub mod surface_app;
 
 pub use controls::{
-    CircularProgress, ProgressBar, ProgressSegment, SegmentedProgressBar, TextInput, TextInputMode,
-    VirtualList, VirtualListSource, max_scroll_offset, visible_row_range,
+    CircularProgress, ProgressBar, ProgressSegment, SegmentedProgressBar, SelectableText,
+    TextInput, TextInputMode, TextSelectionState, VirtualList, VirtualListSource,
+    max_scroll_offset, visible_row_range,
 };
 pub use ironside_core::component::{WidgetNode, WidgetSemantics};
+pub use ironside_core::rich_text::{TextSpan, TextSpanStyle, rich_text_plain};
 pub use ironside_widget_macros;
 pub use ironside_widget_macros::ui;
 
