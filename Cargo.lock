@@ -2390,7 +2390,7 @@ checksum = "007d6e6b91097094791302ccc6cd0588e0700ddac5c6829035bcd71eff4dc433"
 
 [[package]]
 name = "ironside-core"
-version = "0.4.0"
+version = "0.5.0"
 dependencies = [
  "proptest",
  "schemars",
@@ -2400,7 +2400,7 @@ dependencies = [
 
 [[package]]
 name = "ironside-engine"
-version = "0.4.0"
+version = "0.5.0"
 dependencies = [
  "ironside-core",
  "ironside-kernel",
@@ -2414,7 +2414,7 @@ dependencies = [
 
 [[package]]
 name = "ironside-kernel"
-version = "0.4.0"
+version = "0.5.0"
 dependencies = [
  "ironside-core",
  "json-patch",
@@ -2426,7 +2426,7 @@ dependencies = [
 
 [[package]]
 name = "ironside-platform"
-version = "0.4.0"
+version = "0.5.0"
 dependencies = [
  "accesskit",
  "accesskit_winit",
@@ -2446,7 +2446,7 @@ dependencies = [
 
 [[package]]
 name = "ironside-plugins"
-version = "0.4.0"
+version = "0.5.0"
 dependencies = [
  "ironside-core",
  "semver",
@@ -2462,7 +2462,7 @@ dependencies = [
 
 [[package]]
 name = "ironside-protocol"
-version = "0.4.0"
+version = "0.5.0"
 dependencies = [
  "axum",
  "clap",
@@ -2486,14 +2486,14 @@ dependencies = [
 
 [[package]]
 name = "ironside-reactivity"
-version = "0.4.0"
+version = "0.5.0"
 dependencies = [
  "proptest",
 ]
 
 [[package]]
 name = "ironside-render-gpu"
-version = "0.4.0"
+version = "0.5.0"
 dependencies = [
  "bytemuck",
  "cosmic-text",
@@ -2507,7 +2507,7 @@ dependencies = [
 
 [[package]]
 name = "ironside-render-terminal"
-version = "0.4.0"
+version = "0.5.0"
 dependencies = [
  "crossterm",
  "ironside-core",
@@ -2518,7 +2518,7 @@ dependencies = [
 
 [[package]]
 name = "ironside-ui"
-version = "0.4.0"
+version = "0.5.0"
 dependencies = [
  "arboard",
  "ironside-core",
@@ -2548,7 +2548,7 @@ dependencies = [
 
 [[package]]
 name = "ironside-widget"
-version = "0.4.0"
+version = "0.5.0"
 dependencies = [
  "ironside-core",
  "ironside-engine",
@@ -2560,7 +2560,7 @@ dependencies = [
 
 [[package]]
 name = "ironside-widget-macros"
-version = "0.4.0"
+version = "0.5.0"
 dependencies = [
  "proc-macro2",
  "quote",
@@ -2569,7 +2569,7 @@ dependencies = [
 
 [[package]]
 name = "ironside-xtask"
-version = "0.4.0"
+version = "0.5.0"
 
 [[package]]
 name = "is_terminal_polyfill"
