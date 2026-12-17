@@ -11,6 +11,7 @@ mod reconcile;
 mod runtime;
 pub(crate) mod scroll;
 mod semantic_projection;
+mod transition;
 
 pub use change::{ChangeSubscription, WidgetChanges};
 pub use clock::{DoubleClickConfig, TimerId};
@@ -25,3 +26,4 @@ pub use keymap::{EditCommand, Keymap, MemoryClipboard};
 pub use runtime::Runtime;
 pub use scroll::ScrollOffset;
 pub use semantic_projection::project_widget_tree_to_semantic_tree;
+pub use transition::{Easing, TransitionSpec, lerp_color, lerp_f32};

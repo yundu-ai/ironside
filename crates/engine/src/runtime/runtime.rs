@@ -19,6 +19,7 @@ use super::keymap::{Keymap, MemoryClipboard};
 use super::pointer::PointerTracker;
 use super::reconcile::{BuiltComponent, MountedEntry, Reconciler};
 use super::scroll::ScrollOffset;
+use super::transition::TransitionManager;
 
 pub struct Runtime {
     id_generator: IdGenerator,
@@ -33,6 +34,7 @@ pub struct Runtime {
     pub(super) clipboard: Arc<dyn Clipboard>,
     pub(super) keymap: Keymap,
     pub(super) scroll_offsets: WidgetMap<ScrollOffset>,
+    pub(super) transitions: TransitionManager,
 }
 
 impl Runtime {
@@ -50,6 +52,7 @@ impl Runtime {
             clipboard: Arc::new(MemoryClipboard::new()),
             keymap: Keymap::default(),
             scroll_offsets: WidgetMap::default(),
+            transitions: TransitionManager::default(),
         }
     }
 
@@ -72,6 +75,7 @@ impl Runtime {
         self.pointer.clear();
         self.clock.clear();
         self.scroll_offsets.clear();
+        self.transitions.clear();
         let mut unmounted = Vec::new();
         if let Some(tree) = self.widget_tree.take() {
             self.collect_unmounted_postorder(&tree, tree.root_id(), &mut unmounted);
@@ -118,6 +122,7 @@ impl Runtime {
         self.adapter.remove_widget(id);
         self.pointer.remove_widget(id);
         self.scroll_offsets.remove(&id);
+        self.transitions.remove_widget(id);
         if self.focused_widget == Some(id) {
             self.focused_widget = None;
         }

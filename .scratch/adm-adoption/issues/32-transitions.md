@@ -6,11 +6,16 @@
 
 **Blocked by:** 09, 30
 
-**Status:** ready-for-agent
+**Status:** done
 
-- [ ] 颜色、尺寸、透明度插值与缓动
-- [ ] 动画期间按 `next_deadline` 驱动重绘，结束后停止
-- [ ] 离线测试：推进时钟断言中间帧
-- [ ] 全量门禁通过（`.agents/rules/ironside-architecture.md` 第 3 节，含 Linux/Windows 交叉 clippy；工单 41 完成后还包括 ADR-0018 的 wasm clippy；0 warning）
+- [x] 颜色、尺寸、透明度插值与缓动（`Easing::{Linear, EaseIn, EaseOut, EaseInOut}`、`lerp_f32`、`lerp_color`）
+- [x] 动画期间按 `next_deadline` 驱动重绘，结束后停止
+- [x] 离线测试：推进时钟断言中间帧
+- [x] 全量门禁通过（`.agents/rules/ironside-architecture.md` 第 3 节，含 Linux/Windows 交叉 clippy；工单 41 完成后还包括 ADR-0018 的 wasm clippy；0 warning）
 
 ## Comments
+
+### 2026-12-17 完成记录
+- 新增 `crates/engine/src/runtime/transition.rs`：`Easing`、`TransitionSpec`、`lerp_f32`、`lerp_color` 与 `TransitionManager`，完全基于 Sans-I/O 运行时时钟推进（零线程、零系统时间调用）。
+- `Runtime::next_deadline()` 自动合并定时器与活跃过渡动画的 16ms 帧截止时间，动画全部完成后返回 `None` 停止重绘。
+- 新增离线测试 `crates/engine/tests/transitions.rs`。

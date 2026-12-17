@@ -171,11 +171,20 @@ impl super::Runtime {
     }
 
     pub fn next_deadline(&self) -> Option<Duration> {
-        self.clock.next_deadline()
+        let timer_dl = self.clock.next_deadline();
+        let trans_dl = self.transitions.next_deadline(self.clock.now());
+        match (timer_dl, trans_dl) {
+            (Some(a), Some(b)) => Some(a.min(b)),
+            (Some(a), None) => Some(a),
+            (None, Some(b)) => Some(b),
+            (None, None) => None,
+        }
     }
 
     pub fn advance_time(&mut self, now: Duration) -> usize {
-        self.clock.advance_to(now)
+        let timers = self.clock.advance_to(now);
+        let transitions = self.transitions.advance_to(self.clock.now());
+        timers + transitions
     }
 
     pub fn schedule_timer(
