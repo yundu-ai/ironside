@@ -4,7 +4,23 @@ pub mod controls;
 pub mod semantic_surface;
 pub mod surface_app;
 
+pub use ironside_core::component::{WidgetNode, WidgetSemantics};
 pub use ironside_widget_macros;
+pub use ironside_widget_macros::ui;
+
+/// Compile-fail verification for `ui!` macro diagnostics (no external trybuild dependency needed):
+///
+/// ```compile_fail
+/// use ironside_widget::ui;
+/// let _ = ui! { unknown_tag {} };
+/// ```
+///
+/// ```compile_fail
+/// use ironside_widget::ui;
+/// let _ = ui! { text("hello") { bogus_attr: 1 } };
+/// ```
+#[doc(hidden)]
+pub mod __macro_compile_fail_doctests {}
 pub use semantic_surface::{
     KernelSurface, KernelSurfaceSync, SemanticRenderMetrics, SemanticViewContext,
     ViewOverrideRegistry,
