@@ -23,6 +23,7 @@ mod tests {
 
     use super::*;
 
+    #[cfg(not(target_arch = "wasm32"))]
     #[test]
     fn test_gpu_renderer_headless_creation() {
         let renderer = GpuRenderer::new_headless().expect("headless wgpu adapter available");
