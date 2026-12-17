@@ -2,6 +2,7 @@ mod compute;
 
 use std::hash::BuildHasherDefault;
 
+use ironside_core::component::OverlaySpec;
 use ironside_core::geometry::Rect;
 use ironside_core::style::Style;
 use ironside_core::types::WidgetId;
@@ -69,6 +70,13 @@ pub(super) struct NodeEntry {
     pub(super) parent_is_stack: bool,
 }
 
+#[derive(Debug, Clone)]
+pub(crate) struct OverlayLayoutRoot {
+    pub(crate) widget_id: WidgetId,
+    pub(crate) parent_id: Option<WidgetId>,
+    pub(crate) spec: OverlaySpec,
+}
+
 /// Taffy-backed layout tree producing global logical-coordinate `ComputedGeometry` and subtree
 /// bounds for each reachable `WidgetId`.
 pub struct LayoutTree {
@@ -77,6 +85,7 @@ pub struct LayoutTree {
     pub(super) text_nodes: WidgetSet,
     pub(super) computed: WidgetMap<ComputedEntry>,
     pub(crate) transparent_aliases: WidgetMap<WidgetId>,
+    pub(crate) overlay_roots: Vec<OverlayLayoutRoot>,
     pub(super) root: Option<WidgetId>,
     pub(super) constrained_root: Option<WidgetId>,
     pub(super) last_measurer_fingerprint: Option<u64>,
@@ -98,6 +107,7 @@ impl LayoutTree {
             text_nodes: WidgetSet::default(),
             computed: WidgetMap::default(),
             transparent_aliases: WidgetMap::default(),
+            overlay_roots: Vec::new(),
             root: None,
             constrained_root: None,
             last_measurer_fingerprint: None,

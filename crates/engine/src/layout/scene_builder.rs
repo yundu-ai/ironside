@@ -7,7 +7,7 @@ use ironside_core::style::{Border, Color, Overflow, Style, TextOverflow, WidgetI
 use ironside_core::types::WidgetId;
 use ironside_core::widget::{Widget, WidgetKind, WidgetTree};
 
-use crate::runtime::Runtime;
+use crate::runtime::{OverlayEntry, Runtime};
 
 use super::text::{DEFAULT_FONT_SIZE, MonospaceTextMeasurer, truncate_with_ellipsis};
 use super::tree::LayoutTree;
@@ -29,12 +29,48 @@ impl SceneBuilder {
         Self::build_with_state_and_scroll(tree, layout, state_for, |_| (0.0, 0.0))
     }
 
-    /// Builds a `RenderScene` resolving both `StateStyle` and scroll container offsets.
+    /// Builds a `RenderScene` resolving both `StateStyle` and scroll container offsets, plus any
+    /// overlays discovered in `layout`.
     pub fn build_with_state_and_scroll(
         tree: &WidgetTree,
         layout: &LayoutTree,
         state_for: impl Fn(WidgetId) -> WidgetInteractionState,
         scroll_for: impl Fn(WidgetId) -> (f32, f32),
+    ) -> RenderScene {
+        let overlay_ids: Vec<WidgetId> = layout.overlay_roots.iter().map(|o| o.widget_id).collect();
+        Self::build_with_state_scroll_and_overlay_ids(
+            tree,
+            layout,
+            state_for,
+            scroll_for,
+            &overlay_ids,
+        )
+    }
+
+    /// Builds a `RenderScene` outputting the main tree followed by overlays in stack order.
+    pub fn build_with_state_scroll_and_overlays(
+        tree: &WidgetTree,
+        layout: &LayoutTree,
+        state_for: impl Fn(WidgetId) -> WidgetInteractionState,
+        scroll_for: impl Fn(WidgetId) -> (f32, f32),
+        overlays: &[OverlayEntry],
+    ) -> RenderScene {
+        let overlay_ids: Vec<WidgetId> = overlays.iter().map(|o| o.widget_id).collect();
+        Self::build_with_state_scroll_and_overlay_ids(
+            tree,
+            layout,
+            state_for,
+            scroll_for,
+            &overlay_ids,
+        )
+    }
+
+    fn build_with_state_scroll_and_overlay_ids(
+        tree: &WidgetTree,
+        layout: &LayoutTree,
+        state_for: impl Fn(WidgetId) -> WidgetInteractionState,
+        scroll_for: impl Fn(WidgetId) -> (f32, f32),
+        overlay_ids: &[WidgetId],
     ) -> RenderScene {
         let mut scene = RenderScene::new();
         let mut ctx = BuildCtx {
@@ -46,14 +82,24 @@ impl SceneBuilder {
             scene: &mut scene,
         };
         ctx.visit(tree.root());
+
+        let viewport_rect = layout
+            .geometry(tree.root_id())
+            .map(|g| g.rect)
+            .unwrap_or_else(|| Rect::new(0.0, 0.0, 0.0, 0.0));
+        for &overlay_id in overlay_ids {
+            if let Some(overlay_widget) = tree.get(overlay_id) {
+                ctx.visit_overlay_root(overlay_widget, viewport_rect);
+            }
+        }
         scene
     }
 
-    /// Convenience helper building a `RenderScene` with interaction flags and scroll offsets from
-    /// `runtime`.
+    /// Convenience helper building a `RenderScene` with interaction flags, scroll offsets, and
+    /// overlay stack order from `runtime`.
     pub fn build_for_runtime(runtime: &Runtime, layout: &LayoutTree) -> Option<RenderScene> {
         let tree = runtime.widget_tree()?;
-        Some(Self::build_with_state_and_scroll(
+        Some(Self::build_with_state_scroll_and_overlays(
             tree,
             layout,
             |id| runtime.widget_state(id),
@@ -61,6 +107,7 @@ impl SceneBuilder {
                 let off = runtime.scroll_offset(id);
                 (off.x, off.y)
             },
+            runtime.overlay_stack(),
         ))
     }
 }
@@ -95,9 +142,35 @@ impl<F: Fn(WidgetId) -> WidgetInteractionState, S: Fn(WidgetId) -> (f32, f32)> B
         }
     }
 
+    fn visit_overlay_root(&mut self, widget: &Widget, viewport_rect: Rect<f32>) {
+        let WidgetKind::Overlay(spec) = widget.kind() else {
+            return;
+        };
+        if let Some(backdrop) = spec.backdrop
+            && backdrop.a > 0
+            && viewport_rect.width > 0.0
+            && viewport_rect.height > 0.0
+        {
+            self.scene.add_draw_call(DrawCall::Rectangle {
+                rect: viewport_rect,
+                color: backdrop,
+                corner_radius: 0.0,
+                border: None,
+            });
+        }
+        let prev_offset = self.scroll_offset;
+        self.scroll_offset = (0.0, 0.0);
+        if let Some(geom) = self.layout.geometry(widget.id()) {
+            let resolved = self.effective_style(widget);
+            emit_rect_if_visible(self.scene, geom.rect, resolved.as_deref());
+        }
+        self.visit_children(widget);
+        self.scroll_offset = prev_offset;
+    }
+
     fn visit(&mut self, widget: &Widget) {
         match widget.kind() {
-            WidgetKind::Empty => {}
+            WidgetKind::Empty | WidgetKind::Overlay(_) => {}
             WidgetKind::Component => {
                 self.visit_children(widget);
             }

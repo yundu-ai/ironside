@@ -142,7 +142,7 @@ fn reference_hit_test(
     ) {
         let Some(w) = tree.get(id) else { return };
         match w.kind() {
-            WidgetKind::Empty => {}
+            WidgetKind::Empty | WidgetKind::Overlay(_) => {}
             WidgetKind::Component => {
                 if let Some(&child) = w.children().first() {
                     visit(tree, layout, child, point, clip, out);

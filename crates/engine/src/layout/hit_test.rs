@@ -20,6 +20,26 @@ impl LayoutTree {
         self.hit_test_node(tree, tree.root_id(), point, None, &scroll_for, tree.len())
     }
 
+    /// Hit-tests a specific overlay subtree rooted at `overlay_id` (skipping nested overlays).
+    pub fn hit_test_subtree(
+        &self,
+        tree: &WidgetTree,
+        overlay_id: WidgetId,
+        point: Point<f32>,
+        scroll_for: impl Fn(WidgetId) -> (f32, f32),
+    ) -> Option<WidgetId> {
+        let widget = tree.get(overlay_id)?;
+        for &child_id in widget.children().iter().rev() {
+            if let Some(hit) =
+                self.hit_test_node(tree, child_id, point, None, &scroll_for, tree.len())
+            {
+                return Some(hit);
+            }
+        }
+        let geom = self.computed_entry(overlay_id)?.geometry;
+        rect_contains_half_open(geom.rect, point).then_some(overlay_id)
+    }
+
     fn hit_test_node<F: Fn(WidgetId) -> (f32, f32)>(
         &self,
         tree: &WidgetTree,
@@ -35,7 +55,7 @@ impl LayoutTree {
         let widget = tree.get(id)?;
 
         match widget.kind() {
-            WidgetKind::Empty => None,
+            WidgetKind::Empty | WidgetKind::Overlay(_) => None,
             WidgetKind::Component => {
                 let &child_id = widget.children().first()?;
                 self.hit_test_node(tree, child_id, point, clip, scroll_for, remaining_steps - 1)

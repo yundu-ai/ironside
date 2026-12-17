@@ -2,6 +2,8 @@ use std::path::PathBuf;
 
 use crate::types::WidgetId;
 
+use super::overlay::DismissReason;
+
 /// Controls whether an event continues bubbling to ancestor widgets.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum EventPropagation {
@@ -20,6 +22,7 @@ pub enum Event {
     Ime(ImeEvent),
     ExternalDrop(ExternalDropEvent),
     Focus(FocusEvent),
+    Dismiss(DismissEvent),
     Window(WindowEvent),
 }
 
@@ -33,9 +36,17 @@ impl Event {
             Event::Ime(e) => Some(e.widget_id),
             Event::ExternalDrop(e) => Some(e.widget_id),
             Event::Focus(e) => Some(e.widget_id),
+            Event::Dismiss(e) => Some(e.widget_id),
             Event::Window(_) => None,
         }
     }
+}
+
+/// Overlay dismiss request dispatched to the overlay root widget (ADR-0017 §5).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct DismissEvent {
+    pub widget_id: WidgetId,
+    pub reason: DismissReason,
 }
 
 /// Lifecycle phase of a [`PointerEvent`].

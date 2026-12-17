@@ -6,15 +6,15 @@
 
 **Blocked by:** 09, 13, 15
 
-**Status:** ready-for-agent
+**Status:** done
 
-- [ ] `WidgetNode::Overlay` 与 `OverlaySpec`；协调时移出正常布局流并按打开顺序入栈
-- [ ] 独立布局、按栈顺序绘制、自顶向下 **Hit Test**、模态遮罩阻挡下层、`pass_through`
-- [ ] `Event::Dismiss`（Esc、点击外部），由应用决定是否关闭
-- [ ] 模态焦点锁定与归还
-- [ ] Tooltip 延迟（基于时钟）
-- [ ] 终端按栈顺序绘制到 **CellBuffer**
-- [ ] 离线测试：打开、叠放、关闭、焦点归还与 **RenderScene** 顺序
-- [ ] 全量门禁通过（`.agents/rules/ironside-architecture.md` 第 3 节，含 Linux/Windows 交叉 clippy；工单 41 完成后还包括 ADR-0018 的 wasm clippy；0 warning）
+- [x] `WidgetNode::Overlay` 与 `OverlaySpec`；协调时移出正常布局流并按打开顺序入栈
+- [x] 独立布局、按栈顺序绘制、自顶向下 **Hit Test**、模态遮罩阻挡下层、`pass_through`
+- [x] `Event::Dismiss`（Esc、点击外部），由应用决定是否关闭
+- [x] 模态焦点锁定与归还
+- [x] Tooltip 延迟（基于时钟）
+- [x] 终端按栈顺序绘制到 **CellBuffer**
+- [x] 离线测试：打开、叠放、关闭、焦点归还与 **RenderScene** 顺序
+- [x] 全量门禁通过（`.agents/rules/ironside-architecture.md` 第 3 节，含 Linux/Windows 交叉 clippy；工单 41 完成后还包括 ADR-0018 的 wasm clippy；0 warning）
 
 ## Comments

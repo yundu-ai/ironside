@@ -1,6 +1,6 @@
 use std::sync::Arc;
 
-use crate::component::WidgetSemantics;
+use crate::component::{OverlaySpec, WidgetSemantics};
 use crate::scene::ImageId;
 use crate::semantic::VectorGraphicData;
 use crate::style::Style;
@@ -21,6 +21,8 @@ pub enum WidgetKind {
     VectorGraphic(Arc<VectorGraphicData>),
     /// Component wrapper node whose child is a nested component widget.
     Component,
+    /// Declarative overlay node lifted into the runtime overlay stack.
+    Overlay(OverlaySpec),
 }
 
 #[derive(Debug, Clone, PartialEq)]

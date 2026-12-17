@@ -1,4 +1,8 @@
+mod leaf;
+
 use std::any::TypeId;
+
+use leaf::{build_leaf_widget, inline_kind_matches, merge_styles};
 use std::collections::{HashMap, HashSet, VecDeque};
 
 use ironside_core::component::{BuildContext, Component, EventHandler, WidgetNode};
@@ -158,27 +162,24 @@ impl<'a> Reconciler<'a> {
                 style,
                 semantics,
             } => {
-                let mut child_ids = Vec::with_capacity(children.len());
-                plan.nodes.reserve(children.len());
-                for child in children {
-                    let child_id = match child {
-                        WidgetNode::Component {
-                            component,
-                            key,
-                            style: child_style,
-                            semantics: _,
-                        } => self.build_new_component(component, key, Some(id), child_style, plan),
-                        inline => {
-                            let child_id = self.id_generator.next_widget_id();
-                            self.instantiate_new_node(child_id, Some(id), inline, None, plan);
-                            child_id
-                        }
-                    };
-                    child_ids.push(child_id);
-                }
+                let child_ids = self.instantiate_children(id, children, plan);
                 plan.nodes.insert(
                     id,
                     Widget::new(id, parent, WidgetKind::Container, child_ids)
+                        .with_style(merge_styles(style, outer_style))
+                        .with_semantics(semantics),
+                );
+            }
+            WidgetNode::Overlay {
+                spec,
+                child,
+                style,
+                semantics,
+            } => {
+                let child_ids = self.instantiate_children(id, vec![*child], plan);
+                plan.nodes.insert(
+                    id,
+                    Widget::new(id, parent, WidgetKind::Overlay(spec), child_ids)
                         .with_style(merge_styles(style, outer_style))
                         .with_semantics(semantics),
                 );
@@ -205,6 +206,33 @@ impl<'a> Reconciler<'a> {
         }
     }
 
+    fn instantiate_children(
+        &self,
+        parent_id: WidgetId,
+        children: Vec<WidgetNode>,
+        plan: &mut ReconcilePlan,
+    ) -> Vec<WidgetId> {
+        let mut child_ids = Vec::with_capacity(children.len());
+        plan.nodes.reserve(children.len());
+        for child in children {
+            let child_id = match child {
+                WidgetNode::Component {
+                    component,
+                    key,
+                    style: child_style,
+                    semantics: _,
+                } => self.build_new_component(component, key, Some(parent_id), child_style, plan),
+                inline => {
+                    let child_id = self.id_generator.next_widget_id();
+                    self.instantiate_new_node(child_id, Some(parent_id), inline, None, plan);
+                    child_id
+                }
+            };
+            child_ids.push(child_id);
+        }
+        child_ids
+    }
+
     fn reconcile_node(
         &self,
         id: WidgetId,
@@ -225,6 +253,17 @@ impl<'a> Reconciler<'a> {
             } => {
                 let child_ids = self.reconcile_children(id, old_children, children, plan);
                 Widget::new(id, parent, WidgetKind::Container, child_ids)
+                    .with_style(merge_styles(style, outer_style))
+                    .with_semantics(semantics)
+            }
+            WidgetNode::Overlay {
+                spec,
+                child,
+                style,
+                semantics,
+            } => {
+                let child_ids = self.reconcile_children(id, old_children, vec![*child], plan);
+                Widget::new(id, parent, WidgetKind::Overlay(spec), child_ids)
                     .with_style(merge_styles(style, outer_style))
                     .with_semantics(semantics)
             }
@@ -415,75 +454,4 @@ impl<'a> Reconciler<'a> {
 
         result_ids
     }
-}
-
-fn merge_styles(base: Option<Style>, override_style: Option<Style>) -> Option<Style> {
-    match (base, override_style) {
-        (Some(base), Some(override_style)) => Some(base.merge(&override_style)),
-        (Some(base), None) => Some(base),
-        (None, Some(override_style)) => Some(override_style),
-        (None, None) => None,
-    }
-}
-
-fn build_leaf_widget(
-    id: WidgetId,
-    parent: Option<WidgetId>,
-    node: WidgetNode,
-    outer_style: Option<Style>,
-) -> Widget {
-    match node {
-        WidgetNode::Empty => Widget::new(id, parent, WidgetKind::Empty, Vec::new()),
-        WidgetNode::Text {
-            text,
-            style,
-            semantics,
-        } => Widget::new(id, parent, WidgetKind::Text(text), Vec::new())
-            .with_style(merge_styles(style, outer_style))
-            .with_semantics(semantics),
-        WidgetNode::Placeholder {
-            key,
-            style,
-            semantics,
-        } => Widget::new(id, parent, WidgetKind::Placeholder { key }, Vec::new())
-            .with_style(merge_styles(style, outer_style))
-            .with_semantics(semantics),
-        WidgetNode::Image {
-            image_id,
-            alt_text,
-            style,
-            semantics,
-        } => Widget::new(
-            id,
-            parent,
-            WidgetKind::Image { image_id, alt_text },
-            Vec::new(),
-        )
-        .with_style(merge_styles(style, outer_style))
-        .with_semantics(semantics),
-        WidgetNode::VectorGraphic {
-            data,
-            style,
-            semantics,
-        } => Widget::new(id, parent, WidgetKind::VectorGraphic(data), Vec::new())
-            .with_style(merge_styles(style, outer_style))
-            .with_semantics(semantics),
-        WidgetNode::Container { .. } | WidgetNode::Component { .. } => {
-            unreachable!("Container and Component are handled by caller")
-        }
-    }
-}
-
-fn inline_kind_matches(old_kind: &WidgetKind, new_node: &WidgetNode) -> bool {
-    matches!(
-        (old_kind, new_node),
-        (WidgetKind::Empty, WidgetNode::Empty)
-            | (WidgetKind::Text(_), WidgetNode::Text { .. })
-            | (WidgetKind::Image { .. }, WidgetNode::Image { .. })
-            | (
-                WidgetKind::VectorGraphic(_),
-                WidgetNode::VectorGraphic { .. }
-            )
-            | (WidgetKind::Container, WidgetNode::Container { .. })
-    )
 }

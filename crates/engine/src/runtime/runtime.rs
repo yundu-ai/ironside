@@ -16,6 +16,7 @@ use super::change::{ChangeNotifier, ChangeSubscription, WidgetChanges};
 use super::clock::RuntimeClock;
 use super::dispatch;
 use super::keymap::{Keymap, MemoryClipboard};
+use super::overlay::OverlayEntry;
 use super::pointer::PointerTracker;
 use super::reconcile::{BuiltComponent, MountedEntry, Reconciler};
 use super::scroll::ScrollOffset;
@@ -35,6 +36,7 @@ pub struct Runtime {
     pub(super) keymap: Keymap,
     pub(super) scroll_offsets: WidgetMap<ScrollOffset>,
     pub(super) transitions: TransitionManager,
+    pub(super) overlay_stack: Vec<OverlayEntry>,
 }
 
 impl Runtime {
@@ -53,6 +55,7 @@ impl Runtime {
             keymap: Keymap::default(),
             scroll_offsets: WidgetMap::default(),
             transitions: TransitionManager::default(),
+            overlay_stack: Vec::new(),
         }
     }
 
@@ -66,6 +69,7 @@ impl Runtime {
         self.widget_tree = Some(WidgetTree::new(root_id, plan.nodes));
         let mount_order = self.register_mounted(plan.new_components);
         self.fire_on_mount(mount_order);
+        self.sync_overlay_stack();
         root_id
     }
 
@@ -76,6 +80,7 @@ impl Runtime {
         self.clock.clear();
         self.scroll_offsets.clear();
         self.transitions.clear();
+        self.overlay_stack.clear();
         let mut unmounted = Vec::new();
         if let Some(tree) = self.widget_tree.take() {
             self.collect_unmounted_postorder(&tree, tree.root_id(), &mut unmounted);
@@ -333,9 +338,13 @@ impl Runtime {
         Some(next)
     }
 
-    /// Routes untargeted keyboard input: `Tab`/`Shift+Tab` cycle focus; other keys dispatch to the
-    /// focused widget (returning `Ok(false)` if none).
+    /// Routes untargeted keyboard input: `Escape` dismisses the topmost overlay when allowed,
+    /// `Tab`/`Shift+Tab` cycle focus (trapped inside any active modal overlay), and other keys
+    /// dispatch to the focused widget (returning `Ok(false)` if none).
     pub fn dispatch_keyboard(&mut self, key: Key, modifiers: Modifiers) -> Result<bool, Error> {
+        if matches!(key, Key::Escape) && self.try_dismiss_on_escape()? {
+            return Ok(true);
+        }
         if matches!(key, Key::Tab) {
             self.cycle_focus(!modifiers.shift);
             return Ok(true);
@@ -357,12 +366,18 @@ impl Runtime {
         let Some(tree) = self.widget_tree.as_ref() else {
             return Vec::new();
         };
+        let start = self.top_modal_overlay().unwrap_or_else(|| tree.root_id());
         let mut out = Vec::new();
-        self.collect_focusable_node(tree, tree.root_id(), &mut out);
+        self.collect_focusable_node(tree, start, &mut out);
         out
     }
 
-    fn collect_focusable_node(&self, tree: &WidgetTree, id: WidgetId, out: &mut Vec<WidgetId>) {
+    pub(super) fn collect_focusable_node(
+        &self,
+        tree: &WidgetTree,
+        id: WidgetId,
+        out: &mut Vec<WidgetId>,
+    ) {
         let Some(widget) = tree.get(id) else {
             return;
         };
@@ -404,6 +419,7 @@ impl Runtime {
             }
         }
 
+        self.sync_overlay_stack();
         let changes = std::mem::take(&mut self.pending_changes);
         self.change_notifier.notify(&changes);
     }

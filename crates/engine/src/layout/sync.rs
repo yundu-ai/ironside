@@ -5,7 +5,7 @@ use ironside_core::widget::{Widget, WidgetChanges, WidgetKind, WidgetTree};
 
 use crate::{WidgetMap, WidgetSet};
 
-use super::tree::LayoutTree;
+use super::tree::{LayoutTree, OverlayLayoutRoot};
 
 impl LayoutTree {
     /// Rebuilds layout nodes, styles, and transparent `Component` aliases from `tree`, removing stale nodes.
@@ -13,6 +13,7 @@ impl LayoutTree {
         let mut active_concrete = WidgetSet::default();
         let mut new_aliases = WidgetMap::default();
         let mut postorder_concrete = Vec::new();
+        let mut new_overlays = Vec::new();
 
         collect_widget_tree(
             tree,
@@ -21,6 +22,7 @@ impl LayoutTree {
             &mut active_concrete,
             &mut new_aliases,
             &mut postorder_concrete,
+            &mut new_overlays,
         );
 
         for stale_id in self.node_ids() {
@@ -31,6 +33,7 @@ impl LayoutTree {
 
         self.clear_computed();
         self.transparent_aliases = new_aliases;
+        self.overlay_roots = new_overlays;
 
         for widget_id in postorder_concrete {
             self.upsert_concrete_widget(tree, widget_id);
@@ -48,6 +51,22 @@ impl LayoutTree {
             return;
         }
         if changes.is_empty() {
+            return;
+        }
+        let touches_overlay = changes
+            .added
+            .iter()
+            .chain(changes.rebuilt.iter())
+            .any(|&id| matches!(tree.get(id).map(Widget::kind), Some(WidgetKind::Overlay(_))))
+            || self.overlay_roots.iter().any(|o| {
+                changes.removed.contains(&o.widget_id)
+                    || changes.rebuilt.contains(&o.widget_id)
+                    || o.parent_id.is_some_and(|p| {
+                        changes.removed.contains(&p) || changes.rebuilt.contains(&p)
+                    })
+            });
+        if touches_overlay {
+            self.sync_widget_tree(tree);
             return;
         }
 
@@ -148,6 +167,10 @@ impl LayoutTree {
                         );
                     }
                 }
+                WidgetKind::Overlay(_) => {
+                    self.sync_widget_tree(tree);
+                    return;
+                }
             }
         }
 
@@ -192,7 +215,7 @@ impl LayoutTree {
             | WidgetKind::VectorGraphic(_) => {
                 self.upsert_leaf(id, style, None);
             }
-            WidgetKind::Container => {
+            WidgetKind::Container | WidgetKind::Overlay(_) => {
                 let children = resolve_layout_children(tree, widget);
                 self.upsert_container(id, style, &children);
             }
@@ -210,7 +233,7 @@ pub(crate) fn resolve_layout_target(tree: &WidgetTree, start_id: WidgetId) -> Op
             WidgetKind::Component => {
                 current = *widget.children().first()?;
             }
-            WidgetKind::Empty => return None,
+            WidgetKind::Empty | WidgetKind::Overlay(_) => return None,
             WidgetKind::Container
             | WidgetKind::Text(_)
             | WidgetKind::Placeholder { .. }
@@ -241,6 +264,7 @@ fn nearest_concrete_ancestor(tree: &WidgetTree, id: WidgetId) -> Option<WidgetId
                 current = widget.parent()?;
             }
             WidgetKind::Container
+            | WidgetKind::Overlay(_)
             | WidgetKind::Text(_)
             | WidgetKind::Placeholder { .. }
             | WidgetKind::Image { .. }
@@ -275,7 +299,7 @@ fn collect_ancestors_to_refresh(
                 };
                 current = parent;
             }
-            WidgetKind::Container => {
+            WidgetKind::Container | WidgetKind::Overlay(_) => {
                 containers_to_refresh.insert(current);
                 return;
             }
@@ -291,6 +315,7 @@ fn collect_widget_tree(
     active_concrete: &mut WidgetSet,
     aliases: &mut WidgetMap<WidgetId>,
     postorder_concrete: &mut Vec<WidgetId>,
+    overlay_roots: &mut Vec<OverlayLayoutRoot>,
 ) {
     if remaining_steps == 0 {
         return;
@@ -313,8 +338,31 @@ fn collect_widget_tree(
                     active_concrete,
                     aliases,
                     postorder_concrete,
+                    overlay_roots,
                 );
             }
+        }
+        WidgetKind::Overlay(spec) => {
+            if !active_concrete.insert(id) {
+                return;
+            }
+            overlay_roots.push(OverlayLayoutRoot {
+                widget_id: id,
+                parent_id: widget.parent(),
+                spec: spec.clone(),
+            });
+            for &child_id in widget.children() {
+                collect_widget_tree(
+                    tree,
+                    child_id,
+                    remaining_steps - 1,
+                    active_concrete,
+                    aliases,
+                    postorder_concrete,
+                    overlay_roots,
+                );
+            }
+            postorder_concrete.push(id);
         }
         WidgetKind::Container => {
             if !active_concrete.insert(id) {
@@ -328,6 +376,7 @@ fn collect_widget_tree(
                     active_concrete,
                     aliases,
                     postorder_concrete,
+                    overlay_roots,
                 );
             }
             postorder_concrete.push(id);

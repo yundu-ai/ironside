@@ -6,6 +6,7 @@ use crate::semantic::VectorGraphicData;
 use crate::style::Style;
 
 use super::component::Component;
+use super::overlay::OverlaySpec;
 use super::semantics::WidgetSemantics;
 
 /// Declarative node returned by `Component::build`.
@@ -42,6 +43,13 @@ pub enum WidgetNode {
     Component {
         component: Box<dyn Component>,
         key: Option<String>,
+        style: Option<Style>,
+        semantics: Option<Box<WidgetSemantics>>,
+    },
+    /// Declarative overlay node lifted out of normal layout flow into the runtime overlay stack.
+    Overlay {
+        spec: OverlaySpec,
+        child: Box<WidgetNode>,
         style: Option<Style>,
         semantics: Option<Box<WidgetSemantics>>,
     },
@@ -120,6 +128,15 @@ impl WidgetNode {
         }
     }
 
+    pub fn overlay(spec: OverlaySpec, child: WidgetNode) -> Self {
+        Self::Overlay {
+            spec,
+            child: Box::new(child),
+            style: None,
+            semantics: None,
+        }
+    }
+
     /// Attaches a `Style` to this node (no-op for `WidgetNode::Empty`).
     pub fn with_style(mut self, style: Style) -> Self {
         match &mut self {
@@ -129,7 +146,8 @@ impl WidgetNode {
             | Self::Placeholder { style: slot, .. }
             | Self::Image { style: slot, .. }
             | Self::VectorGraphic { style: slot, .. }
-            | Self::Component { style: slot, .. } => {
+            | Self::Component { style: slot, .. }
+            | Self::Overlay { style: slot, .. } => {
                 *slot = Some(style);
             }
         }
@@ -156,6 +174,9 @@ impl WidgetNode {
                 semantics: slot, ..
             }
             | Self::Component {
+                semantics: slot, ..
+            }
+            | Self::Overlay {
                 semantics: slot, ..
             } => {
                 *slot = Some(Box::new(semantics));
@@ -230,6 +251,18 @@ impl fmt::Debug for WidgetNode {
             } => f
                 .debug_struct("Component")
                 .field("key", key)
+                .field("style", style)
+                .field("semantics", semantics)
+                .finish(),
+            Self::Overlay {
+                spec,
+                child,
+                style,
+                semantics,
+            } => f
+                .debug_struct("Overlay")
+                .field("spec", spec)
+                .field("child", child)
                 .field("style", style)
                 .field("semantics", semantics)
                 .finish(),
