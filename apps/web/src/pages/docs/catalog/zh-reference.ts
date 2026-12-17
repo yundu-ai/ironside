@@ -22,6 +22,17 @@ export const DOC_PAGES_ZH_REFERENCE: DocPage[] = [
         ],
       },
       {
+        id: "ui-test-seam",
+        heading: "无头界面测试 Seam（UiTestHarness）",
+        paragraphs: [
+          "ironside_widget::UiTestHarness 是替代 SSR 快照测试的官方无头界面测试工具。无需 GPU 或系统窗口，即可在固定逻辑视口下挂载任意 Component，注入指针、键盘与 IME 事件，并对投影后的 SemanticTree 角色或 RenderScene 绘制调用执行确定性断言。",
+        ],
+        bullets: [
+          "覆盖文本框输入与中文 IME 提交、DataTable 多选断言以及模态对话框打开/Esc 关闭流程。",
+          "可运行示例位于 crates/widget/tests/ui_test_seam_examples.rs 与 docs/testing-ui-seam.md。",
+        ],
+      },
+      {
         id: "shader-system",
         heading: "着色器体系架构（WGSL、Slang 与 SPIR-V）",
         paragraphs: [

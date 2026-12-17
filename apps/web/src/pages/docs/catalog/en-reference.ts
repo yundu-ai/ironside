@@ -22,6 +22,17 @@ export const DOC_PAGES_EN_REFERENCE: DocPage[] = [
         ],
       },
       {
+        id: "ui-test-seam",
+        heading: "Headless UI Testing Seam (UiTestHarness)",
+        paragraphs: [
+          "ironside_widget::UiTestHarness is the official headless testing seam replacing SSR snapshot tests. Mount any Component under a fixed logical viewport, inject pointer, keyboard or IME events, and assert against projected SemanticTree roles or RenderScene draw calls without a GPU or OS window.",
+        ],
+        bullets: [
+          "Covers text input & IME commit, multi-select DataTable assertions, and modal dialog open/dismiss flows.",
+          "Runnable examples live in crates/widget/tests/ui_test_seam_examples.rs and docs/testing-ui-seam.md.",
+        ],
+      },
+      {
         id: "shader-system",
         heading: "Shader system architecture (WGSL, Slang & SPIR-V)",
         paragraphs: [

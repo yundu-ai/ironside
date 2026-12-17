@@ -6,11 +6,11 @@
 
 **Blocked by:** 19, 21
 
-**Status:** ready-for-agent
+**Status:** done
 
-- [ ] 测试辅助 API（如有必要）与文档
-- [ ] 示例覆盖：文本框输入、表格多选、对话框打开关闭
-- [ ] 同步 README 与 `apps/web` 文档站中英双语
-- [ ] 全量门禁通过（`.agents/rules/ironside-architecture.md` 第 3 节，含 Linux/Windows 交叉 clippy；工单 41 完成后还包括 ADR-0018 的 wasm clippy；0 warning）
+- [x] 测试辅助 API（如有必要）与文档
+- [x] 示例覆盖：文本框输入、表格多选、对话框打开关闭
+- [x] 同步 README 与 `apps/web` 文档站中英双语
+- [x] 全量门禁通过（`.agents/rules/ironside-architecture.md` 第 3 节，含 Linux/Windows 交叉 clippy；工单 41 完成后还包括 ADR-0018 的 wasm clippy；0 warning）
 
 ## Comments
