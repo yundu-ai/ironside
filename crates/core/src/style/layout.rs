@@ -65,10 +65,37 @@ impl StackLayout {
     }
 }
 
+/// Single track sizing entry for [`GridLayout`].
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum GridTrack {
+    Auto,
+    Px(f32),
+    Fr(f32),
+}
+
+/// CSS Grid-like layout container mapped directly onto Taffy 0.16 Grid.
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct GridLayout {
+    pub columns: Vec<GridTrack>,
+    pub rows: Vec<GridTrack>,
+    pub column_gap: f32,
+    pub row_gap: f32,
+}
+
+impl GridLayout {
+    pub fn columns(columns: Vec<GridTrack>) -> Self {
+        Self {
+            columns,
+            ..Self::default()
+        }
+    }
+}
+
 #[derive(Debug, Clone, PartialEq)]
 pub enum LayoutMode {
     Flex(FlexLayout),
     Stack(StackLayout),
+    Grid(GridLayout),
 }
 
 impl Default for LayoutMode {

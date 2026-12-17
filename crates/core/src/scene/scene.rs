@@ -2,7 +2,7 @@ use std::sync::Arc;
 
 use crate::geometry::{Point, Rect};
 use crate::semantic::VectorGraphicData;
-use crate::style::{Border, Color};
+use crate::style::{Border, BoxShadow, Color, LinearGradient};
 
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct RenderScene {
@@ -32,6 +32,16 @@ pub enum DrawCall {
         color: Color,
         corner_radius: f32,
         border: Option<Border>,
+    },
+    BoxShadow {
+        rect: Rect<f32>,
+        shadow: BoxShadow,
+        corner_radius: f32,
+    },
+    GradientRect {
+        rect: Rect<f32>,
+        gradient: LinearGradient,
+        corner_radius: f32,
     },
     Text {
         position: Point<f32>,

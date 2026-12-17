@@ -43,8 +43,9 @@ pub use ironside_core::semantic::{
     SemanticRole, SemanticState, SemanticTree, SemanticTreeBuilder, SemanticTreeError,
 };
 pub use ironside_core::style::{
-    Border, BorderStyle, Color, FlexAlign, FlexDirection, FlexLayout, FontWeight, LayoutMode,
-    Overflow, Position, StackAlign, StackLayout, StateStyle, Style, WidgetInteractionState,
+    Border, BorderSides, BorderStyle, BoxShadow, Color, CornerRadii, FlexAlign, FlexDirection,
+    FlexLayout, FontWeight, GridLayout, GridTrack, LayoutMode, LinearGradient, Overflow, Position,
+    StackAlign, StackLayout, StateStyle, Style, WidgetInteractionState,
 };
 pub use ironside_core::text::{TextAlign, TextEditor, TextMetrics, TextStyle};
 pub use ironside_core::types::{ComponentId, Error, IdGenerator, WidgetId};

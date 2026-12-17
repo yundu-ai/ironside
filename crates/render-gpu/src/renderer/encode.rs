@@ -42,6 +42,48 @@ impl GpuRenderer {
                         clip_stack.pop();
                     }
                 }
+                DrawCall::BoxShadow {
+                    rect,
+                    shadow,
+                    corner_radius,
+                } => {
+                    let Some(scissor) = active_clip else {
+                        continue;
+                    };
+                    let start = rect_instances.len() as u32;
+                    let added = super::effects::push_box_shadow_instances(
+                        &mut rect_instances,
+                        *rect,
+                        *shadow,
+                        *corner_radius,
+                        scale,
+                        viewport,
+                    );
+                    for offset in 0..added as u32 {
+                        push_rect_batch(&mut batches, scissor, start + offset);
+                    }
+                }
+                DrawCall::GradientRect {
+                    rect,
+                    gradient,
+                    corner_radius,
+                } => {
+                    let Some(scissor) = active_clip else {
+                        continue;
+                    };
+                    let start = rect_instances.len() as u32;
+                    let added = super::effects::push_gradient_instances(
+                        &mut rect_instances,
+                        *rect,
+                        *gradient,
+                        *corner_radius,
+                        scale,
+                        viewport,
+                    );
+                    for offset in 0..added as u32 {
+                        push_rect_batch(&mut batches, scissor, start + offset);
+                    }
+                }
                 DrawCall::Rectangle {
                     rect,
                     color,

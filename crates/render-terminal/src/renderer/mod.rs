@@ -403,6 +403,23 @@ impl Renderer for TerminalRenderer {
                         ));
                     }
                 }
+                DrawCall::BoxShadow { .. } => {
+                    if self.diagnostic_mode {
+                        self.diagnostics.push(
+                            "TerminalRenderer does not support BoxShadow and ignored it".into(),
+                        );
+                    }
+                }
+                DrawCall::GradientRect { rect, gradient, .. } => {
+                    if self.diagnostic_mode {
+                        self.diagnostics.push(
+                            "TerminalRenderer degraded GradientRect to solid start color".into(),
+                        );
+                    }
+                    if let Some(clip) = active_clip {
+                        self.render_rectangle(*rect, gradient.start, None, clip);
+                    }
+                }
                 DrawCall::VectorGraphic { data, .. } => {
                     if self.diagnostic_mode {
                         self.diagnostics.push(format!(

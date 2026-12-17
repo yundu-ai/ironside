@@ -20,11 +20,15 @@ pub struct Style {
     pub margin: Option<Insets<f32>>,
     pub overflow: Option<Overflow>,
     pub background_color: Option<Color>,
+    pub background_gradient: Option<LinearGradient>,
     pub color: Option<Color>,
     pub font_size: Option<f32>,
     pub font_weight: Option<FontWeight>,
     pub border: Option<Border>,
+    pub border_sides: Option<BorderSides>,
     pub corner_radius: Option<f32>,
+    pub corner_radii: Option<CornerRadii>,
+    pub box_shadow: Option<BoxShadow>,
     pub opacity: Option<f32>,
     pub transform: Option<Transform>,
     pub states: Option<Box<StateStyle>>,
@@ -59,11 +63,15 @@ impl Style {
             margin: source.margin.or(self.margin),
             overflow: source.overflow.or(self.overflow),
             background_color: source.background_color.or(self.background_color),
+            background_gradient: source.background_gradient.or(self.background_gradient),
             color: source.color.or(self.color),
             font_size: source.font_size.or(self.font_size),
             font_weight: source.font_weight.or(self.font_weight),
             border: source.border.or(self.border),
+            border_sides: source.border_sides.or(self.border_sides),
             corner_radius: source.corner_radius.or(self.corner_radius),
+            corner_radii: source.corner_radii.or(self.corner_radii),
+            box_shadow: source.box_shadow.or(self.box_shadow),
             opacity: source.opacity.or(self.opacity),
             transform: source.transform.or(self.transform),
             states,
@@ -118,6 +126,60 @@ pub enum BorderStyle {
     Solid,
     Dashed,
     Dotted,
+}
+
+/// Independent per-side border definitions (`top`, `right`, `bottom`, `left`).
+#[derive(Debug, Clone, Copy, PartialEq, Default)]
+pub struct BorderSides {
+    pub top: Option<Border>,
+    pub right: Option<Border>,
+    pub bottom: Option<Border>,
+    pub left: Option<Border>,
+}
+
+/// Independent per-corner radii in logical pixels.
+#[derive(Debug, Clone, Copy, PartialEq, Default)]
+pub struct CornerRadii {
+    pub top_left: f32,
+    pub top_right: f32,
+    pub bottom_right: f32,
+    pub bottom_left: f32,
+}
+
+impl CornerRadii {
+    pub const fn uniform(r: f32) -> Self {
+        Self {
+            top_left: r,
+            top_right: r,
+            bottom_right: r,
+            bottom_left: r,
+        }
+    }
+
+    pub fn max_radius(self) -> f32 {
+        self.top_left
+            .max(self.top_right)
+            .max(self.bottom_right)
+            .max(self.bottom_left)
+    }
+}
+
+/// Drop shadow specification for elevated containers and overlays.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct BoxShadow {
+    pub offset_x: f32,
+    pub offset_y: f32,
+    pub blur_radius: f32,
+    pub spread_radius: f32,
+    pub color: Color,
+}
+
+/// Two-stop linear background gradient (`angle_deg`: 0 = bottom-to-top, 90 = left-to-right, 180 = top-to-bottom).
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct LinearGradient {
+    pub angle_deg: f32,
+    pub start: Color,
+    pub end: Color,
 }
 
 /// Runtime interaction flags driving [`StateStyle`] resolution during scene construction.

@@ -11,7 +11,8 @@ mod tree;
 
 pub use geometry::{ComputedGeometry, Constraints};
 pub use ironside_core::style::{
-    FlexAlign, FlexDirection, FlexLayout, LayoutMode, Overflow, Position, StackAlign, StackLayout,
+    FlexAlign, FlexDirection, FlexLayout, GridLayout, GridTrack, LayoutMode, Overflow, Position,
+    StackAlign, StackLayout,
 };
 pub use placement::{Placement, PlacementAlign, PlacementSide, place};
 pub use scene_builder::SceneBuilder;

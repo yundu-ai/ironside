@@ -8,9 +8,13 @@ mod style;
 pub use crate::geometry::{Insets, Transform};
 pub use color::Color;
 pub use layout::{
-    FlexAlign, FlexDirection, FlexLayout, LayoutMode, Overflow, Position, StackAlign, StackLayout,
+    FlexAlign, FlexDirection, FlexLayout, GridLayout, GridTrack, LayoutMode, Overflow, Position,
+    StackAlign, StackLayout,
 };
-pub use style::{Border, BorderStyle, FontWeight, StateStyle, Style, WidgetInteractionState};
+pub use style::{
+    Border, BorderSides, BorderStyle, BoxShadow, CornerRadii, FontWeight, LinearGradient,
+    StateStyle, Style, WidgetInteractionState,
+};
 
 #[cfg(test)]
 mod tests {
@@ -36,6 +40,7 @@ mod tests {
             margin: Some(Insets::horizontal(8.0)),
             overflow: Some(Overflow::Visible),
             background_color: Some(Color::rgb(255, 0, 0)),
+            background_gradient: None,
             color: Some(Color::white()),
             font_size: Some(14.0),
             font_weight: Some(FontWeight::Normal),
@@ -44,7 +49,10 @@ mod tests {
                 color: Color::black(),
                 style: BorderStyle::Solid,
             }),
+            border_sides: None,
             corner_radius: Some(4.0),
+            corner_radii: None,
+            box_shadow: None,
             opacity: Some(1.0),
             transform: Some(Transform::translate(1.0, 2.0)),
             states: None,
@@ -68,11 +76,15 @@ mod tests {
             margin: Some(Insets::vertical(12.0)),
             overflow: Some(Overflow::Clip),
             background_color: None,
+            background_gradient: None,
             color: Some(Color::black()),
             font_size: None,
             font_weight: Some(FontWeight::Bold),
             border: None,
+            border_sides: None,
             corner_radius: Some(8.0),
+            corner_radii: None,
+            box_shadow: None,
             opacity: Some(0.5),
             transform: Some(Transform::rotate(0.5)),
             states: None,

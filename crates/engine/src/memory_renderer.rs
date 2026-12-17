@@ -243,6 +243,37 @@ impl Renderer for MemoryRenderer {
                         );
                     }
                 }
+                DrawCall::BoxShadow { rect, shadow, .. } => {
+                    let spread = shadow.spread_radius.max(0.0);
+                    self.fill_rect_clipped(
+                        rect.x + shadow.offset_x - spread,
+                        rect.y + shadow.offset_y - spread,
+                        rect.width + spread * 2.0,
+                        rect.height + spread * 2.0,
+                        [
+                            shadow.color.r,
+                            shadow.color.g,
+                            shadow.color.b,
+                            shadow.color.a,
+                        ],
+                        active_clip,
+                    );
+                }
+                DrawCall::GradientRect { rect, gradient, .. } => {
+                    self.fill_rect_clipped(
+                        rect.x,
+                        rect.y,
+                        rect.width,
+                        rect.height,
+                        [
+                            gradient.start.r,
+                            gradient.start.g,
+                            gradient.start.b,
+                            gradient.start.a,
+                        ],
+                        active_clip,
+                    );
+                }
                 DrawCall::VectorGraphic { rect, .. } => {
                     self.fill_rect_clipped(
                         rect.x,

@@ -1,7 +1,7 @@
 use ironside_core::geometry::Insets;
 use ironside_core::style::{
-    FlexAlign, FlexDirection, FlexLayout, LayoutMode, Overflow, Position, StackAlign, StackLayout,
-    Style,
+    FlexAlign, FlexDirection, FlexLayout, GridLayout, GridTrack, LayoutMode, Overflow, Position,
+    StackAlign, StackLayout, Style,
 };
 use taffy::prelude as tp;
 
@@ -59,6 +59,7 @@ pub(crate) fn to_taffy_style(style: Option<&Style>, parent_is_stack: bool) -> ta
     match mode {
         LayoutMode::Flex(flex) => apply_flex_layout(&mut taffy_style, &flex),
         LayoutMode::Stack(stack) => apply_stack_layout(&mut taffy_style, stack),
+        LayoutMode::Grid(grid) => apply_grid_layout(&mut taffy_style, &grid),
     }
 
     // Taffy has no Stack mode; emulate it with a 1x1 Grid and pin all children to cell (1, 1) so they overlap.
@@ -126,6 +127,24 @@ fn apply_flex_layout(taffy_style: &mut taffy::Style, flex: &FlexLayout) {
         width: taffy::LengthPercentage::length(gap),
         height: taffy::LengthPercentage::length(gap),
     };
+}
+
+fn apply_grid_layout(taffy_style: &mut taffy::Style, grid: &GridLayout) {
+    taffy_style.display = taffy::Display::Grid;
+    taffy_style.grid_template_columns = grid.columns.iter().copied().map(map_grid_track).collect();
+    taffy_style.grid_template_rows = grid.rows.iter().copied().map(map_grid_track).collect();
+    taffy_style.gap = taffy::Size {
+        width: taffy::LengthPercentage::length(grid.column_gap.max(0.0)),
+        height: taffy::LengthPercentage::length(grid.row_gap.max(0.0)),
+    };
+}
+
+fn map_grid_track(track: GridTrack) -> taffy::GridTemplateComponent<String> {
+    match track {
+        GridTrack::Auto => tp::auto(),
+        GridTrack::Px(v) => tp::length(v.max(0.0)),
+        GridTrack::Fr(v) => tp::fr(v.max(0.0)),
+    }
 }
 
 fn apply_stack_layout(taffy_style: &mut taffy::Style, stack: StackLayout) {

@@ -163,7 +163,7 @@ impl<F: Fn(WidgetId) -> WidgetInteractionState> BuildCtx<'_, F> {
 
 fn sanitize_corner_radius(style: Option<&Style>) -> f32 {
     style
-        .and_then(|s| s.corner_radius)
+        .and_then(|s| s.corner_radii.map(|r| r.max_radius()).or(s.corner_radius))
         .filter(|r| r.is_finite() && *r > 0.0)
         .unwrap_or(0.0)
 }
@@ -185,14 +185,69 @@ fn emit_rect_if_visible(scene: &mut RenderScene, rect: Rect<f32>, style: Option<
     let Some(style) = style else {
         return;
     };
+    let corner_radius = sanitize_corner_radius(Some(style));
+
+    if let Some(shadow) = style.box_shadow
+        && shadow.color.a > 0
+    {
+        scene.add_draw_call(DrawCall::BoxShadow {
+            rect,
+            shadow,
+            corner_radius,
+        });
+    }
+
+    if let Some(gradient) = style.background_gradient {
+        scene.add_draw_call(DrawCall::GradientRect {
+            rect,
+            gradient,
+            corner_radius,
+        });
+    }
+
     let bg = style.background_color.filter(|c| c.a > 0);
     let border = visible_border(style);
     if bg.is_some() || border.is_some() {
         scene.add_draw_call(DrawCall::Rectangle {
             rect,
             color: bg.unwrap_or(Color::transparent()),
-            corner_radius: sanitize_corner_radius(Some(style)),
+            corner_radius,
             border,
         });
+    }
+
+    if let Some(sides) = style.border_sides {
+        if let Some(b) = sides.top.filter(|b| b.width > 0.0 && b.color.a > 0) {
+            scene.add_draw_call(DrawCall::Rectangle {
+                rect: Rect::new(rect.x, rect.y, rect.width, b.width),
+                color: b.color,
+                corner_radius: 0.0,
+                border: None,
+            });
+        }
+        if let Some(b) = sides.bottom.filter(|b| b.width > 0.0 && b.color.a > 0) {
+            scene.add_draw_call(DrawCall::Rectangle {
+                rect: Rect::new(rect.x, rect.y + rect.height - b.width, rect.width, b.width),
+                color: b.color,
+                corner_radius: 0.0,
+                border: None,
+            });
+        }
+        if let Some(b) = sides.left.filter(|b| b.width > 0.0 && b.color.a > 0) {
+            scene.add_draw_call(DrawCall::Rectangle {
+                rect: Rect::new(rect.x, rect.y, b.width, rect.height),
+                color: b.color,
+                corner_radius: 0.0,
+                border: None,
+            });
+        }
+        if let Some(b) = sides.right.filter(|b| b.width > 0.0 && b.color.a > 0) {
+            scene.add_draw_call(DrawCall::Rectangle {
+                rect: Rect::new(rect.x + rect.width - b.width, rect.y, b.width, rect.height),
+                color: b.color,
+                corner_radius: 0.0,
+                border: None,
+            });
+        }
     }
 }
