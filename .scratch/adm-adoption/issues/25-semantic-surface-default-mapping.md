@@ -6,11 +6,11 @@
 
 **Blocked by:** 21, 22, 23, 24
 
-**Status:** ready-for-agent
+**Status:** done
 
-- [ ] `Select`、`Slider`、`Progress`、`TabList`、`Table`、`Tree`、`Grid` 等角色改用控件
-- [ ] 浮层类角色包装为 `Overlay`
-- [ ] 更新快照测试；`todo-agent` 等示例在 GPU 与终端下可用
-- [ ] 全量门禁通过（`.agents/rules/ironside-architecture.md` 第 3 节，含 Linux/Windows 交叉 clippy；工单 41 完成后还包括 ADR-0018 的 wasm clippy；0 warning）
+- [x] `Select`、`Slider`、`Progress`、`TabList`、`Table`、`Tree`、`Grid` 等角色改用控件
+- [x] 浮层类角色包装为 `Overlay`
+- [x] 更新快照测试；`todo-agent` 等示例在 GPU 与终端下可用
+- [x] 全量门禁通过（`.agents/rules/ironside-architecture.md` 第 3 节，含 Linux/Windows 交叉 clippy；工单 41 完成后还包括 ADR-0018 的 wasm clippy；0 warning）
 
 ## Comments

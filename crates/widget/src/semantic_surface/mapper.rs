@@ -1,9 +1,12 @@
-use ironside_core::component::WidgetNode;
+use ironside_core::component::{OverlaySpec, WidgetNode};
 use ironside_core::geometry::Insets;
 use ironside_core::semantic::{SemanticNode, SemanticRole};
 use ironside_core::style::{
-    Border, BorderStyle, FlexAlign, FlexDirection, FlexLayout, LayoutMode, Overflow, Style,
+    Border, BorderStyle, FlexAlign, FlexDirection, FlexLayout, GridLayout, GridTrack, LayoutMode,
+    Overflow, Style,
 };
+
+use crate::controls::ProgressBar;
 
 use super::media_widgets::{map_audio_or_track_node, map_vector_graphic_node, map_video_node};
 use super::widgets::{SemanticActionButton, SemanticCheckbox, SemanticTextInput};
@@ -74,8 +77,7 @@ fn map_default_semantic_node(node: &SemanticNode, ctx: &SemanticViewContext) -> 
         SemanticRole::List
         | SemanticRole::DescriptionList
         | SemanticRole::Table
-        | SemanticRole::Tree
-        | SemanticRole::Grid => {
+        | SemanticRole::Tree => {
             let mut children = render_children();
             if children.is_empty() {
                 children.push(WidgetNode::text("(空)").with_style(Style {
@@ -94,7 +96,7 @@ fn map_default_semantic_node(node: &SemanticNode, ctx: &SemanticViewContext) -> 
                 flex_grow: Some(1.0),
                 min_height: Some(m.input_height),
                 padding: Some(Insets::all(m.padding)),
-                overflow: Some(Overflow::Clip),
+                overflow: Some(Overflow::Auto),
                 background_color: Some(BG_PANEL),
                 corner_radius: Some(m.corner_radius),
                 border: Some(Border {
@@ -104,6 +106,118 @@ fn map_default_semantic_node(node: &SemanticNode, ctx: &SemanticViewContext) -> 
                 }),
                 ..Style::empty()
             })
+        }
+        SemanticRole::Grid => {
+            let children = render_children();
+            WidgetNode::container(children).with_style(Style {
+                layout: Some(LayoutMode::Grid(GridLayout {
+                    columns: vec![GridTrack::Fr(1.0), GridTrack::Fr(1.0)],
+                    row_gap: m.gap,
+                    column_gap: m.gap,
+                    ..GridLayout::default()
+                })),
+                padding: Some(Insets::all(m.padding)),
+                background_color: Some(BG_PANEL),
+                corner_radius: Some(m.corner_radius),
+                border: Some(Border {
+                    width: 1.0,
+                    color: BORDER_NORMAL,
+                    style: BorderStyle::Solid,
+                }),
+                ..Style::empty()
+            })
+        }
+        SemanticRole::Progress | SemanticRole::Meter => {
+            let fraction = parse_progress_fraction(node.value.as_deref());
+            let mut bar = match fraction {
+                Some(f) => ProgressBar::determinate(f),
+                None => ProgressBar::indeterminate(0.35),
+            }
+            .role(node.role)
+            .height(m.row_height.clamp(4.0, 12.0))
+            .corner_radius(m.corner_radius);
+            if let Some(label) = &node.label {
+                bar = bar.label(label.clone());
+            }
+            WidgetNode::component(bar)
+        }
+        SemanticRole::Dialog | SemanticRole::AlertDialog => {
+            let mut body = Vec::new();
+            if let Some(title) = &node.label {
+                body.push(WidgetNode::text(title.clone()).with_style(Style {
+                    color: Some(FG_TITLE),
+                    font_size: Some(m.title_font_size),
+                    ..Style::empty()
+                }));
+            }
+            body.extend(render_children());
+            let panel = WidgetNode::container(body).with_style(Style {
+                layout: Some(LayoutMode::Flex(FlexLayout {
+                    direction: FlexDirection::Column,
+                    main_align: FlexAlign::Start,
+                    cross_align: FlexAlign::Stretch,
+                    gap: m.gap,
+                })),
+                padding: Some(Insets::all(m.padding.max(8.0))),
+                background_color: Some(BG_PANEL),
+                corner_radius: Some(m.corner_radius),
+                border: Some(Border {
+                    width: 1.0,
+                    color: BORDER_NORMAL,
+                    style: BorderStyle::Solid,
+                }),
+                ..Style::empty()
+            });
+            WidgetNode::overlay(OverlaySpec::modal(), panel)
+        }
+        SemanticRole::Popover | SemanticRole::Menu => {
+            let mut body = Vec::new();
+            if let Some(title) = &node.label {
+                body.push(WidgetNode::text(title.clone()).with_style(Style {
+                    color: Some(FG_TITLE),
+                    font_size: Some(m.font_size),
+                    ..Style::empty()
+                }));
+            }
+            body.extend(render_children());
+            let panel = WidgetNode::container(body).with_style(Style {
+                layout: Some(LayoutMode::Flex(FlexLayout {
+                    direction: FlexDirection::Column,
+                    main_align: FlexAlign::Start,
+                    cross_align: FlexAlign::Stretch,
+                    gap: m.gap,
+                })),
+                padding: Some(Insets::all(m.padding.max(4.0))),
+                background_color: Some(BG_PANEL),
+                corner_radius: Some(m.corner_radius),
+                border: Some(Border {
+                    width: 1.0,
+                    color: BORDER_NORMAL,
+                    style: BorderStyle::Solid,
+                }),
+                ..Style::empty()
+            });
+            WidgetNode::overlay(OverlaySpec::popover(), panel)
+        }
+        SemanticRole::Tooltip => {
+            let text = format_node_text(node);
+            let tip = WidgetNode::container(vec![WidgetNode::text(text).with_style(Style {
+                color: Some(FG_PRIMARY),
+                font_size: Some(m.font_size),
+                ..Style::empty()
+            })])
+            .with_style(Style {
+                padding: Some(Insets::all(m.padding.max(4.0))),
+                background_color: Some(BG_PANEL),
+                corner_radius: Some(m.corner_radius),
+                border: Some(Border {
+                    width: 1.0,
+                    color: BORDER_NORMAL,
+                    style: BorderStyle::Solid,
+                }),
+                ..Style::empty()
+            });
+            WidgetNode::overlay(OverlaySpec::tooltip(), tip)
         }
         SemanticRole::ListItem | SemanticRole::TreeItem => {
             let children = render_children();
@@ -220,5 +334,20 @@ fn format_node_text(node: &SemanticNode) -> String {
         (Some(label), _) => label.clone(),
         (None, Some(value)) => value.clone(),
         (None, None) => String::new(),
+    }
+}
+
+fn parse_progress_fraction(raw: Option<&str>) -> Option<f32> {
+    let s = raw?.trim();
+    if let Some(pct) = s.strip_suffix('%') {
+        let v: f32 = pct.trim().parse().ok()?;
+        Some((v / 100.0).clamp(0.0, 1.0))
+    } else {
+        let v: f32 = s.parse().ok()?;
+        if v > 1.0 {
+            Some((v / 100.0).clamp(0.0, 1.0))
+        } else {
+            Some(v.clamp(0.0, 1.0))
+        }
     }
 }
