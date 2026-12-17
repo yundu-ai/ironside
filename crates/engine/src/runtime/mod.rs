@@ -9,6 +9,7 @@ mod pointer;
 mod reconcile;
 #[allow(clippy::module_inception)]
 mod runtime;
+pub(crate) mod scroll;
 mod semantic_projection;
 
 pub use change::{ChangeSubscription, WidgetChanges};
@@ -22,4 +23,5 @@ pub use ironside_core::component::{
 pub use ironside_core::style::WidgetInteractionState;
 pub use keymap::{EditCommand, Keymap, MemoryClipboard};
 pub use runtime::Runtime;
+pub use scroll::ScrollOffset;
 pub use semantic_projection::project_widget_tree_to_semantic_tree;

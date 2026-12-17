@@ -275,6 +275,7 @@ fn map_overflow(overflow: Option<Overflow>) -> taffy::Point<taffy::Overflow> {
     let mapped = match overflow.unwrap_or_default() {
         Overflow::Visible => taffy::Overflow::Visible,
         Overflow::Clip => taffy::Overflow::Hidden,
+        Overflow::Scroll | Overflow::Auto => taffy::Overflow::Scroll,
     };
     taffy::Point {
         x: mapped,

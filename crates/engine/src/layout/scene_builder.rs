@@ -26,34 +26,64 @@ impl SceneBuilder {
         layout: &LayoutTree,
         state_for: impl Fn(WidgetId) -> WidgetInteractionState,
     ) -> RenderScene {
+        Self::build_with_state_and_scroll(tree, layout, state_for, |_| (0.0, 0.0))
+    }
+
+    /// Builds a `RenderScene` resolving both `StateStyle` and scroll container offsets.
+    pub fn build_with_state_and_scroll(
+        tree: &WidgetTree,
+        layout: &LayoutTree,
+        state_for: impl Fn(WidgetId) -> WidgetInteractionState,
+        scroll_for: impl Fn(WidgetId) -> (f32, f32),
+    ) -> RenderScene {
         let mut scene = RenderScene::new();
         let mut ctx = BuildCtx {
             tree,
             layout,
             state_for: &state_for,
+            scroll_for: &scroll_for,
+            scroll_offset: (0.0, 0.0),
             scene: &mut scene,
         };
         ctx.visit(tree.root());
         scene
     }
 
-    /// Convenience helper building a `RenderScene` with interaction flags queried from `runtime`.
+    /// Convenience helper building a `RenderScene` with interaction flags and scroll offsets from
+    /// `runtime`.
     pub fn build_for_runtime(runtime: &Runtime, layout: &LayoutTree) -> Option<RenderScene> {
         let tree = runtime.widget_tree()?;
-        Some(Self::build_with_state(tree, layout, |id| {
-            runtime.widget_state(id)
-        }))
+        Some(Self::build_with_state_and_scroll(
+            tree,
+            layout,
+            |id| runtime.widget_state(id),
+            |id| {
+                let off = runtime.scroll_offset(id);
+                (off.x, off.y)
+            },
+        ))
     }
 }
 
-struct BuildCtx<'a, F: Fn(WidgetId) -> WidgetInteractionState> {
+struct BuildCtx<'a, F: Fn(WidgetId) -> WidgetInteractionState, S: Fn(WidgetId) -> (f32, f32)> {
     tree: &'a WidgetTree,
     layout: &'a LayoutTree,
     state_for: &'a F,
+    scroll_for: &'a S,
+    scroll_offset: (f32, f32),
     scene: &'a mut RenderScene,
 }
 
-impl<F: Fn(WidgetId) -> WidgetInteractionState> BuildCtx<'_, F> {
+impl<F: Fn(WidgetId) -> WidgetInteractionState, S: Fn(WidgetId) -> (f32, f32)> BuildCtx<'_, F, S> {
+    fn shifted_rect(&self, rect: Rect<f32>) -> Rect<f32> {
+        Rect::new(
+            rect.x - self.scroll_offset.0,
+            rect.y - self.scroll_offset.1,
+            rect.width,
+            rect.height,
+        )
+    }
+
     fn effective_style<'w>(&self, widget: &'w Widget) -> Option<Cow<'w, Style>> {
         let style = widget.style()?;
         if style.states.is_some() {
@@ -75,21 +105,32 @@ impl<F: Fn(WidgetId) -> WidgetInteractionState> BuildCtx<'_, F> {
                 let Some(geom) = self.layout.geometry(widget.id()) else {
                     return;
                 };
+                let rect = self.shifted_rect(geom.rect);
                 let resolved = self.effective_style(widget);
                 let style = resolved.as_deref();
-                emit_rect_if_visible(self.scene, geom.rect, style);
+                emit_rect_if_visible(self.scene, rect, style);
 
-                if style.and_then(|s| s.overflow) == Some(Overflow::Clip) {
+                let overflow = style.and_then(|s| s.overflow).unwrap_or_default();
+                if overflow.clips_children() {
                     let len_before = self.scene.draw_calls.len();
                     self.scene.add_draw_call(DrawCall::PushClip(Clip {
-                        rect: geom.rect,
+                        rect,
                         corner_radius: sanitize_corner_radius(style),
                     }));
+                    let prev_offset = self.scroll_offset;
+                    if overflow.is_scrollable() {
+                        let (sx, sy) = (self.scroll_for)(widget.id());
+                        self.scroll_offset = (prev_offset.0 + sx, prev_offset.1 + sy);
+                    }
                     self.visit_children(widget);
+                    self.scroll_offset = prev_offset;
                     if self.scene.draw_calls.len() == len_before + 1 {
                         self.scene.draw_calls.pop();
                     } else {
                         self.scene.add_draw_call(DrawCall::PopClip);
+                    }
+                    if overflow.is_scrollable() {
+                        self.emit_scrollbar_if_needed(widget.id(), rect, overflow);
                     }
                 } else {
                     self.visit_children(widget);
@@ -99,16 +140,17 @@ impl<F: Fn(WidgetId) -> WidgetInteractionState> BuildCtx<'_, F> {
                 let Some(geom) = self.layout.geometry(widget.id()) else {
                     return;
                 };
+                let rect = self.shifted_rect(geom.rect);
                 let resolved = self.effective_style(widget);
                 let style = resolved.as_deref();
-                emit_rect_if_visible(self.scene, geom.rect, style);
+                emit_rect_if_visible(self.scene, rect, style);
                 if !text.is_empty() {
                     let color = style.and_then(|s| s.color).unwrap_or(Color::black());
                     let font_size = sanitize_font_size(style);
                     let padding = style.and_then(|s| s.padding);
                     let position = Point::new(
-                        geom.rect.x + padding.map_or(0.0, |p| p.left),
-                        geom.rect.y + padding.map_or(0.0, |p| p.top),
+                        rect.x + padding.map_or(0.0, |p| p.left),
+                        rect.y + padding.map_or(0.0, |p| p.top),
                     );
                     self.scene.add_draw_call(DrawCall::Text {
                         position,
@@ -122,17 +164,19 @@ impl<F: Fn(WidgetId) -> WidgetInteractionState> BuildCtx<'_, F> {
                 let Some(geom) = self.layout.geometry(widget.id()) else {
                     return;
                 };
+                let rect = self.shifted_rect(geom.rect);
                 let resolved = self.effective_style(widget);
-                emit_rect_if_visible(self.scene, geom.rect, resolved.as_deref());
+                emit_rect_if_visible(self.scene, rect, resolved.as_deref());
             }
             WidgetKind::Image { image_id, .. } => {
                 let Some(geom) = self.layout.geometry(widget.id()) else {
                     return;
                 };
+                let rect = self.shifted_rect(geom.rect);
                 let resolved = self.effective_style(widget);
-                emit_rect_if_visible(self.scene, geom.rect, resolved.as_deref());
+                emit_rect_if_visible(self.scene, rect, resolved.as_deref());
                 self.scene.add_draw_call(DrawCall::Image {
-                    rect: geom.rect,
+                    rect,
                     image_id: *image_id,
                 });
             }
@@ -140,15 +184,52 @@ impl<F: Fn(WidgetId) -> WidgetInteractionState> BuildCtx<'_, F> {
                 let Some(geom) = self.layout.geometry(widget.id()) else {
                     return;
                 };
+                let rect = self.shifted_rect(geom.rect);
                 let resolved = self.effective_style(widget);
                 let style = resolved.as_deref();
-                emit_rect_if_visible(self.scene, geom.rect, style);
+                emit_rect_if_visible(self.scene, rect, style);
                 self.scene.add_draw_call(DrawCall::VectorGraphic {
-                    rect: geom.rect,
+                    rect,
                     data: Arc::clone(data),
                     current_color: style.and_then(|s| s.color).unwrap_or(Color::black()),
                 });
             }
+        }
+    }
+
+    fn emit_scrollbar_if_needed(&mut self, id: WidgetId, rect: Rect<f32>, overflow: Overflow) {
+        let Some((_, content_h)) =
+            crate::runtime::scroll::content_extent(self.tree, self.layout, id)
+        else {
+            return;
+        };
+        if rect.height <= 0.0 || rect.width < 6.0 {
+            return;
+        }
+        let overflows = content_h > rect.height + 0.5;
+        if !overflows && overflow != Overflow::Scroll {
+            return;
+        }
+        let bar_w = 6.0_f32.min(rect.width * 0.25);
+        let track_x = rect.x + rect.width - bar_w;
+        self.scene.add_draw_call(DrawCall::Rectangle {
+            rect: Rect::new(track_x, rect.y, bar_w, rect.height),
+            color: Color::rgba(120, 130, 145, 50),
+            corner_radius: bar_w * 0.5,
+            border: None,
+        });
+        if overflows {
+            let ratio = (rect.height / content_h).clamp(0.1, 1.0);
+            let thumb_h = (rect.height * ratio).max(12.0).min(rect.height);
+            let max_scroll = (content_h - rect.height).max(1.0);
+            let (_, sy) = (self.scroll_for)(id);
+            let thumb_y = rect.y + (sy / max_scroll).clamp(0.0, 1.0) * (rect.height - thumb_h);
+            self.scene.add_draw_call(DrawCall::Rectangle {
+                rect: Rect::new(track_x, thumb_y, bar_w, thumb_h),
+                color: Color::rgba(160, 170, 185, 160),
+                corner_radius: bar_w * 0.5,
+                border: None,
+            });
         }
     }
 

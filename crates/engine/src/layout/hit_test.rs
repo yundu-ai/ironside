@@ -1,27 +1,32 @@
 use ironside_core::geometry::{Point, Rect};
-use ironside_core::style::Overflow;
 use ironside_core::types::WidgetId;
-use ironside_core::widget::{Widget, WidgetKind, WidgetTree};
+use ironside_core::widget::{WidgetKind, WidgetTree};
 
 use super::tree::LayoutTree;
 
 impl LayoutTree {
     /// Returns the topmost concrete `WidgetId` hit by a point in global logical coordinates.
-    ///
-    /// - Uses half-open bounds `[x, x + width) × [y, y + height)` and excludes zero-area nodes.
-    /// - Traverses siblings in reverse paint order so later overlapping nodes (e.g. `StackLayout`) win.
-    /// - Respects `Overflow::Clip` ancestors and prunes subtrees via exact subtree bounds.
-    /// - Recurses transparently through `WidgetKind::Component`; `WidgetKind::Empty` is never hit.
     pub fn hit_test(&self, tree: &WidgetTree, point: Point<f32>) -> Option<WidgetId> {
-        self.hit_test_node(tree, tree.root_id(), point, None, tree.len())
+        self.hit_test_with_scroll(tree, point, |_| (0.0, 0.0))
     }
 
-    fn hit_test_node(
+    /// Scroll-aware hit test translating coordinates across `Overflow::Scroll`/`Auto` containers.
+    pub fn hit_test_with_scroll(
+        &self,
+        tree: &WidgetTree,
+        point: Point<f32>,
+        scroll_for: impl Fn(WidgetId) -> (f32, f32),
+    ) -> Option<WidgetId> {
+        self.hit_test_node(tree, tree.root_id(), point, None, &scroll_for, tree.len())
+    }
+
+    fn hit_test_node<F: Fn(WidgetId) -> (f32, f32)>(
         &self,
         tree: &WidgetTree,
         id: WidgetId,
         point: Point<f32>,
         clip: Option<Rect<f32>>,
+        scroll_for: &F,
         remaining_steps: usize,
     ) -> Option<WidgetId> {
         if remaining_steps == 0 {
@@ -33,7 +38,7 @@ impl LayoutTree {
             WidgetKind::Empty => None,
             WidgetKind::Component => {
                 let &child_id = widget.children().first()?;
-                self.hit_test_node(tree, child_id, point, clip, remaining_steps - 1)
+                self.hit_test_node(tree, child_id, point, clip, scroll_for, remaining_steps - 1)
             }
             WidgetKind::Container
             | WidgetKind::Text(_)
@@ -41,13 +46,20 @@ impl LayoutTree {
             | WidgetKind::Image { .. }
             | WidgetKind::VectorGraphic(_) => {
                 let entry = self.computed_entry(id)?;
-                let bounds = entry.subtree_bounds?;
-                if !bounds.contains_half_open(point.x, point.y) {
-                    return None;
-                }
                 let geom = entry.geometry;
 
-                let child_clip = if is_clip_container(widget) {
+                let overflow = widget.style().and_then(|s| s.overflow).unwrap_or_default();
+                let is_scroll = overflow.is_scrollable();
+
+                // When not inside a scrolled coordinate space, fast-prune via subtree_bounds.
+                if !is_scroll
+                    && let Some(bounds) = entry.subtree_bounds
+                    && !bounds.contains_half_open(point.x, point.y)
+                {
+                    return None;
+                }
+
+                let (child_clip, child_point) = if overflow.clips_children() {
                     let effective_clip = match clip {
                         Some(parent_clip) => intersect_rects(parent_clip, geom.rect)?,
                         None => geom.rect,
@@ -55,15 +67,31 @@ impl LayoutTree {
                     if !rect_contains_half_open(effective_clip, point) {
                         return None;
                     }
-                    Some(effective_clip)
+                    if is_scroll {
+                        let (sx, sy) = scroll_for(id);
+                        let shifted_clip = Rect::new(
+                            effective_clip.x + sx,
+                            effective_clip.y + sy,
+                            effective_clip.width,
+                            effective_clip.height,
+                        );
+                        (Some(shifted_clip), Point::new(point.x + sx, point.y + sy))
+                    } else {
+                        (Some(effective_clip), point)
+                    }
                 } else {
-                    clip
+                    (clip, point)
                 };
 
                 for &child_id in widget.children().iter().rev() {
-                    if let Some(hit) =
-                        self.hit_test_node(tree, child_id, point, child_clip, remaining_steps - 1)
-                    {
+                    if let Some(hit) = self.hit_test_node(
+                        tree,
+                        child_id,
+                        child_point,
+                        child_clip,
+                        scroll_for,
+                        remaining_steps - 1,
+                    ) {
                         return Some(hit);
                     }
                 }
@@ -74,10 +102,6 @@ impl LayoutTree {
             }
         }
     }
-}
-
-fn is_clip_container(widget: &Widget) -> bool {
-    widget.style().and_then(|s| s.overflow) == Some(Overflow::Clip)
 }
 
 fn rect_contains_half_open(rect: Rect<f32>, point: Point<f32>) -> bool {

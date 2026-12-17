@@ -109,6 +109,18 @@ pub enum Overflow {
     #[default]
     Visible,
     Clip,
+    Scroll,
+    Auto,
+}
+
+impl Overflow {
+    pub const fn clips_children(self) -> bool {
+        matches!(self, Self::Clip | Self::Scroll | Self::Auto)
+    }
+
+    pub const fn is_scrollable(self) -> bool {
+        matches!(self, Self::Scroll | Self::Auto)
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
