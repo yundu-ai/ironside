@@ -185,11 +185,13 @@ impl TerminalApp {
                     Some(hit_id) => {
                         let focus_target = self.runtime.nearest_focusable(hit_id);
                         let _ = self.runtime.set_focus(focus_target);
-                        let _ = self.runtime.dispatch_event(Event::Pointer(PointerEvent {
-                            widget_id: hit_id,
-                            position: (f32::from(col), f32::from(row)),
-                            button,
-                        }));
+                        let _ = self
+                            .runtime
+                            .dispatch_event(Event::Pointer(PointerEvent::down(
+                                hit_id,
+                                (f32::from(col), f32::from(row)),
+                                button,
+                            )));
                     }
                     None => {
                         let _ = self.runtime.set_focus(None);

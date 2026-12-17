@@ -1017,11 +1017,11 @@ fn end_to_end_click_hit_test_bubbles_through_wrapper_writes_signal_and_updates_l
         Some(footer_label_id)
     );
 
-    rt.dispatch_event(Event::Pointer(PointerEvent {
-        widget_id: hit_id,
-        position: (first_click.x, first_click.y),
-        button: PointerButton::Left,
-    }))
+    rt.dispatch_event(Event::Pointer(PointerEvent::down(
+        hit_id,
+        (first_click.x, first_click.y),
+        PointerButton::Left,
+    )))
     .unwrap();
     assert_eq!(count.get(), 1);
     assert!(expanded.get());
@@ -1069,11 +1069,11 @@ fn end_to_end_click_hit_test_bubbles_through_wrapper_writes_signal_and_updates_l
         .expect("hit button body");
     assert_eq!(second_hit, button_body_id);
 
-    rt.dispatch_event(Event::Pointer(PointerEvent {
-        widget_id: second_hit,
-        position: (second_click.x, second_click.y),
-        button: PointerButton::Left,
-    }))
+    rt.dispatch_event(Event::Pointer(PointerEvent::down(
+        second_hit,
+        (second_click.x, second_click.y),
+        PointerButton::Left,
+    )))
     .unwrap();
     rt.update();
 

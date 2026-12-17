@@ -12,11 +12,11 @@ use ironside_engine::runtime::{
 use ironside_reactivity::{ReadSignal, Signal, WriteSignal, signal, split_signal};
 
 fn pointer_click(widget_id: WidgetId) -> Event {
-    Event::Pointer(PointerEvent {
+    Event::Pointer(PointerEvent::down(
         widget_id,
-        position: (12.0, 24.0),
-        button: PointerButton::Left,
-    })
+        (12.0, 24.0),
+        PointerButton::Left,
+    ))
 }
 
 fn key_enter(widget_id: WidgetId) -> Event {
@@ -48,9 +48,13 @@ impl Component for EventLogger {
         ctx.on_event(move |event| {
             let kind = match event {
                 Event::Pointer(_) => "pointer",
+                Event::Wheel(_) => "wheel",
                 Event::Keyboard(_) => "keyboard",
+                Event::Ime(_) => "ime",
+                Event::ExternalDrop(_) => "external_drop",
                 Event::Focus(_) => "focus",
                 Event::Window(_) => "window",
+                _ => "other",
             };
             log.borrow_mut().push(format!("{label}:{kind}"));
             propagation

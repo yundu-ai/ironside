@@ -148,11 +148,13 @@ impl Application {
                     if let Some(target_id) = hit {
                         let focus_target = self.runtime.nearest_focusable(target_id);
                         let _ = self.runtime.set_focus(focus_target);
-                        let _ = self.runtime.dispatch_event(Event::Pointer(PointerEvent {
-                            widget_id: target_id,
-                            position: (ptr.x, ptr.y),
-                            button: map_pointer_button(button),
-                        }));
+                        let _ = self
+                            .runtime
+                            .dispatch_event(Event::Pointer(PointerEvent::down(
+                                target_id,
+                                (ptr.x, ptr.y),
+                                map_pointer_button(button),
+                            )));
                     } else {
                         let _ = self.runtime.set_focus(None);
                     }

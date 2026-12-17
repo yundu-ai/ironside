@@ -9,7 +9,8 @@ mod runtime;
 
 pub use change::{ChangeSubscription, WidgetChanges};
 pub use ironside_core::component::{
-    Event, EventPropagation, FocusEvent, Key, KeyboardEvent, Modifiers, PointerButton,
-    PointerEvent, WindowEvent,
+    DropPayload, DroppedFile, Event, EventPropagation, ExternalDropEvent, ExternalDropKind,
+    FocusEvent, ImeEvent, ImeEventKind, Key, KeyboardEvent, Modifiers, PointerButton, PointerEvent,
+    PointerEventKind, PointerType, ScrollDelta, WheelEvent, WindowEvent,
 };
 pub use runtime::Runtime;

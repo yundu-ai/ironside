@@ -76,6 +76,18 @@ _Avoid_: 组件实例（Component Instance）
 **Runtime** 管理的全部 **Widget** 实例的层级结构。对应开发者视角的组件树，但持有运行时状态。
 _Avoid_: 组件树（Component Tree）
 
+**Pointer Capture**：
+**Widget** 在指针按下后向 **Runtime** 申请独占后续 `Move`/`Up`/`Cancel` 事件的机制，用于实现列宽拖拽、滑块拖动和组件内排序，无需单独定义组件内拖放事件。
+_Avoid_: Drag Capture、Mouse Grab
+
+**IME**：
+输入法组字与提交协议（`ImeEvent`），覆盖启用、组字预览（`Preedit`）、文本提交（`Commit`）与停用；终端粘贴与移动端软键盘提交也统一映射为 `Commit`。
+_Avoid_: Input Method Editor（仅在需要缩写说明时展开）、Composition Event
+
+**ExternalDrop**：
+来自宿主操作系统或浏览器的外部文件、URL 或文本拖放事件（`ExternalDropEvent` / `DropPayload`），携带跨平台 `DroppedFile` 元数据（路径在浏览器宿主下可选）。
+_Avoid_: OS Drag-and-Drop、File Drop（范围过窄）
+
 ### 布局层
 
 **Layout Tree**：

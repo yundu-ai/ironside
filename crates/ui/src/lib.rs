@@ -47,8 +47,10 @@ pub use ironside_engine::layout::{
 };
 pub use ironside_engine::memory_renderer::MemoryRenderer;
 pub use ironside_engine::runtime::{
-    ChangeSubscription, Event, EventPropagation, FocusEvent, Key, KeyboardEvent,
-    Modifiers as KeyModifiers, PointerButton, PointerEvent, Runtime, WidgetChanges, WindowEvent,
+    ChangeSubscription, DropPayload, DroppedFile, Event, EventPropagation, ExternalDropEvent,
+    ExternalDropKind, FocusEvent, ImeEvent, ImeEventKind, Key, KeyboardEvent,
+    Modifiers as KeyModifiers, PointerButton, PointerEvent, PointerEventKind, PointerType, Runtime,
+    ScrollDelta, WheelEvent, WidgetChanges, WindowEvent,
 };
 pub use ironside_kernel::{AgentKernel, KernelApp, KernelAppMetadata};
 pub use ironside_platform::{

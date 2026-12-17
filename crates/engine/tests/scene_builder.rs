@@ -916,11 +916,11 @@ fn hit_test_event_dispatch_updates_layout_and_rebuilt_render_scene() {
     let target_id = layout
         .hit_test(rt.widget_tree().unwrap(), Point::new(20.0, 16.0))
         .expect("should hit button");
-    rt.dispatch_event(Event::Pointer(PointerEvent {
-        widget_id: target_id,
-        position: (20.0, 16.0),
-        button: PointerButton::Left,
-    }))
+    rt.dispatch_event(Event::Pointer(PointerEvent::down(
+        target_id,
+        (20.0, 16.0),
+        PointerButton::Left,
+    )))
     .expect("dispatch succeeds");
 
     rt.update();

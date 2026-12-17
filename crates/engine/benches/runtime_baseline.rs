@@ -242,11 +242,11 @@ fn bench_single_event_bubbling_dispatch() -> Stats {
         target_id = last_child;
     }
 
-    let event = Event::Pointer(PointerEvent {
-        widget_id: target_id,
-        position: (12.0, 24.0),
-        button: PointerButton::Left,
-    });
+    let event = Event::Pointer(PointerEvent::down(
+        target_id,
+        (12.0, 24.0),
+        PointerButton::Left,
+    ));
 
     let warmup_batches = 10;
     let batches = 100;

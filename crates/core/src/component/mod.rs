@@ -4,12 +4,16 @@
 mod component;
 mod context;
 mod event;
+#[cfg(test)]
+mod event_tests;
 mod node;
 
 pub use component::{Component, VoidComponent};
 pub use context::BuildContext;
 pub use event::{
-    Event, EventHandler, EventPropagation, FocusEvent, Key, KeyboardEvent, Modifiers,
-    PointerButton, PointerEvent, WindowEvent,
+    DropPayload, DroppedFile, Event, EventHandler, EventPropagation, ExternalDropEvent,
+    ExternalDropKind, FocusEvent, ImeEvent, ImeEventKind, Key, KeyboardEvent, Modifiers,
+    PointerButton, PointerEvent, PointerEventKind, PointerType, ScrollDelta, WheelEvent,
+    WindowEvent,
 };
 pub use node::WidgetNode;
