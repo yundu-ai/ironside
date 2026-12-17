@@ -77,8 +77,10 @@ impl AppController {
             .app
             .as_mut()
             .is_some_and(|app| app.handle_ime(ImeEventKind::Commit(text.to_string())));
-        let key_changed = self.on_key(Key::Character(text.to_string()), KeyModifiers::default());
-        ime_changed || key_changed
+        if ime_changed {
+            return true;
+        }
+        self.on_key(Key::Character(text.to_string()), KeyModifiers::default())
     }
 
     /// Alias for [`Self::on_text_input`].

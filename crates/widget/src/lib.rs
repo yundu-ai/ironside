@@ -4,7 +4,9 @@ pub mod controls;
 pub mod semantic_surface;
 pub mod surface_app;
 
-pub use controls::{CircularProgress, ProgressBar, ProgressSegment, SegmentedProgressBar};
+pub use controls::{
+    CircularProgress, ProgressBar, ProgressSegment, SegmentedProgressBar, TextInput, TextInputMode,
+};
 pub use ironside_core::component::{WidgetNode, WidgetSemantics};
 pub use ironside_widget_macros;
 pub use ironside_widget_macros::ui;

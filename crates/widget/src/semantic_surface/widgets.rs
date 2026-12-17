@@ -140,6 +140,15 @@ impl Component for SemanticTextInput {
                 }
                 EventPropagation::Stop
             }
+            Event::Ime(ime) => {
+                if let ironside_core::component::ImeEventKind::Commit(text) = &ime.kind {
+                    let mut draft = view_ctx.draft_for(&key, &initial_value);
+                    draft.push_str(text);
+                    view_ctx.set_draft(&key, draft);
+                    view_ctx.acquire_or_renew_lease(&key);
+                }
+                EventPropagation::Stop
+            }
             Event::Keyboard(kb) => {
                 match &kb.key {
                     Key::Character(text)
