@@ -154,7 +154,7 @@ fn cli_enforces_schema_stdout_stderr_separation_exit_codes_and_ndjson_replay() {
     let envelope_schema = cli_envelope_schema();
     validate_meta_schema(&envelope_schema).expect("CLI envelope passes Draft 2020-12 meta-schema");
 
-    let handle = KernelHandle::spawn(
+    let handle = KernelHandle::local(
         AgentKernel::mount_with_config(MiniMemoApp::new(), memo_config()).unwrap(),
     );
 

@@ -63,7 +63,7 @@ impl KernelApp for MiniDocApp {
     }
 }
 
-fn spawn_mini_kernel() -> KernelHandle {
+fn local_mini_kernel() -> KernelHandle {
     let agent = ActorSelector::Kind {
         kind: ActorKind::Agent,
     };
@@ -104,7 +104,7 @@ fn mobile_metrics_satisfy_touch_target_invariants_without_mutating_existing_pres
 
 #[test]
 fn release_active_leases_clears_only_attached_actors_leases_and_focus() {
-    let kernel = spawn_mini_kernel();
+    let kernel = local_mini_kernel();
     let mobile_actor = Actor::human("mobile-user").with_session("mobile-1");
     let desktop_actor = Actor::human("desktop-user").with_session("desktop-1");
 
@@ -149,7 +149,7 @@ fn release_active_leases_clears_only_attached_actors_leases_and_focus() {
 
 #[test]
 fn sync_pending_approvals_and_decide_approval_drive_kernel_revision() {
-    let kernel = spawn_mini_kernel();
+    let kernel = local_mini_kernel();
     let mobile_actor = Actor::human("mobile-user").with_session("mobile-1");
     let (_surface, sync) = KernelSurface::attach(
         kernel.clone(),

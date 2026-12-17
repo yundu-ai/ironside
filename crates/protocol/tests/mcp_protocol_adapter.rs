@@ -145,7 +145,7 @@ fn spawn_taskboard_handle() -> KernelHandle {
             .with_human_attached(true),
     )
     .expect("mount");
-    KernelHandle::spawn(kernel)
+    KernelHandle::local(kernel)
 }
 
 fn run_memory_duplex(adapter: &mut McpServerAdapter, requests: &[&str]) -> Vec<Value> {

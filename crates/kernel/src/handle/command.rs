@@ -125,16 +125,12 @@ pub(super) fn handle_command<A: KernelApp, St: KernelStore, F: FnOnce(KernelChan
         KernelCommand::QuerySubtree(query, reply) => reply.complete(kernel.query_subtree(&query)),
         KernelCommand::Dispatch(request, reply) => {
             let result = kernel.dispatch(request);
-            if let Some(event) = build_change_event(kernel, prev_rev, prev_pending) {
-                on_changed(event);
-            }
+            emit_if_changed(kernel, prev_rev, prev_pending, on_changed);
             reply.complete(result);
         }
         KernelCommand::DecideApproval(id, decided_by, decision, reply) => {
             let result = kernel.decide_approval(id, decided_by, decision);
-            if let Some(event) = build_change_event(kernel, prev_rev, prev_pending) {
-                on_changed(event);
-            }
+            emit_if_changed(kernel, prev_rev, prev_pending, on_changed);
             reply.complete(result);
         }
         KernelCommand::AcquireLease(target, holder, ttl, reply) => {
@@ -146,9 +142,7 @@ pub(super) fn handle_command<A: KernelApp, St: KernelStore, F: FnOnce(KernelChan
         KernelCommand::CatchUp(rev, reply) => reply.complete(kernel.catch_up_since(rev)),
         KernelCommand::AdvanceClock(delta, reply) => {
             let report = kernel.advance_clock(delta);
-            if let Some(event) = build_change_event(kernel, prev_rev, prev_pending) {
-                on_changed(event);
-            }
+            emit_if_changed(kernel, prev_rev, prev_pending, on_changed);
             reply.complete(report);
         }
         KernelCommand::SetHumanAttached(attached, reply) => {
@@ -161,21 +155,22 @@ pub(super) fn handle_command<A: KernelApp, St: KernelStore, F: FnOnce(KernelChan
     }
 }
 
-fn build_change_event<A: KernelApp, St: KernelStore>(
+fn emit_if_changed<A: KernelApp, St: KernelStore, F: FnOnce(KernelChangeEvent)>(
     kernel: &AgentKernel<A, St>,
     prev_rev: Revision,
     prev_pending: usize,
-) -> Option<KernelChangeEvent> {
+    on_changed: F,
+) {
     let new_rev = kernel.revision();
     let new_pending = kernel.pending_approvals().len();
     if new_rev == prev_rev && new_pending == prev_pending {
-        return None;
+        return;
     }
-    Some(KernelChangeEvent {
+    on_changed(KernelChangeEvent {
         revision: new_rev,
         patch: (new_rev != prev_rev)
             .then(|| kernel.last_patch().cloned())
             .flatten(),
         pending_approvals: new_pending,
-    })
+    });
 }

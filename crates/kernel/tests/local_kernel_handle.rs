@@ -258,6 +258,42 @@ fn local_handle_resolves_futures_immediately_and_supports_reentrant_subscriber_r
 }
 
 #[test]
+fn local_handle_subscriber_can_reentrantly_dispatch_without_deadlock() {
+    let kernel =
+        AgentKernel::mount_with_config(CounterDocApp::new(), demo_config()).expect("mount");
+    let handle = KernelHandle::local(kernel);
+
+    let triggered = Arc::new(AtomicUsize::new(0));
+    let triggered_ref = Arc::clone(&triggered);
+    let dispatcher = handle.clone();
+    let _sub = handle.subscribe(move |event| {
+        let count = triggered_ref.fetch_add(1, Ordering::SeqCst);
+        if count == 0 && event.revision == Revision::new(1) {
+            dispatcher
+                .dispatch(ActionRequest::new(
+                    Actor::agent("bot-1"),
+                    "doc.add",
+                    json!({ "name": "Followup" }),
+                ))
+                .wait()
+                .expect("reentrant dispatch succeeds");
+        }
+    });
+
+    handle
+        .dispatch(ActionRequest::new(
+            Actor::agent("bot-1"),
+            "doc.add",
+            json!({ "name": "Initial" }),
+        ))
+        .wait()
+        .expect("initial dispatch succeeds");
+
+    assert_eq!(handle.snapshot().wait().revision, Revision::new(2));
+    assert_eq!(triggered.load(Ordering::SeqCst), 2);
+}
+
+#[test]
 fn local_handle_runs_full_action_approval_and_clock_script() {
     let kernel =
         AgentKernel::mount_with_config(CounterDocApp::new(), demo_config()).expect("mount");

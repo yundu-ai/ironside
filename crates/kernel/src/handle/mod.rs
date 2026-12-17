@@ -124,7 +124,8 @@ impl<T> Future for KernelFuture<T> {
     }
 }
 
-type SubscriberEntry = (u64, Box<dyn Fn(&KernelChangeEvent) + Send + Sync>);
+type SubscriberCallback = Arc<dyn Fn(&KernelChangeEvent) + Send + Sync>;
+type SubscriberEntry = (u64, SubscriberCallback);
 
 /// RAII token that unregisters a change subscription when dropped.
 pub struct KernelSubscription {
@@ -218,7 +219,7 @@ impl KernelHandle {
         self.subscribers
             .lock()
             .expect("subscribers mutex poisoned")
-            .push((id, Box::new(callback)));
+            .push((id, Arc::new(callback)));
         KernelSubscription {
             id,
             subscribers: Arc::clone(&self.subscribers),
@@ -351,9 +352,11 @@ impl KernelHandle {
 }
 
 fn notify_subscribers(event: &KernelChangeEvent, subscribers: &Arc<Mutex<Vec<SubscriberEntry>>>) {
-    if let Ok(list) = subscribers.lock() {
-        for (_, cb) in list.iter() {
-            cb(event);
-        }
+    let callbacks: Vec<SubscriberCallback> = match subscribers.lock() {
+        Ok(list) => list.iter().map(|(_, cb)| Arc::clone(cb)).collect(),
+        Err(_) => return,
+    };
+    for cb in callbacks {
+        cb(event);
     }
 }

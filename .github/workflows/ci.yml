@@ -46,15 +46,15 @@ jobs:
 
       - name: Run Clippy (WebAssembly Tier A & facade)
         run: |
-          cargo clippy -p ironside-reactivity -p ironside-core -p ironside-kernel -p ironside-engine --target wasm32-unknown-unknown --locked -- -D warnings
-          cargo clippy -p ironside-reactivity -p ironside-core -p ironside-kernel -p ironside-engine --target wasm32-wasip2 --locked -- -D warnings
+          cargo clippy -p ironside-reactivity -p ironside-core -p ironside-kernel -p ironside-engine -p ironside-protocol --target wasm32-unknown-unknown --locked -- -D warnings
+          cargo clippy -p ironside-reactivity -p ironside-core -p ironside-kernel -p ironside-engine -p ironside-protocol --target wasm32-wasip2 --locked -- -D warnings
           cargo clippy -p ironside-render-terminal --target wasm32-unknown-unknown --locked -- -D warnings
           cargo clippy -p ironside-render-terminal --target wasm32-wasip2 --locked -- -D warnings
           cargo clippy -p ironside-ui --target wasm32-unknown-unknown --locked -- -D warnings
 
       - name: Run WebAssembly Tier A tests (wasm32-wasip2 via wasmtime)
         run: |
-          cargo test -p ironside-reactivity -p ironside-core -p ironside-kernel -p ironside-engine --target wasm32-wasip2 --locked
+          cargo test -p ironside-reactivity -p ironside-core -p ironside-kernel -p ironside-engine -p ironside-protocol --target wasm32-wasip2 --locked
           cargo test -p ironside-kernel --features async-handle --target wasm32-wasip2 --locked
 
       # Headless GPU tests require a wgpu adapter; runners have no GPU, so install Mesa's software Vulkan driver.
