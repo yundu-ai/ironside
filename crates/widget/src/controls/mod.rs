@@ -6,6 +6,7 @@ pub mod progress;
 pub mod select;
 pub mod selectable_text;
 pub mod switch;
+pub mod table;
 pub mod tabs;
 pub mod text_input;
 pub mod tree;
@@ -17,6 +18,7 @@ pub use progress::{CircularProgress, ProgressBar, ProgressSegment, SegmentedProg
 pub use select::{Select, SelectOption};
 pub use selectable_text::{SelectableText, TextSelectionState};
 pub use switch::Switch;
+pub use table::{ContextMenuItem, DataTable, SortDirection, TableColumn, TableRowData, TableState};
 pub use tabs::{TabItem, Tabs};
 pub use text_input::{TextInput, TextInputMode};
 pub use tree::{CheckState, FlatTreeRow, TreeNode, TreeState, TreeView};
