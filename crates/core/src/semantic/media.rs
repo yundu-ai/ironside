@@ -121,6 +121,72 @@ impl MediaMetadata {
     }
 }
 
+/// Keyword marker representing SVG `currentColor` inheritance in [`VectorColor`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[serde(rename_all = "snake_case")]
+pub enum CurrentColorKeyword {
+    CurrentColor,
+}
+
+/// Paint color on a [`VectorPrimitive`]: either a fixed RGBA color or inherited `currentColor`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[serde(untagged)]
+pub enum VectorColor {
+    Fixed(Color),
+    Inherit(CurrentColorKeyword),
+}
+
+impl VectorColor {
+    pub const fn fixed(color: Color) -> Self {
+        Self::Fixed(color)
+    }
+
+    pub const fn current_color() -> Self {
+        Self::Inherit(CurrentColorKeyword::CurrentColor)
+    }
+
+    pub const fn is_current_color(self) -> bool {
+        matches!(self, Self::Inherit(CurrentColorKeyword::CurrentColor))
+    }
+
+    pub const fn resolve(self, current_color: Color) -> Color {
+        match self {
+            Self::Fixed(c) => c,
+            Self::Inherit(CurrentColorKeyword::CurrentColor) => current_color,
+        }
+    }
+}
+
+impl From<Color> for VectorColor {
+    fn from(color: Color) -> Self {
+        Self::Fixed(color)
+    }
+}
+
+/// SVG `stroke-linecap` style.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[serde(rename_all = "snake_case")]
+pub enum StrokeLineCap {
+    #[default]
+    Butt,
+    Round,
+    Square,
+}
+
+/// SVG `stroke-linejoin` style.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[serde(rename_all = "snake_case")]
+pub enum StrokeLineJoin {
+    #[default]
+    Miter,
+    Round,
+    Bevel,
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(tag = "shape", rename_all = "snake_case", deny_unknown_fields)]
@@ -131,11 +197,19 @@ pub enum VectorPrimitive {
         width: f32,
         height: f32,
         #[serde(default, skip_serializing_if = "Option::is_none")]
-        fill: Option<Color>,
+        rx: Option<f32>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
-        stroke: Option<Color>,
+        ry: Option<f32>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        fill: Option<VectorColor>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        stroke: Option<VectorColor>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         stroke_width: Option<f32>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        stroke_linecap: Option<StrokeLineCap>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        stroke_linejoin: Option<StrokeLineJoin>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         label: Option<String>,
     },
@@ -144,11 +218,33 @@ pub enum VectorPrimitive {
         cy: f32,
         r: f32,
         #[serde(default, skip_serializing_if = "Option::is_none")]
-        fill: Option<Color>,
+        fill: Option<VectorColor>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
-        stroke: Option<Color>,
+        stroke: Option<VectorColor>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         stroke_width: Option<f32>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        stroke_linecap: Option<StrokeLineCap>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        stroke_linejoin: Option<StrokeLineJoin>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        label: Option<String>,
+    },
+    Ellipse {
+        cx: f32,
+        cy: f32,
+        rx: f32,
+        ry: f32,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        fill: Option<VectorColor>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        stroke: Option<VectorColor>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        stroke_width: Option<f32>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        stroke_linecap: Option<StrokeLineCap>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        stroke_linejoin: Option<StrokeLineJoin>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         label: Option<String>,
     },
@@ -158,20 +254,58 @@ pub enum VectorPrimitive {
         x2: f32,
         y2: f32,
         #[serde(default, skip_serializing_if = "Option::is_none")]
-        stroke: Option<Color>,
+        stroke: Option<VectorColor>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         stroke_width: Option<f32>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        stroke_linecap: Option<StrokeLineCap>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        stroke_linejoin: Option<StrokeLineJoin>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        label: Option<String>,
+    },
+    Polyline {
+        points: Vec<[f32; 2]>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        fill: Option<VectorColor>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        stroke: Option<VectorColor>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        stroke_width: Option<f32>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        stroke_linecap: Option<StrokeLineCap>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        stroke_linejoin: Option<StrokeLineJoin>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        label: Option<String>,
+    },
+    Polygon {
+        points: Vec<[f32; 2]>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        fill: Option<VectorColor>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        stroke: Option<VectorColor>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        stroke_width: Option<f32>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        stroke_linecap: Option<StrokeLineCap>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        stroke_linejoin: Option<StrokeLineJoin>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         label: Option<String>,
     },
     Path {
         d: String,
         #[serde(default, skip_serializing_if = "Option::is_none")]
-        fill: Option<Color>,
+        fill: Option<VectorColor>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
-        stroke: Option<Color>,
+        stroke: Option<VectorColor>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         stroke_width: Option<f32>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        stroke_linecap: Option<StrokeLineCap>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        stroke_linejoin: Option<StrokeLineJoin>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         label: Option<String>,
     },
@@ -180,7 +314,7 @@ pub enum VectorPrimitive {
         y: f32,
         content: String,
         #[serde(default, skip_serializing_if = "Option::is_none")]
-        fill: Option<Color>,
+        fill: Option<VectorColor>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         font_size: Option<f32>,
     },

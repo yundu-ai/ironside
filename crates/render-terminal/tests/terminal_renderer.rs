@@ -761,12 +761,15 @@ fn terminal_renderer_records_vector_graphic_degradation_in_diagnostic_mode() {
                 cx: 12.0,
                 cy: 12.0,
                 r: 10.0,
-                fill: Some(Color::rgb(0, 200, 100)),
+                fill: Some(Color::rgb(0, 200, 100).into()),
                 stroke: None,
                 stroke_width: None,
+                stroke_linecap: None,
+                stroke_linejoin: None,
                 label: None,
             }],
         }),
+        current_color: Color::black(),
     });
 
     let mut dev = TerminalRenderer::new(10, 4).with_diagnostics(true);

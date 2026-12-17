@@ -4,6 +4,7 @@ mod style;
 mod svg;
 #[cfg(test)]
 mod tests;
+mod validate;
 
 use std::fmt;
 

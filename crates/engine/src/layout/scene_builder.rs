@@ -141,10 +141,12 @@ impl<F: Fn(WidgetId) -> WidgetInteractionState> BuildCtx<'_, F> {
                     return;
                 };
                 let resolved = self.effective_style(widget);
-                emit_rect_if_visible(self.scene, geom.rect, resolved.as_deref());
+                let style = resolved.as_deref();
+                emit_rect_if_visible(self.scene, geom.rect, style);
                 self.scene.add_draw_call(DrawCall::VectorGraphic {
                     rect: geom.rect,
                     data: Arc::clone(data),
+                    current_color: style.and_then(|s| s.color).unwrap_or(Color::black()),
                 });
             }
         }

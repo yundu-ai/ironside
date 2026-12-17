@@ -103,18 +103,24 @@ fn headless_gpu_rasterizes_all_five_vector_primitives_clips_view_box_and_scales_
                 y: 10.0,
                 width: 60.0,
                 height: 30.0,
-                fill: Some(Color::rgb(220, 40, 40)),
+                rx: None,
+                ry: None,
+                fill: Some(Color::rgb(220, 40, 40).into()),
                 stroke: None,
                 stroke_width: None,
+                stroke_linecap: None,
+                stroke_linejoin: None,
                 label: Some("clipped_rect".into()),
             },
             VectorPrimitive::Circle {
                 cx: 85.0,
                 cy: 25.0,
                 r: 15.0,
-                fill: Some(Color::rgb(40, 190, 70)),
+                fill: Some(Color::rgb(40, 190, 70).into()),
                 stroke: None,
                 stroke_width: None,
+                stroke_linecap: None,
+                stroke_linejoin: None,
                 label: Some("dot".into()),
             },
             VectorPrimitive::Line {
@@ -122,22 +128,26 @@ fn headless_gpu_rasterizes_all_five_vector_primitives_clips_view_box_and_scales_
                 y1: 55.0,
                 x2: 110.0,
                 y2: 55.0,
-                stroke: Some(Color::rgb(250, 210, 30)),
+                stroke: Some(Color::rgb(250, 210, 30).into()),
                 stroke_width: Some(6.0),
+                stroke_linecap: None,
+                stroke_linejoin: None,
                 label: Some("divider".into()),
             },
             VectorPrimitive::Path {
                 d: "M 10 90 A 20 20 0 0 1 50 90 Z".into(),
-                fill: Some(Color::rgb(45, 110, 235)),
+                fill: Some(Color::rgb(45, 110, 235).into()),
                 stroke: None,
                 stroke_width: None,
+                stroke_linecap: None,
+                stroke_linejoin: None,
                 label: Some("arc_dome".into()),
             },
             VectorPrimitive::Text {
                 x: 62.0,
                 y: 70.0,
                 content: "GPU".into(),
-                fill: Some(Color::rgb(245, 245, 245)),
+                fill: Some(Color::rgb(245, 245, 245).into()),
                 font_size: Some(18.0),
             },
         ],
@@ -147,6 +157,7 @@ fn headless_gpu_rasterizes_all_five_vector_primitives_clips_view_box_and_scales_
     scene.add_draw_call(DrawCall::VectorGraphic {
         rect: Rect::new(20.0, 20.0, 120.0, 100.0),
         data: Arc::clone(&graphic),
+        current_color: Color::black(),
     });
 
     let frame = renderer
@@ -232,9 +243,13 @@ fn headless_gpu_without_vector_feature_safely_skips_vector_graphic() {
             y: 0.0,
             width: 50.0,
             height: 50.0,
-            fill: Some(Color::rgb(255, 0, 0)),
+            rx: None,
+            ry: None,
+            fill: Some(Color::rgb(255, 0, 0).into()),
             stroke: None,
             stroke_width: None,
+            stroke_linecap: None,
+            stroke_linejoin: None,
             label: None,
         }],
     });
@@ -242,9 +257,68 @@ fn headless_gpu_without_vector_feature_safely_skips_vector_graphic() {
     scene.add_draw_call(DrawCall::VectorGraphic {
         rect: Rect::new(0.0, 0.0, 50.0, 50.0),
         data: graphic,
+        current_color: Color::black(),
     });
     let frame = renderer
         .render_to_rgba(&scene, Size::new(50.0, 50.0), 1.0)
         .expect("offscreen render");
     assert_rgba_near(frame.pixel(25, 25), [0, 0, 0, 0], 0, "vector skipped");
+}
+
+#[cfg(all(feature = "vector", feature = "svg"))]
+#[test]
+fn headless_gpu_resolves_current_color_and_rasterizes_extended_svg_shapes() {
+    let svg = r##"
+    <svg viewBox="0 0 40 40" fill="none" stroke="currentColor" stroke-width="3"
+         stroke-linecap="round" stroke-linejoin="round">
+      <rect x="2" y="2" width="36" height="36" rx="6" ry="6" fill="currentColor" stroke="none"/>
+      <ellipse cx="20" cy="20" rx="8" ry="5" fill="#ffffff" stroke="none"/>
+      <polyline points="6 34 20 26 34 34"/>
+      <polygon points="20,4 24,10 16,10" fill="#ffffff" stroke="none"/>
+    </svg>
+    "##;
+    let parsed = ironside_render_gpu::svg::svg_to_vector_graphic(svg).expect("strict svg import");
+    let graphic = Arc::new(parsed.graphic);
+
+    let mut renderer = GpuRenderer::new_headless().expect("headless GPU");
+
+    // Render with red current_color
+    let mut red_scene = RenderScene::new();
+    red_scene.add_draw_call(DrawCall::VectorGraphic {
+        rect: Rect::new(0.0, 0.0, 40.0, 40.0),
+        data: Arc::clone(&graphic),
+        current_color: Color::rgb(220, 30, 30),
+    });
+    let red_frame = renderer
+        .render_to_rgba(&red_scene, Size::new(40.0, 40.0), 1.0)
+        .expect("render red");
+    assert_rgba_near(
+        red_frame.pixel(6, 20),
+        [220, 30, 30, 255],
+        5,
+        "red currentColor fill",
+    );
+    assert_rgba_near(
+        red_frame.pixel(20, 20),
+        [255, 255, 255, 255],
+        5,
+        "white ellipse center",
+    );
+
+    // Render same graphic with blue current_color (must re-rasterize, not serve stale red cache!)
+    let mut blue_scene = RenderScene::new();
+    blue_scene.add_draw_call(DrawCall::VectorGraphic {
+        rect: Rect::new(0.0, 0.0, 40.0, 40.0),
+        data: graphic,
+        current_color: Color::rgb(30, 80, 230),
+    });
+    let blue_frame = renderer
+        .render_to_rgba(&blue_scene, Size::new(40.0, 40.0), 1.0)
+        .expect("render blue");
+    assert_rgba_near(
+        blue_frame.pixel(6, 20),
+        [30, 80, 230, 255],
+        5,
+        "blue currentColor fill",
+    );
 }

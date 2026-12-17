@@ -11,9 +11,10 @@ mod tree;
 pub use key::{NodeId, SemanticKey, SemanticKeyError};
 pub use media::{
     ACTION_MEDIA_PAUSE, ACTION_MEDIA_PLAY, ACTION_MEDIA_SEEK, ACTION_MEDIA_SELECT_TRACK,
-    ACTION_MEDIA_SET_VOLUME, CanvasData, CustomNodeData, MediaCapabilityMatrix, MediaMetadata,
-    MediaPlaybackState, MediaRenderMode, MediaTrackData, MediaTrackKind, NativeIslandData,
-    SemanticPayload, VectorGraphicData, VectorPrimitive, WebVttCue,
+    ACTION_MEDIA_SET_VOLUME, CanvasData, CurrentColorKeyword, CustomNodeData,
+    MediaCapabilityMatrix, MediaMetadata, MediaPlaybackState, MediaRenderMode, MediaTrackData,
+    MediaTrackKind, NativeIslandData, SemanticPayload, StrokeLineCap, StrokeLineJoin, VectorColor,
+    VectorGraphicData, VectorPrimitive, WebVttCue,
 };
 pub use media_provider::{MediaCommand, MediaFrame, MediaProvider, MediaProviderError};
 pub use node::{ActionBinding, SemanticNode, SemanticNodeDraft, SemanticState};

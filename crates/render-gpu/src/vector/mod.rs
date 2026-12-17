@@ -1,5 +1,6 @@
 pub(crate) mod path_parse;
 pub(crate) mod rasterize;
+mod shapes;
 #[cfg(test)]
 mod tests;
 
@@ -59,8 +60,10 @@ impl VectorRasterizer {
         image_state: &mut ImagePipelineState,
         primitives: &[VectorPrimitive],
         mapping: &ViewBoxMapping,
+        current_color: Color,
     ) -> Option<ImageId> {
-        let (hash_lo, hash_hi) = hash_primitives_segment(primitives, mapping.view_box);
+        let (hash_lo, hash_hi) =
+            hash_primitives_segment(primitives, mapping.view_box, current_color);
         let key = VectorCacheKey {
             hash_lo,
             hash_hi,
@@ -72,7 +75,7 @@ impl VectorRasterizer {
             return Some(id);
         }
 
-        let pixmap = rasterize_primitives_segment(primitives, mapping)?;
+        let pixmap = rasterize_primitives_segment(primitives, mapping, current_color)?;
         let id = self.allocate_id();
         let evicted = image_state
             .upload_rgba(
@@ -265,8 +268,18 @@ impl DualFnvHasher {
     }
 }
 
-fn hash_primitives_segment(primitives: &[VectorPrimitive], view_box: [f32; 4]) -> (u64, u64) {
+fn hash_primitives_segment(
+    primitives: &[VectorPrimitive],
+    view_box: [f32; 4],
+    current_color: Color,
+) -> (u64, u64) {
     let mut h = DualFnvHasher::new(1);
+    h.write_bytes(&[
+        current_color.r,
+        current_color.g,
+        current_color.b,
+        current_color.a,
+    ]);
     for v in view_box {
         h.write_f32(v);
     }
@@ -277,9 +290,13 @@ fn hash_primitives_segment(primitives: &[VectorPrimitive], view_box: [f32; 4]) -
                 y,
                 width,
                 height,
+                rx,
+                ry,
                 fill,
                 stroke,
                 stroke_width,
+                stroke_linecap,
+                stroke_linejoin,
                 ..
             } => {
                 h.write_u8(1);
@@ -287,9 +304,13 @@ fn hash_primitives_segment(primitives: &[VectorPrimitive], view_box: [f32; 4]) -
                 h.write_f32(*y);
                 h.write_f32(*width);
                 h.write_f32(*height);
-                h.write_opt_color(*fill);
-                h.write_opt_color(*stroke);
+                h.write_opt_f32(*rx);
+                h.write_opt_f32(*ry);
+                h.write_opt_color(fill.map(|c| c.resolve(current_color)));
+                h.write_opt_color(stroke.map(|c| c.resolve(current_color)));
                 h.write_opt_f32(*stroke_width);
+                h.write_u8(stroke_linecap.map_or(0, |c| c as u8 + 1));
+                h.write_u8(stroke_linejoin.map_or(0, |j| j as u8 + 1));
             }
             VectorPrimitive::Circle {
                 cx,
@@ -298,15 +319,42 @@ fn hash_primitives_segment(primitives: &[VectorPrimitive], view_box: [f32; 4]) -
                 fill,
                 stroke,
                 stroke_width,
+                stroke_linecap,
+                stroke_linejoin,
                 ..
             } => {
                 h.write_u8(2);
                 h.write_f32(*cx);
                 h.write_f32(*cy);
                 h.write_f32(*r);
-                h.write_opt_color(*fill);
-                h.write_opt_color(*stroke);
+                h.write_opt_color(fill.map(|c| c.resolve(current_color)));
+                h.write_opt_color(stroke.map(|c| c.resolve(current_color)));
                 h.write_opt_f32(*stroke_width);
+                h.write_u8(stroke_linecap.map_or(0, |c| c as u8 + 1));
+                h.write_u8(stroke_linejoin.map_or(0, |j| j as u8 + 1));
+            }
+            VectorPrimitive::Ellipse {
+                cx,
+                cy,
+                rx,
+                ry,
+                fill,
+                stroke,
+                stroke_width,
+                stroke_linecap,
+                stroke_linejoin,
+                ..
+            } => {
+                h.write_u8(6);
+                h.write_f32(*cx);
+                h.write_f32(*cy);
+                h.write_f32(*rx);
+                h.write_f32(*ry);
+                h.write_opt_color(fill.map(|c| c.resolve(current_color)));
+                h.write_opt_color(stroke.map(|c| c.resolve(current_color)));
+                h.write_opt_f32(*stroke_width);
+                h.write_u8(stroke_linecap.map_or(0, |c| c as u8 + 1));
+                h.write_u8(stroke_linejoin.map_or(0, |j| j as u8 + 1));
             }
             VectorPrimitive::Line {
                 x1,
@@ -315,6 +363,8 @@ fn hash_primitives_segment(primitives: &[VectorPrimitive], view_box: [f32; 4]) -
                 y2,
                 stroke,
                 stroke_width,
+                stroke_linecap,
+                stroke_linejoin,
                 ..
             } => {
                 h.write_u8(3);
@@ -322,22 +372,62 @@ fn hash_primitives_segment(primitives: &[VectorPrimitive], view_box: [f32; 4]) -
                 h.write_f32(*y1);
                 h.write_f32(*x2);
                 h.write_f32(*y2);
-                h.write_opt_color(*stroke);
+                h.write_opt_color(stroke.map(|c| c.resolve(current_color)));
                 h.write_opt_f32(*stroke_width);
+                h.write_u8(stroke_linecap.map_or(0, |c| c as u8 + 1));
+                h.write_u8(stroke_linejoin.map_or(0, |j| j as u8 + 1));
+            }
+            VectorPrimitive::Polyline {
+                points,
+                fill,
+                stroke,
+                stroke_width,
+                stroke_linecap,
+                stroke_linejoin,
+                ..
+            }
+            | VectorPrimitive::Polygon {
+                points,
+                fill,
+                stroke,
+                stroke_width,
+                stroke_linecap,
+                stroke_linejoin,
+                ..
+            } => {
+                h.write_u8(if matches!(prim, VectorPrimitive::Polyline { .. }) {
+                    7
+                } else {
+                    8
+                });
+                h.write_bytes(&(points.len() as u64).to_le_bytes());
+                for [px, py] in points {
+                    h.write_f32(*px);
+                    h.write_f32(*py);
+                }
+                h.write_opt_color(fill.map(|c| c.resolve(current_color)));
+                h.write_opt_color(stroke.map(|c| c.resolve(current_color)));
+                h.write_opt_f32(*stroke_width);
+                h.write_u8(stroke_linecap.map_or(0, |c| c as u8 + 1));
+                h.write_u8(stroke_linejoin.map_or(0, |j| j as u8 + 1));
             }
             VectorPrimitive::Path {
                 d,
                 fill,
                 stroke,
                 stroke_width,
+                stroke_linecap,
+                stroke_linejoin,
                 ..
             } => {
                 h.write_u8(4);
                 h.write_bytes(&(d.len() as u64).to_le_bytes());
                 h.write_bytes(d.as_bytes());
-                h.write_opt_color(*fill);
-                h.write_opt_color(*stroke);
+                h.write_opt_color(fill.map(|c| c.resolve(current_color)));
+                h.write_opt_color(stroke.map(|c| c.resolve(current_color)));
                 h.write_opt_f32(*stroke_width);
+                h.write_u8(stroke_linecap.map_or(0, |c| c as u8 + 1));
+                h.write_u8(stroke_linejoin.map_or(0, |j| j as u8 + 1));
             }
             VectorPrimitive::Text { .. } => h.write_u8(5),
         }

@@ -171,7 +171,11 @@ impl GpuRenderer {
                         let _ = (scissor, path, color, stroke_width);
                     }
                 }
-                DrawCall::VectorGraphic { rect, data } => {
+                DrawCall::VectorGraphic {
+                    rect,
+                    data,
+                    current_color,
+                } => {
                     let Some(scissor) = active_clip else {
                         continue;
                     };
@@ -191,7 +195,7 @@ impl GpuRenderer {
                             continue;
                         };
 
-                        for segment in split_vector_segments(data, &mapping) {
+                        for segment in split_vector_segments(data, &mapping, *current_color) {
                             match segment {
                                 VectorSegment::Raster { primitives } => {
                                     if let Some(image_id) =
@@ -201,6 +205,7 @@ impl GpuRenderer {
                                             &mut self.image_state,
                                             primitives,
                                             &mapping,
+                                            *current_color,
                                         )
                                     {
                                         push_image_quad(

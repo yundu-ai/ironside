@@ -478,7 +478,10 @@ fn resolve_label_and_description(node: &SemanticNode) -> (Option<String>, Option
                 .filter_map(|p| match p {
                     crate::semantic::VectorPrimitive::Rect { label, .. }
                     | crate::semantic::VectorPrimitive::Circle { label, .. }
+                    | crate::semantic::VectorPrimitive::Ellipse { label, .. }
                     | crate::semantic::VectorPrimitive::Line { label, .. }
+                    | crate::semantic::VectorPrimitive::Polyline { label, .. }
+                    | crate::semantic::VectorPrimitive::Polygon { label, .. }
                     | crate::semantic::VectorPrimitive::Path { label, .. } => label.as_deref(),
                     crate::semantic::VectorPrimitive::Text { content, .. } => {
                         Some(content.as_str())

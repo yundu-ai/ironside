@@ -69,25 +69,31 @@ fn rasterizer_hard_clips_overflowing_geometry_to_view_box_and_splits_text_in_pai
                 y: 0.0,
                 width: 80.0,
                 height: 40.0,
-                fill: Some(Color::rgb(255, 0, 0)),
+                rx: None,
+                ry: None,
+                fill: Some(Color::rgb(255, 0, 0).into()),
                 stroke: None,
                 stroke_width: None,
+                stroke_linecap: None,
+                stroke_linejoin: None,
                 label: None,
             },
             VectorPrimitive::Text {
                 x: 5.0,
                 y: 10.0,
                 content: "Mid".into(),
-                fill: Some(Color::white()),
+                fill: Some(Color::white().into()),
                 font_size: Some(12.0),
             },
             VectorPrimitive::Circle {
                 cx: 20.0,
                 cy: 20.0,
                 r: 10.0,
-                fill: Some(Color::rgb(0, 255, 0)),
+                fill: Some(Color::rgb(0, 255, 0).into()),
                 stroke: None,
                 stroke_width: None,
+                stroke_linecap: None,
+                stroke_linejoin: None,
                 label: None,
             },
         ],
@@ -95,13 +101,14 @@ fn rasterizer_hard_clips_overflowing_geometry_to_view_box_and_splits_text_in_pai
 
     let mapping = ViewBoxMapping::compute(data.view_box, Rect::new(10.0, 10.0, 40.0, 40.0), 1.0)
         .expect("mapping");
-    let segments = split_vector_segments(&data, &mapping);
+    let segments = split_vector_segments(&data, &mapping, Color::black());
     assert_eq!(segments.len(), 3);
     assert!(matches!(segments[0], VectorSegment::Raster { .. }));
     assert!(matches!(segments[1], VectorSegment::Text { .. }));
     assert!(matches!(segments[2], VectorSegment::Raster { .. }));
 
-    let pixmap = rasterize_primitives_segment(&data.primitives[0..1], &mapping).expect("pixmap");
+    let pixmap = rasterize_primitives_segment(&data.primitives[0..1], &mapping, Color::black())
+        .expect("pixmap");
     assert_eq!(pixmap.width(), 40);
     assert_eq!(pixmap.height(), 40);
     let center = pixmap.pixel(20, 20).expect("pixel");

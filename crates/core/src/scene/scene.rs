@@ -51,6 +51,7 @@ pub enum DrawCall {
     VectorGraphic {
         rect: Rect<f32>,
         data: Arc<VectorGraphicData>,
+        current_color: Color,
     },
     PushClip(Clip),
     PopClip,

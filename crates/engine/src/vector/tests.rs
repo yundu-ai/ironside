@@ -38,9 +38,13 @@ fn parses_all_five_primitives_with_group_style_inheritance_and_colors() {
             y: 20.0,
             width: 40.0,
             height: 60.0,
-            fill: Some(Color::rgba(255, 0, 0, 128)),
-            stroke: Some(Color::rgb(0, 128, 255)),
+            rx: None,
+            ry: None,
+            fill: Some(Color::rgba(255, 0, 0, 128).into()),
+            stroke: Some(Color::rgb(0, 128, 255).into()),
             stroke_width: Some(2.0),
+            stroke_linecap: None,
+            stroke_linejoin: None,
             label: Some("GPU Bar".into()),
         }
     );
@@ -50,9 +54,11 @@ fn parses_all_five_primitives_with_group_style_inheritance_and_colors() {
             cx: 90.0,
             cy: 50.0,
             r: 15.0,
-            fill: Some(Color::rgba(0, 255, 0, 128)),
+            fill: Some(Color::rgba(0, 255, 0, 128).into()),
             stroke: None,
             stroke_width: Some(2.0),
+            stroke_linecap: None,
+            stroke_linejoin: None,
             label: Some("Healthy Dot".into()),
         }
     );
@@ -63,8 +69,10 @@ fn parses_all_five_primitives_with_group_style_inheritance_and_colors() {
             y1: 90.0,
             x2: 200.0,
             y2: 90.0,
-            stroke: Some(Color::rgba(255, 255, 0, 128)),
+            stroke: Some(Color::rgba(255, 255, 0, 128).into()),
             stroke_width: Some(3.0),
+            stroke_linecap: None,
+            stroke_linejoin: None,
             label: Some("baseline".into()),
         }
     );
@@ -72,9 +80,11 @@ fn parses_all_five_primitives_with_group_style_inheritance_and_colors() {
         g.primitives[3],
         VectorPrimitive::Path {
             d: "M 120 20 L 160 20 L 140 70 Z".into(),
-            fill: Some(Color::rgba(0x11, 0x22, 0x33, 64)),
-            stroke: Some(Color::rgb(0, 128, 255)),
+            fill: Some(Color::rgba(0x11, 0x22, 0x33, 64).into()),
+            stroke: Some(Color::rgb(0, 128, 255).into()),
             stroke_width: Some(2.0),
+            stroke_linecap: None,
+            stroke_linejoin: None,
             label: Some("Triangle".into()),
         }
     );
@@ -84,7 +94,7 @@ fn parses_all_five_primitives_with_group_style_inheritance_and_colors() {
             x: 12.0,
             y: 16.0,
             content: "1.2ms".into(),
-            fill: Some(Color::rgba(255, 255, 255, 128)),
+            fill: Some(Color::rgba(255, 255, 255, 128).into()),
             font_size: Some(12.0),
         }
     );
@@ -109,9 +119,13 @@ fn falls_back_to_width_height_and_title_fallbacks_when_viewbox_missing() {
             y: 0.0,
             width: 64.0,
             height: 32.0,
-            fill: Some(Color::black()),
+            rx: None,
+            ry: None,
+            fill: Some(Color::black().into()),
             stroke: None,
             stroke_width: None,
+            stroke_linecap: None,
+            stroke_linejoin: None,
             label: None,
         }
     );
@@ -262,4 +276,80 @@ fn unconditionally_rejects_forbidden_elements_dtd_and_resource_limits() {
             ..
         })
     ));
+}
+
+#[test]
+fn strict_imports_current_color_linecap_linejoin_rounded_rect_ellipse_polyline_and_polygon() {
+    use ironside_core::semantic::{StrokeLineCap, StrokeLineJoin, VectorColor};
+
+    let svg = r##"
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+         stroke-linecap="round" stroke-linejoin="round" aria-label="Download Icon">
+      <rect x="2" y="3" width="20" height="14" rx="2" ry="3"/>
+      <ellipse cx="12" cy="10" rx="4" ry="2.5" fill="currentColor" stroke="none"/>
+      <polyline points="7 10 12 15 17 10"/>
+      <polygon points="12,2 15,8 9,8" fill="currentColor"/>
+    </svg>
+    "##;
+
+    let res = svg_to_vector_graphic(svg).expect("strict icon subset must parse cleanly");
+    assert!(res.warnings.is_empty());
+    assert_eq!(res.graphic.primitives.len(), 4);
+
+    assert_eq!(
+        res.graphic.primitives[0],
+        VectorPrimitive::Rect {
+            x: 2.0,
+            y: 3.0,
+            width: 20.0,
+            height: 14.0,
+            rx: Some(2.0),
+            ry: Some(3.0),
+            fill: None,
+            stroke: Some(VectorColor::current_color()),
+            stroke_width: Some(2.0),
+            stroke_linecap: Some(StrokeLineCap::Round),
+            stroke_linejoin: Some(StrokeLineJoin::Round),
+            label: None,
+        }
+    );
+    assert_eq!(
+        res.graphic.primitives[1],
+        VectorPrimitive::Ellipse {
+            cx: 12.0,
+            cy: 10.0,
+            rx: 4.0,
+            ry: 2.5,
+            fill: Some(VectorColor::current_color()),
+            stroke: None,
+            stroke_width: Some(2.0),
+            stroke_linecap: Some(StrokeLineCap::Round),
+            stroke_linejoin: Some(StrokeLineJoin::Round),
+            label: None,
+        }
+    );
+    assert_eq!(
+        res.graphic.primitives[2],
+        VectorPrimitive::Polyline {
+            points: vec![[7.0, 10.0], [12.0, 15.0], [17.0, 10.0]],
+            fill: None,
+            stroke: Some(VectorColor::current_color()),
+            stroke_width: Some(2.0),
+            stroke_linecap: Some(StrokeLineCap::Round),
+            stroke_linejoin: Some(StrokeLineJoin::Round),
+            label: None,
+        }
+    );
+    assert_eq!(
+        res.graphic.primitives[3],
+        VectorPrimitive::Polygon {
+            points: vec![[12.0, 2.0], [15.0, 8.0], [9.0, 8.0]],
+            fill: Some(VectorColor::current_color()),
+            stroke: Some(VectorColor::current_color()),
+            stroke_width: Some(2.0),
+            stroke_linecap: Some(StrokeLineCap::Round),
+            stroke_linejoin: Some(StrokeLineJoin::Round),
+            label: None,
+        }
+    );
 }

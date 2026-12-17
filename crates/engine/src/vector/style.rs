@@ -1,5 +1,6 @@
 use std::str::FromStr;
 
+use ironside_core::semantic::{StrokeLineCap, StrokeLineJoin, VectorColor};
 use ironside_core::style::Color;
 use roxmltree::Node;
 
@@ -9,6 +10,7 @@ use super::SvgParseError;
 pub(super) enum Paint {
     Unset,
     None,
+    CurrentColor,
     Color(Color),
 }
 
@@ -19,6 +21,8 @@ pub(super) struct InheritedStyle {
     pub(super) stroke: Paint,
     pub(super) stroke_opacity: f32,
     pub(super) stroke_width: Option<f32>,
+    pub(super) stroke_linecap: Option<StrokeLineCap>,
+    pub(super) stroke_linejoin: Option<StrokeLineJoin>,
     pub(super) font_size: Option<f32>,
 }
 
@@ -30,6 +34,8 @@ impl Default for InheritedStyle {
             stroke: Paint::Unset,
             stroke_opacity: 1.0,
             stroke_width: None,
+            stroke_linecap: None,
+            stroke_linejoin: None,
             font_size: None,
         }
     }
@@ -59,6 +65,12 @@ impl InheritedStyle {
             let width = parse_non_negative_length(raw, element, "stroke-width")?;
             next.stroke_width = Some(width);
         }
+        if let Some(raw) = node.attribute("stroke-linecap") {
+            next.stroke_linecap = Some(parse_linecap(raw, element)?);
+        }
+        if let Some(raw) = node.attribute("stroke-linejoin") {
+            next.stroke_linejoin = Some(parse_linejoin(raw, element)?);
+        }
         if let Some(raw) = node.attribute("font-size") {
             let fs = parse_positive_length(raw, element, "font-size")?;
             next.font_size = Some(fs);
@@ -67,25 +79,56 @@ impl InheritedStyle {
         Ok(next)
     }
 
-    pub(super) fn resolve_stroke(&self) -> Option<Color> {
+    pub(super) fn resolve_stroke(&self) -> Option<VectorColor> {
         match self.stroke {
-            Paint::Color(c) => Some(apply_opacity(c, self.stroke_opacity)),
+            Paint::Color(c) => Some(VectorColor::fixed(apply_opacity(c, self.stroke_opacity))),
+            Paint::CurrentColor => Some(VectorColor::current_color()),
             Paint::None | Paint::Unset => None,
         }
     }
 
-    pub(super) fn resolve_fill(&self, has_stroke: bool) -> Option<Color> {
+    pub(super) fn resolve_fill(&self, has_stroke: bool) -> Option<VectorColor> {
         match self.fill {
-            Paint::Color(c) => Some(apply_opacity(c, self.fill_opacity)),
+            Paint::Color(c) => Some(VectorColor::fixed(apply_opacity(c, self.fill_opacity))),
+            Paint::CurrentColor => Some(VectorColor::current_color()),
             Paint::None => None,
             Paint::Unset => {
                 if has_stroke {
                     None
                 } else {
-                    Some(apply_opacity(Color::black(), self.fill_opacity))
+                    Some(VectorColor::fixed(apply_opacity(
+                        Color::black(),
+                        self.fill_opacity,
+                    )))
                 }
             }
         }
+    }
+}
+
+fn parse_linecap(raw: &str, element: &str) -> Result<StrokeLineCap, SvgParseError> {
+    match raw.trim().to_ascii_lowercase().as_str() {
+        "butt" => Ok(StrokeLineCap::Butt),
+        "round" => Ok(StrokeLineCap::Round),
+        "square" => Ok(StrokeLineCap::Square),
+        other => Err(SvgParseError::InvalidAttribute {
+            element: element.to_string(),
+            attribute: "stroke-linecap".to_string(),
+            reason: format!("invalid stroke-linecap `{other}`"),
+        }),
+    }
+}
+
+fn parse_linejoin(raw: &str, element: &str) -> Result<StrokeLineJoin, SvgParseError> {
+    match raw.trim().to_ascii_lowercase().as_str() {
+        "miter" => Ok(StrokeLineJoin::Miter),
+        "round" => Ok(StrokeLineJoin::Round),
+        "bevel" => Ok(StrokeLineJoin::Bevel),
+        other => Err(SvgParseError::InvalidAttribute {
+            element: element.to_string(),
+            attribute: "stroke-linejoin".to_string(),
+            reason: format!("invalid stroke-linejoin `{other}`"),
+        }),
     }
 }
 
@@ -104,6 +147,9 @@ pub(super) fn parse_paint(
     let trimmed = raw.trim();
     if trimmed.eq_ignore_ascii_case("none") {
         return Ok(Paint::None);
+    }
+    if trimmed.eq_ignore_ascii_case("currentcolor") {
+        return Ok(Paint::CurrentColor);
     }
     if trimmed.eq_ignore_ascii_case("transparent") {
         return Ok(Paint::Color(Color::transparent()));

@@ -2,9 +2,10 @@ use ironside_core::geometry::{Point, Rect};
 use ironside_core::scene::PathOp;
 use ironside_core::semantic::{VectorGraphicData, VectorPrimitive};
 use ironside_core::style::Color;
-use tiny_skia::{FillRule, Paint, Path, PathBuilder, Pixmap, Stroke, Transform};
+use tiny_skia::{Paint, PathBuilder, Pixmap, Stroke, Transform};
 
 use super::path_parse::{parse_svg_path, path_ops_to_skia_path};
+use super::shapes::{build_poly_path, build_rect_path, draw_path};
 
 pub(crate) const MAX_RASTER_DIM: u32 = 4096;
 const DEFAULT_VECTOR_FONT_SIZE: f32 = 14.0;
@@ -102,6 +103,7 @@ pub(crate) enum VectorSegment<'a> {
 pub(crate) fn split_vector_segments<'a>(
     data: &'a VectorGraphicData,
     mapping: &ViewBoxMapping,
+    current_color: Color,
 ) -> Vec<VectorSegment<'a>> {
     let mut segments = Vec::new();
     let mut run_start: Option<usize> = None;
@@ -126,7 +128,9 @@ pub(crate) fn split_vector_segments<'a>(
                     segments.push(VectorSegment::Text {
                         position,
                         content,
-                        color: fill.unwrap_or(Color::black()),
+                        color: fill
+                            .map(|c| c.resolve(current_color))
+                            .unwrap_or(Color::black()),
                         font_size: mapping.map_font_size(*font_size),
                     });
                 }
@@ -151,6 +155,7 @@ pub(crate) fn split_vector_segments<'a>(
 pub(crate) fn rasterize_primitives_segment(
     primitives: &[VectorPrimitive],
     mapping: &ViewBoxMapping,
+    current_color: Color,
 ) -> Option<Pixmap> {
     let mut pixmap = Pixmap::new(mapping.phys_w, mapping.phys_h)?;
     let transform = mapping.skia_transform();
@@ -163,9 +168,13 @@ pub(crate) fn rasterize_primitives_segment(
                 y,
                 width,
                 height,
+                rx,
+                ry,
                 fill,
                 stroke,
                 stroke_width,
+                stroke_linecap,
+                stroke_linejoin,
                 ..
             } => {
                 if ![*x, *y, *width, *height].iter().all(|v| v.is_finite())
@@ -174,11 +183,20 @@ pub(crate) fn rasterize_primitives_segment(
                 {
                     continue;
                 }
-                let Some(rect) = tiny_skia::Rect::from_xywh(*x, *y, *width, *height) else {
+                let Some(path) = build_rect_path(*x, *y, *width, *height, *rx, *ry) else {
                     continue;
                 };
-                let path = PathBuilder::from_rect(rect);
-                drew_any |= draw_path(&mut pixmap, &path, *fill, *stroke, *stroke_width, transform);
+                drew_any |= draw_path(
+                    &mut pixmap,
+                    &path,
+                    *fill,
+                    *stroke,
+                    *stroke_width,
+                    *stroke_linecap,
+                    *stroke_linejoin,
+                    current_color,
+                    transform,
+                );
             }
             VectorPrimitive::Circle {
                 cx,
@@ -187,6 +205,8 @@ pub(crate) fn rasterize_primitives_segment(
                 fill,
                 stroke,
                 stroke_width,
+                stroke_linecap,
+                stroke_linejoin,
                 ..
             } => {
                 if ![*cx, *cy, *r].iter().all(|v| v.is_finite()) || *r <= 0.0 {
@@ -195,7 +215,52 @@ pub(crate) fn rasterize_primitives_segment(
                 let Some(path) = PathBuilder::from_circle(*cx, *cy, *r) else {
                     continue;
                 };
-                drew_any |= draw_path(&mut pixmap, &path, *fill, *stroke, *stroke_width, transform);
+                drew_any |= draw_path(
+                    &mut pixmap,
+                    &path,
+                    *fill,
+                    *stroke,
+                    *stroke_width,
+                    *stroke_linecap,
+                    *stroke_linejoin,
+                    current_color,
+                    transform,
+                );
+            }
+            VectorPrimitive::Ellipse {
+                cx,
+                cy,
+                rx,
+                ry,
+                fill,
+                stroke,
+                stroke_width,
+                stroke_linecap,
+                stroke_linejoin,
+                ..
+            } => {
+                if ![*cx, *cy, *rx, *ry].iter().all(|v| v.is_finite()) || *rx <= 0.0 || *ry <= 0.0 {
+                    continue;
+                }
+                let Some(rect) =
+                    tiny_skia::Rect::from_xywh(*cx - *rx, *cy - *ry, *rx * 2.0, *ry * 2.0)
+                else {
+                    continue;
+                };
+                let Some(path) = PathBuilder::from_oval(rect) else {
+                    continue;
+                };
+                drew_any |= draw_path(
+                    &mut pixmap,
+                    &path,
+                    *fill,
+                    *stroke,
+                    *stroke_width,
+                    *stroke_linecap,
+                    *stroke_linejoin,
+                    current_color,
+                    transform,
+                );
             }
             VectorPrimitive::Line {
                 x1,
@@ -204,6 +269,8 @@ pub(crate) fn rasterize_primitives_segment(
                 y2,
                 stroke,
                 stroke_width,
+                stroke_linecap,
+                stroke_linejoin,
                 ..
             } => {
                 if ![*x1, *y1, *x2, *y2].iter().all(|v| v.is_finite()) {
@@ -215,19 +282,75 @@ pub(crate) fn rasterize_primitives_segment(
                 let Some(path) = pb.finish() else {
                     continue;
                 };
-                drew_any |= draw_path(&mut pixmap, &path, None, *stroke, *stroke_width, transform);
+                drew_any |= draw_path(
+                    &mut pixmap,
+                    &path,
+                    None,
+                    *stroke,
+                    *stroke_width,
+                    *stroke_linecap,
+                    *stroke_linejoin,
+                    current_color,
+                    transform,
+                );
+            }
+            VectorPrimitive::Polyline {
+                points,
+                fill,
+                stroke,
+                stroke_width,
+                stroke_linecap,
+                stroke_linejoin,
+                ..
+            }
+            | VectorPrimitive::Polygon {
+                points,
+                fill,
+                stroke,
+                stroke_width,
+                stroke_linecap,
+                stroke_linejoin,
+                ..
+            } => {
+                let closed = matches!(prim, VectorPrimitive::Polygon { .. });
+                let Some(path) = build_poly_path(points, closed) else {
+                    continue;
+                };
+                drew_any |= draw_path(
+                    &mut pixmap,
+                    &path,
+                    *fill,
+                    *stroke,
+                    *stroke_width,
+                    *stroke_linecap,
+                    *stroke_linejoin,
+                    current_color,
+                    transform,
+                );
             }
             VectorPrimitive::Path {
                 d,
                 fill,
                 stroke,
                 stroke_width,
+                stroke_linecap,
+                stroke_linejoin,
                 ..
             } => {
                 let Some(path) = parse_svg_path(d) else {
                     continue;
                 };
-                drew_any |= draw_path(&mut pixmap, &path, *fill, *stroke, *stroke_width, transform);
+                drew_any |= draw_path(
+                    &mut pixmap,
+                    &path,
+                    *fill,
+                    *stroke,
+                    *stroke_width,
+                    *stroke_linecap,
+                    *stroke_linejoin,
+                    current_color,
+                    transform,
+                );
             }
             VectorPrimitive::Text { .. } => {}
         }
@@ -293,41 +416,4 @@ pub(crate) fn rasterize_draw_call_path(
     pixmap.stroke_path(&path, &paint, &stroke, transform, None);
 
     Some((Rect::new(min_x, min_y, logical_w, logical_h), pixmap))
-}
-
-fn draw_path(
-    pixmap: &mut Pixmap,
-    path: &Path,
-    fill: Option<Color>,
-    stroke: Option<Color>,
-    stroke_width: Option<f32>,
-    transform: Transform,
-) -> bool {
-    let mut drew = false;
-    if let Some(c) = fill
-        && c.a > 0
-    {
-        let mut paint = Paint::default();
-        paint.set_color_rgba8(c.r, c.g, c.b, c.a);
-        paint.anti_alias = true;
-        pixmap.fill_path(path, &paint, FillRule::Winding, transform, None);
-        drew = true;
-    }
-    if let Some(c) = stroke
-        && c.a > 0
-    {
-        let width = stroke_width
-            .filter(|w| w.is_finite() && *w > 0.0)
-            .unwrap_or(1.0);
-        let mut paint = Paint::default();
-        paint.set_color_rgba8(c.r, c.g, c.b, c.a);
-        paint.anti_alias = true;
-        let skia_stroke = Stroke {
-            width,
-            ..Stroke::default()
-        };
-        pixmap.stroke_path(path, &paint, &skia_stroke, transform, None);
-        drew = true;
-    }
-    drew
 }

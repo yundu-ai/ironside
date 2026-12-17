@@ -179,9 +179,13 @@ fn build_all_families_tree() -> SemanticTree {
                     y: 20.0,
                     width: 40.0,
                     height: 70.0,
+                    rx: None,
+                    ry: None,
                     fill: None,
                     stroke: None,
                     stroke_width: None,
+                    stroke_linecap: None,
+                    stroke_linejoin: None,
                     label: Some("Terminal".into()),
                 },
                 VectorPrimitive::Text {

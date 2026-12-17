@@ -2,10 +2,13 @@ use std::str::FromStr;
 
 use ironside_core::semantic::{VectorGraphicData, VectorPrimitive};
 use roxmltree::{Document, Node, ParsingOptions};
-use svgtypes::{PathParser, ViewBox};
+use svgtypes::ViewBox;
 
-use super::style::{
-    InheritedStyle, parse_f32_length, parse_non_negative_length, parse_positive_length,
+use super::style::{InheritedStyle, parse_non_negative_length, parse_positive_length};
+use super::validate::{
+    check_forbidden_element, collect_text_content, extract_direct_child_text,
+    extract_primitive_label, is_common_allowed_attr, non_empty_attr, parse_opt_f32,
+    parse_req_non_negative, parse_svg_points, scan_subtree_for_forbidden, validate_path_data,
 };
 use super::{SvgParseError, SvgParseOptions, SvgParseResult, SvgUnsupportedPolicy, SvgWarning};
 
@@ -152,12 +155,20 @@ impl ParserCtx<'_> {
                 Ok(())
             }
             "rect" => {
-                self.check_attributes(node, &["x", "y", "width", "height"])?;
+                self.check_attributes(node, &["x", "y", "width", "height", "rx", "ry"])?;
                 let style = inherited.merge_from_node(node, "rect")?;
                 let x = parse_opt_f32(node, "rect", "x", 0.0)?;
                 let y = parse_opt_f32(node, "rect", "y", 0.0)?;
                 let width = parse_req_non_negative(node, "rect", "width")?;
                 let height = parse_req_non_negative(node, "rect", "height")?;
+                let rx = node
+                    .attribute("rx")
+                    .map(|raw| parse_non_negative_length(raw, "rect", "rx"))
+                    .transpose()?;
+                let ry = node
+                    .attribute("ry")
+                    .map(|raw| parse_non_negative_length(raw, "rect", "ry"))
+                    .transpose()?;
                 let stroke = style.resolve_stroke();
                 let fill = style.resolve_fill(stroke.is_some());
                 let label = extract_primitive_label(node);
@@ -166,9 +177,13 @@ impl ParserCtx<'_> {
                     y,
                     width,
                     height,
+                    rx,
+                    ry,
                     fill,
                     stroke,
                     stroke_width: style.stroke_width,
+                    stroke_linecap: style.stroke_linecap,
+                    stroke_linejoin: style.stroke_linejoin,
                     label,
                 })
             }
@@ -188,6 +203,31 @@ impl ParserCtx<'_> {
                     fill,
                     stroke,
                     stroke_width: style.stroke_width,
+                    stroke_linecap: style.stroke_linecap,
+                    stroke_linejoin: style.stroke_linejoin,
+                    label,
+                })
+            }
+            "ellipse" => {
+                self.check_attributes(node, &["cx", "cy", "rx", "ry"])?;
+                let style = inherited.merge_from_node(node, "ellipse")?;
+                let cx = parse_opt_f32(node, "ellipse", "cx", 0.0)?;
+                let cy = parse_opt_f32(node, "ellipse", "cy", 0.0)?;
+                let rx = parse_req_non_negative(node, "ellipse", "rx")?;
+                let ry = parse_req_non_negative(node, "ellipse", "ry")?;
+                let stroke = style.resolve_stroke();
+                let fill = style.resolve_fill(stroke.is_some());
+                let label = extract_primitive_label(node);
+                self.push_primitive(VectorPrimitive::Ellipse {
+                    cx,
+                    cy,
+                    rx,
+                    ry,
+                    fill,
+                    stroke,
+                    stroke_width: style.stroke_width,
+                    stroke_linecap: style.stroke_linecap,
+                    stroke_linejoin: style.stroke_linejoin,
                     label,
                 })
             }
@@ -207,8 +247,46 @@ impl ParserCtx<'_> {
                     y2,
                     stroke,
                     stroke_width: style.stroke_width,
+                    stroke_linecap: style.stroke_linecap,
+                    stroke_linejoin: style.stroke_linejoin,
                     label,
                 })
+            }
+            "polyline" | "polygon" => {
+                self.check_attributes(node, &["points"])?;
+                let style = inherited.merge_from_node(node, name)?;
+                let raw =
+                    node.attribute("points")
+                        .ok_or_else(|| SvgParseError::InvalidAttribute {
+                            element: name.into(),
+                            attribute: "points".into(),
+                            reason: "missing required `points` attribute".into(),
+                        })?;
+                let points = parse_svg_points(raw, name)?;
+                let stroke = style.resolve_stroke();
+                let fill = style.resolve_fill(stroke.is_some());
+                let label = extract_primitive_label(node);
+                if name == "polyline" {
+                    self.push_primitive(VectorPrimitive::Polyline {
+                        points,
+                        fill,
+                        stroke,
+                        stroke_width: style.stroke_width,
+                        stroke_linecap: style.stroke_linecap,
+                        stroke_linejoin: style.stroke_linejoin,
+                        label,
+                    })
+                } else {
+                    self.push_primitive(VectorPrimitive::Polygon {
+                        points,
+                        fill,
+                        stroke,
+                        stroke_width: style.stroke_width,
+                        stroke_linecap: style.stroke_linecap,
+                        stroke_linejoin: style.stroke_linejoin,
+                        label,
+                    })
+                }
             }
             "path" => {
                 self.check_attributes(node, &["d"])?;
@@ -229,6 +307,8 @@ impl ParserCtx<'_> {
                     fill,
                     stroke,
                     stroke_width: style.stroke_width,
+                    stroke_linecap: style.stroke_linecap,
+                    stroke_linejoin: style.stroke_linejoin,
                     label,
                 })
             }
@@ -315,161 +395,4 @@ impl ParserCtx<'_> {
         }
         Ok(())
     }
-}
-
-fn is_common_allowed_attr(name: &str) -> bool {
-    matches!(
-        name,
-        "id" | "aria-label"
-            | "data-label"
-            | "fill"
-            | "fill-opacity"
-            | "stroke"
-            | "stroke-opacity"
-            | "stroke-width"
-            | "font-size"
-    )
-}
-
-fn check_forbidden_element(node: Node<'_, '_>) -> Result<(), SvgParseError> {
-    let name = node.tag_name().name();
-    match name {
-        "script" => Err(SvgParseError::ForbiddenElement {
-            element: "script".into(),
-            reason: "script execution inside SVG is forbidden".into(),
-        }),
-        "foreignObject" => Err(SvgParseError::ForbiddenElement {
-            element: "foreignObject".into(),
-            reason: "embedded HTML/foreignObject inside SVG is forbidden".into(),
-        }),
-        "image" => {
-            let has_external_ref = node
-                .attributes()
-                .any(|attr| attr.name() == "href" && !attr.value().trim().is_empty());
-            if has_external_ref {
-                Err(SvgParseError::ForbiddenElement {
-                    element: "image".into(),
-                    reason: "external `<image>` references inside SVG are forbidden".into(),
-                })
-            } else {
-                Ok(())
-            }
-        }
-        _ => Ok(()),
-    }
-}
-
-fn scan_subtree_for_forbidden(
-    node: Node<'_, '_>,
-    depth: usize,
-    max_depth: usize,
-) -> Result<(), SvgParseError> {
-    if depth > max_depth {
-        return Err(SvgParseError::LimitExceeded {
-            kind: "max_depth",
-            limit: max_depth,
-        });
-    }
-    for child in node.children().filter(Node::is_element) {
-        check_forbidden_element(child)?;
-        scan_subtree_for_forbidden(child, depth + 1, max_depth)?;
-    }
-    Ok(())
-}
-
-fn validate_path_data(d: &str) -> Result<(), SvgParseError> {
-    let trimmed = d.trim();
-    if trimmed.is_empty() {
-        return Err(SvgParseError::InvalidPathData {
-            reason: "path `d` attribute must not be empty".into(),
-        });
-    }
-    let mut count = 0usize;
-    for segment in PathParser::from(trimmed) {
-        segment.map_err(|err| SvgParseError::InvalidPathData {
-            reason: err.to_string(),
-        })?;
-        count += 1;
-    }
-    if count == 0 {
-        return Err(SvgParseError::InvalidPathData {
-            reason: "path `d` produced zero path commands".into(),
-        });
-    }
-    Ok(())
-}
-
-fn parse_opt_f32(
-    node: Node<'_, '_>,
-    element: &str,
-    attribute: &str,
-    default: f32,
-) -> Result<f32, SvgParseError> {
-    match node.attribute(attribute) {
-        Some(raw) => parse_f32_length(raw, element, attribute),
-        None => Ok(default),
-    }
-}
-
-fn parse_req_non_negative(
-    node: Node<'_, '_>,
-    element: &str,
-    attribute: &str,
-) -> Result<f32, SvgParseError> {
-    let raw = node
-        .attribute(attribute)
-        .ok_or_else(|| SvgParseError::InvalidAttribute {
-            element: element.into(),
-            attribute: attribute.into(),
-            reason: format!("missing required `{attribute}` attribute"),
-        })?;
-    parse_non_negative_length(raw, element, attribute)
-}
-
-fn non_empty_attr(node: Node<'_, '_>, attr: &str) -> Option<String> {
-    node.attribute(attr)
-        .map(str::trim)
-        .filter(|v| !v.is_empty())
-        .map(ToString::to_string)
-}
-
-fn extract_direct_child_text(node: Node<'_, '_>, tag: &str) -> Option<String> {
-    node.children()
-        .find(|child| child.is_element() && child.tag_name().name() == tag)
-        .and_then(|child| {
-            let text = collect_plain_text(child);
-            (!text.is_empty()).then_some(text)
-        })
-}
-
-fn extract_primitive_label(node: Node<'_, '_>) -> Option<String> {
-    non_empty_attr(node, "aria-label")
-        .or_else(|| non_empty_attr(node, "data-label"))
-        .or_else(|| extract_direct_child_text(node, "title"))
-        .or_else(|| non_empty_attr(node, "id"))
-}
-
-fn collect_plain_text(node: Node<'_, '_>) -> String {
-    let mut out = String::new();
-    for desc in node.descendants().filter(Node::is_text) {
-        if let Some(t) = desc.text() {
-            out.push_str(t);
-        }
-    }
-    out.trim().to_string()
-}
-
-fn collect_text_content(node: Node<'_, '_>) -> String {
-    let mut out = String::new();
-    for child in node.children() {
-        if let Some(t) = child.text() {
-            out.push_str(t);
-        } else if child.is_element() {
-            let name = child.tag_name().name();
-            if name != "title" && name != "desc" {
-                out.push_str(&collect_text_content(child));
-            }
-        }
-    }
-    out.trim().to_string()
 }

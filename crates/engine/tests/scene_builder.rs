@@ -990,9 +990,13 @@ fn scene_builder_emits_image_and_vector_graphic_draw_calls_with_hit_test() {
             y: 4.0,
             width: 72.0,
             height: 32.0,
-            fill: Some(Color::rgb(255, 100, 0)),
+            rx: None,
+            ry: None,
+            fill: Some(Color::rgb(255, 100, 0).into()),
             stroke: None,
             stroke_width: None,
+            stroke_linecap: None,
+            stroke_linejoin: None,
             label: Some("bg".into()),
         }],
     });
@@ -1030,6 +1034,7 @@ fn scene_builder_emits_image_and_vector_graphic_draw_calls_with_hit_test() {
             DrawCall::VectorGraphic {
                 rect: Rect::new(0.0, 60.0, 80.0, 40.0),
                 data: graphic,
+                current_color: Color::black(),
             },
         ]
     );
