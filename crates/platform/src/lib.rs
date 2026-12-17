@@ -2,11 +2,14 @@
 //!
 //! Window and surface ownership stay inside the platform host (ADR-0010).
 
+pub mod drop;
 pub mod native_island;
 
 use std::path::PathBuf;
 
 use ironside_core::types::Error;
+
+pub use drop::{NativeDropBackend, classify_dropped_text, decode_uri_list};
 
 pub use native_island::{
     DesktopNativeViewHost, FallbackNativeViewHost, LinuxDisplayServer, MockNativeViewHost,
@@ -88,6 +91,10 @@ pub enum PlatformImeEvent {
 pub enum PlatformFileDrop {
     Hovered(PathBuf),
     Dropped(PathBuf),
+    HoveredUrl(String),
+    DroppedUrl(String),
+    HoveredText(String),
+    DroppedText(String),
     Cancelled,
 }
 

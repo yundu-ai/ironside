@@ -264,6 +264,22 @@ impl Application {
                             payload: DropPayload::Files(vec![dropped_file_from_path(path, 1)]),
                             position: (0.0, 0.0),
                         },
+                        PlatformFileDrop::HoveredUrl(url) => ExternalDropKind::Hover {
+                            payload: DropPayload::Url(url),
+                            position: (0.0, 0.0),
+                        },
+                        PlatformFileDrop::DroppedUrl(url) => ExternalDropKind::Drop {
+                            payload: DropPayload::Url(url),
+                            position: (0.0, 0.0),
+                        },
+                        PlatformFileDrop::HoveredText(text) => ExternalDropKind::Hover {
+                            payload: DropPayload::Text(text),
+                            position: (0.0, 0.0),
+                        },
+                        PlatformFileDrop::DroppedText(text) => ExternalDropKind::Drop {
+                            payload: DropPayload::Text(text),
+                            position: (0.0, 0.0),
+                        },
                         PlatformFileDrop::Cancelled => ExternalDropKind::Cancel,
                     };
                     let _ = self
