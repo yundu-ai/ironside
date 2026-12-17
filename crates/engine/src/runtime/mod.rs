@@ -2,6 +2,7 @@
 
 mod adapter;
 mod change;
+mod clock;
 mod dispatch;
 mod pointer;
 mod reconcile;
@@ -9,6 +10,7 @@ mod reconcile;
 mod runtime;
 
 pub use change::{ChangeSubscription, WidgetChanges};
+pub use clock::{DoubleClickConfig, TimerId};
 pub use ironside_core::component::{
     DropPayload, DroppedFile, Event, EventPropagation, ExternalDropEvent, ExternalDropKind,
     FocusEvent, ImeEvent, ImeEventKind, Key, KeyboardEvent, Modifiers, PointerButton, PointerEvent,

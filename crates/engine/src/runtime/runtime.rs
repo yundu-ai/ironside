@@ -1,7 +1,8 @@
 use std::collections::HashSet;
+use std::time::Duration;
 
 use ironside_core::component::{
-    Component, Event, FocusEvent, Key, KeyboardEvent, Modifiers, PointerEvent,
+    Component, Event, FocusEvent, Key, KeyboardEvent, Modifiers, PointerEvent, PointerEventKind,
 };
 use ironside_core::style::WidgetInteractionState;
 use ironside_core::types::{Error, IdGenerator, WidgetId};
@@ -11,6 +12,7 @@ use crate::{WidgetMap, WidgetSet};
 
 use super::adapter::ReactiveAdapter;
 use super::change::{ChangeNotifier, ChangeSubscription, WidgetChanges};
+use super::clock::{DoubleClickConfig, RuntimeClock, TimerId};
 use super::dispatch;
 use super::pointer::PointerTracker;
 use super::reconcile::{BuiltComponent, MountedEntry, Reconciler};
@@ -24,6 +26,7 @@ pub struct Runtime {
     mounted: WidgetMap<MountedEntry>,
     focused_widget: Option<WidgetId>,
     pointer: PointerTracker,
+    clock: RuntimeClock,
 }
 
 impl Runtime {
@@ -37,6 +40,7 @@ impl Runtime {
             mounted: WidgetMap::default(),
             focused_widget: None,
             pointer: PointerTracker::default(),
+            clock: RuntimeClock::default(),
         }
     }
 
@@ -57,6 +61,7 @@ impl Runtime {
     pub fn unmount(&mut self) {
         self.focused_widget = None;
         self.pointer.clear();
+        self.clock.clear();
         let mut unmounted = Vec::new();
         if let Some(tree) = self.widget_tree.take() {
             self.collect_unmounted_postorder(&tree, tree.root_id(), &mut unmounted);
@@ -172,14 +177,59 @@ impl Runtime {
     }
 
     /// Dispatches a full-lifecycle pointer event, updating hover path (`Enter`/`Leave`), pressed
-    /// flags, and active pointer capture routing.
+    /// flags, multi-click count, and active pointer capture routing.
     pub fn dispatch_pointer(
         &mut self,
         hit_target: Option<WidgetId>,
-        event: PointerEvent,
+        mut event: PointerEvent,
     ) -> Result<(), Error> {
+        if event.kind == PointerEventKind::Down && event.click_count <= 1 {
+            event.click_count =
+                self.clock
+                    .record_click(event.pointer_id, event.button, event.position);
+        }
         self.pointer
             .dispatch_pointer(self.widget_tree.as_ref(), &self.mounted, hit_target, event)
+    }
+
+    pub const fn now(&self) -> Duration {
+        self.clock.now()
+    }
+
+    pub fn next_deadline(&self) -> Option<Duration> {
+        self.clock.next_deadline()
+    }
+
+    pub fn advance_time(&mut self, now: Duration) -> usize {
+        self.clock.advance_to(now)
+    }
+
+    pub fn schedule_timer(
+        &mut self,
+        delay: Duration,
+        callback: impl FnOnce() + 'static,
+    ) -> TimerId {
+        self.clock.schedule_after(delay, callback)
+    }
+
+    pub fn schedule_timer_at(
+        &mut self,
+        deadline: Duration,
+        callback: impl FnOnce() + 'static,
+    ) -> TimerId {
+        self.clock.schedule_at(deadline, callback)
+    }
+
+    pub fn cancel_timer(&mut self, id: TimerId) -> bool {
+        self.clock.cancel(id)
+    }
+
+    pub fn set_double_click_config(&mut self, config: DoubleClickConfig) {
+        self.clock.set_double_click_config(config);
+    }
+
+    pub fn double_click_config(&self) -> DoubleClickConfig {
+        self.clock.double_click_config()
     }
 
     pub fn capture_pointer(&mut self, pointer_id: u64, widget_id: WidgetId) -> Result<(), Error> {
