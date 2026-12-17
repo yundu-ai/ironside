@@ -6,6 +6,7 @@ pub mod surface_app;
 
 pub use controls::{
     CircularProgress, ProgressBar, ProgressSegment, SegmentedProgressBar, TextInput, TextInputMode,
+    VirtualList, VirtualListSource, max_scroll_offset, visible_row_range,
 };
 pub use ironside_core::component::{WidgetNode, WidgetSemantics};
 pub use ironside_widget_macros;
