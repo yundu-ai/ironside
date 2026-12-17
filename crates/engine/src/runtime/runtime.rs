@@ -1,8 +1,9 @@
 use std::collections::HashSet;
-use std::time::Duration;
+use std::sync::Arc;
 
 use ironside_core::component::{
-    Component, Event, FocusEvent, Key, KeyboardEvent, Modifiers, PointerEvent, PointerEventKind,
+    Clipboard, Component, Event, FocusEvent, Key, KeyboardEvent, Modifiers, PointerEvent,
+    PointerEventKind,
 };
 use ironside_core::style::WidgetInteractionState;
 use ironside_core::types::{Error, IdGenerator, WidgetId};
@@ -12,8 +13,9 @@ use crate::{WidgetMap, WidgetSet};
 
 use super::adapter::ReactiveAdapter;
 use super::change::{ChangeNotifier, ChangeSubscription, WidgetChanges};
-use super::clock::{DoubleClickConfig, RuntimeClock, TimerId};
+use super::clock::RuntimeClock;
 use super::dispatch;
+use super::keymap::{Keymap, MemoryClipboard};
 use super::pointer::PointerTracker;
 use super::reconcile::{BuiltComponent, MountedEntry, Reconciler};
 
@@ -26,7 +28,9 @@ pub struct Runtime {
     mounted: WidgetMap<MountedEntry>,
     focused_widget: Option<WidgetId>,
     pointer: PointerTracker,
-    clock: RuntimeClock,
+    pub(super) clock: RuntimeClock,
+    pub(super) clipboard: Arc<dyn Clipboard>,
+    pub(super) keymap: Keymap,
 }
 
 impl Runtime {
@@ -41,6 +45,8 @@ impl Runtime {
             focused_widget: None,
             pointer: PointerTracker::default(),
             clock: RuntimeClock::default(),
+            clipboard: Arc::new(MemoryClipboard::new()),
+            keymap: Keymap::default(),
         }
     }
 
@@ -190,46 +196,6 @@ impl Runtime {
         }
         self.pointer
             .dispatch_pointer(self.widget_tree.as_ref(), &self.mounted, hit_target, event)
-    }
-
-    pub const fn now(&self) -> Duration {
-        self.clock.now()
-    }
-
-    pub fn next_deadline(&self) -> Option<Duration> {
-        self.clock.next_deadline()
-    }
-
-    pub fn advance_time(&mut self, now: Duration) -> usize {
-        self.clock.advance_to(now)
-    }
-
-    pub fn schedule_timer(
-        &mut self,
-        delay: Duration,
-        callback: impl FnOnce() + 'static,
-    ) -> TimerId {
-        self.clock.schedule_after(delay, callback)
-    }
-
-    pub fn schedule_timer_at(
-        &mut self,
-        deadline: Duration,
-        callback: impl FnOnce() + 'static,
-    ) -> TimerId {
-        self.clock.schedule_at(deadline, callback)
-    }
-
-    pub fn cancel_timer(&mut self, id: TimerId) -> bool {
-        self.clock.cancel(id)
-    }
-
-    pub fn set_double_click_config(&mut self, config: DoubleClickConfig) {
-        self.clock.set_double_click_config(config);
-    }
-
-    pub fn double_click_config(&self) -> DoubleClickConfig {
-        self.clock.double_click_config()
     }
 
     pub fn capture_pointer(&mut self, pointer_id: u64, widget_id: WidgetId) -> Result<(), Error> {

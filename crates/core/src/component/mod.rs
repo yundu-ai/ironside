@@ -1,5 +1,6 @@
 //! Declarative UI component protocol, build context, widget nodes, and input events.
 
+mod clipboard;
 #[allow(clippy::module_inception)]
 mod component;
 mod context;
@@ -7,6 +8,8 @@ mod event;
 #[cfg(test)]
 mod event_tests;
 mod node;
+
+pub use clipboard::{Clipboard, ClipboardText};
 
 pub use component::{Component, VoidComponent};
 pub use context::BuildContext;

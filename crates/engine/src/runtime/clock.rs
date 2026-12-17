@@ -24,6 +24,7 @@ impl Default for DoubleClickConfig {
 }
 
 struct ClickRecord {
+    button: PointerButton,
     at: Duration,
     position: (f32, f32),
     count: u8,
@@ -37,7 +38,7 @@ pub(crate) struct RuntimeClock {
     next_timer_id: u64,
     timers: BTreeMap<(Duration, TimerId), Box<dyn FnOnce()>>,
     double_click: DoubleClickConfig,
-    last_clicks: HashMap<(u64, u8), ClickRecord>,
+    last_clicks: HashMap<u64, ClickRecord>,
 }
 
 impl Default for RuntimeClock {
@@ -134,10 +135,10 @@ impl RuntimeClock {
         button: PointerButton,
         position: (f32, f32),
     ) -> u8 {
-        let key = (pointer_id, button_key(button));
-        let count = match self.last_clicks.get(&key) {
+        let count = match self.last_clicks.get(&pointer_id) {
             Some(prev)
-                if self.now.saturating_sub(prev.at) <= self.double_click.max_interval
+                if prev.button == button
+                    && self.now.saturating_sub(prev.at) <= self.double_click.max_interval
                     && distance_sq(prev.position, position)
                         <= self.double_click.max_distance * self.double_click.max_distance =>
             {
@@ -146,8 +147,9 @@ impl RuntimeClock {
             _ => 1,
         };
         self.last_clicks.insert(
-            key,
+            pointer_id,
             ClickRecord {
+                button,
                 at: self.now,
                 position,
                 count,
@@ -157,16 +159,50 @@ impl RuntimeClock {
     }
 }
 
-const fn button_key(button: PointerButton) -> u8 {
-    match button {
-        PointerButton::Left => 0,
-        PointerButton::Middle => 1,
-        PointerButton::Right => 2,
-    }
-}
-
 fn distance_sq(a: (f32, f32), b: (f32, f32)) -> f32 {
     let dx = a.0 - b.0;
     let dy = a.1 - b.1;
     dx * dx + dy * dy
+}
+
+impl super::Runtime {
+    pub const fn now(&self) -> Duration {
+        self.clock.now()
+    }
+
+    pub fn next_deadline(&self) -> Option<Duration> {
+        self.clock.next_deadline()
+    }
+
+    pub fn advance_time(&mut self, now: Duration) -> usize {
+        self.clock.advance_to(now)
+    }
+
+    pub fn schedule_timer(
+        &mut self,
+        delay: Duration,
+        callback: impl FnOnce() + 'static,
+    ) -> TimerId {
+        self.clock.schedule_after(delay, callback)
+    }
+
+    pub fn schedule_timer_at(
+        &mut self,
+        deadline: Duration,
+        callback: impl FnOnce() + 'static,
+    ) -> TimerId {
+        self.clock.schedule_at(deadline, callback)
+    }
+
+    pub fn cancel_timer(&mut self, id: TimerId) -> bool {
+        self.clock.cancel(id)
+    }
+
+    pub fn set_double_click_config(&mut self, config: DoubleClickConfig) {
+        self.clock.set_double_click_config(config);
+    }
+
+    pub fn double_click_config(&self) -> DoubleClickConfig {
+        self.clock.double_click_config()
+    }
 }

@@ -88,6 +88,10 @@ _Avoid_: Input Method Editor（仅在需要缩写说明时展开）、Compositio
 来自宿主操作系统或浏览器的外部文件、URL 或文本拖放事件（`ExternalDropEvent` / `DropPayload`），携带跨平台 `DroppedFile` 元数据（路径在浏览器宿主下可选）。
 _Avoid_: OS Drag-and-Drop、File Drop（范围过窄）
 
+**Clipboard**：
+定义在 `ironside-core` 中的平台无关剪贴板读写接缝（`Clipboard` trait 与 `ClipboardText::{Ready, Deferred}`），支持原生同步读取与浏览器异步延迟粘贴（经 `ImeEventKind::Commit` 回传）。
+_Avoid_: Pasteboard、Copy Buffer
+
 ### 布局层
 
 **Layout Tree**：

@@ -115,7 +115,7 @@ pub struct KeyboardEvent {
     pub modifiers: Modifiers,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
 #[non_exhaustive]
 pub enum Key {
     Character(String),
@@ -137,12 +137,25 @@ pub enum Key {
     F(u8),
 }
 
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash)]
 pub struct Modifiers {
     pub shift: bool,
     pub ctrl: bool,
     pub alt: bool,
     pub meta: bool,
+}
+
+impl Modifiers {
+    /// Returns `true` when the platform's primary shortcut modifier is held (`meta` on macOS,
+    /// `ctrl` on other platforms).
+    pub const fn primary(self) -> bool {
+        self.primary_for(cfg!(target_os = "macos"))
+    }
+
+    /// Evaluates [`Self::primary`] for an explicit platform flag (`true` = macOS, `false` = other).
+    pub const fn primary_for(self, is_macos: bool) -> bool {
+        if is_macos { self.meta } else { self.ctrl }
+    }
 }
 
 /// IME composition and external text commit event targeting the focused widget.
