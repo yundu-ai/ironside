@@ -16,5 +16,9 @@ ironside-reactivity.workspace = true
 ironside-widget-macros.workspace = true
 serde_json.workspace = true
 
+[[bench]]
+name = "table_refresh_baseline"
+harness = false
+
 [lints]
 workspace = true
