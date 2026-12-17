@@ -2,6 +2,7 @@
 
 mod input;
 mod kernel;
+mod mobile_input;
 #[cfg(test)]
 mod tests;
 
@@ -18,8 +19,10 @@ use ironside_render_gpu::{GpuRenderer, HeadlessFrame, SurfaceTarget};
 use crate::desktop_host::DesktopApp;
 
 pub use kernel::RedrawCallback;
+pub use mobile_input::{SafeAreaInsets, SoftKeyboardCallback};
 
 use kernel::KernelAttachment;
+use mobile_input::MobileInputState;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum AppLifecycleState {
@@ -57,6 +60,7 @@ pub struct AppController {
     redraw_callback: Option<RedrawCallback>,
     is_paused: Arc<AtomicBool>,
     wake_pending: Arc<AtomicBool>,
+    mobile: MobileInputState,
 }
 
 impl AppController {
@@ -70,6 +74,7 @@ impl AppController {
             redraw_callback: None,
             is_paused: Arc::new(AtomicBool::new(false)),
             wake_pending: Arc::new(AtomicBool::new(false)),
+            mobile: MobileInputState::default(),
         }
     }
 

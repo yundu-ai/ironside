@@ -207,6 +207,7 @@ impl DesktopApp {
             (physical_x as f32) / self.scale_factor,
             (physical_y as f32) / self.scale_factor,
         );
+        let mut scrolled = false;
         if let Some(hit_id) = self
             .runtime
             .widget_tree()
@@ -218,8 +219,12 @@ impl DesktopApp {
                 position: (logical.x, logical.y),
                 modifiers,
             }));
+            if self.runtime.handle_wheel(&self.layout, hit_id, delta) {
+                self.needs_redraw = true;
+                scrolled = true;
+            }
         }
-        self.flush_changes()
+        self.flush_changes() || scrolled
     }
 
     pub fn handle_ime(&mut self, kind: ImeEventKind) -> bool {

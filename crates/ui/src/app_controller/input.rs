@@ -36,14 +36,16 @@ impl AppController {
                 PointerEventKind::Cancel
             }
         };
-        app.handle_physical_pointer(
+        let changed = app.handle_physical_pointer(
             kind,
             f64::from(physical_x),
             f64::from(physical_y),
             PointerButton::Left,
             PointerType::Touch,
             KeyModifiers::default(),
-        )
+        );
+        self.sync_soft_keyboard_visibility();
+        changed
     }
 
     /// Dispatches a keyboard event to the focused widget in `Active` or `StartedNoSurface`;
@@ -99,10 +101,14 @@ impl AppController {
     }
 
     pub fn focus_next(&mut self) -> Option<WidgetId> {
-        self.app.as_mut().and_then(|app| app.focus_next())
+        let next = self.app.as_mut().and_then(|app| app.focus_next());
+        self.sync_soft_keyboard_visibility();
+        next
     }
 
     pub fn clear_focus(&mut self) -> bool {
-        self.app.as_mut().is_some_and(|app| app.clear_focus())
+        let changed = self.app.as_mut().is_some_and(|app| app.clear_focus());
+        self.sync_soft_keyboard_visibility();
+        changed
     }
 }
