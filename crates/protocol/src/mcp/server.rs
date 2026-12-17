@@ -230,7 +230,7 @@ impl McpServerAdapter {
                     "title": desc.title,
                     "description": desc.description,
                     "inputSchema": schema,
-                    "annotations": { "risk": desc.risk }
+                    "annotations": { "risk": desc.risk, "audit": desc.audit }
                 })
             })
             .collect();

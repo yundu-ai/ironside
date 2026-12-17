@@ -177,11 +177,29 @@ fn non_audited_action_runs_1000_times_advancing_revision_without_growing_action_
         Some("1000")
     );
 
-    // Replay only replays audited entries (revision 1, progress stays 0).
+    // An audited action after non-audited actions still logs and replays cleanly across the gap.
+    kernel
+        .dispatch(ActionRequest::new(
+            Actor::human("alice"),
+            "task.set_label",
+            json!({ "label": "completed" }),
+        ))
+        .expect("audited label after non-audited actions");
+    assert_eq!(kernel.revision(), Revision::new(1002));
+    assert_eq!(kernel.action_log().unwrap().len(), 2);
+
+    // Replay only replays audited entries (2 audited actions, progress stays 0).
     let ndjson = kernel.export_action_log_ndjson().expect("export ndjson");
     let replayed = replay_action_log_ndjson(ProgressApp::new(), progress_config(), &ndjson)
         .expect("replay ndjson");
-    assert_eq!(replayed.revision(), Revision::new(1));
+    assert_eq!(replayed.revision(), Revision::new(2));
+    assert_eq!(
+        replayed
+            .semantic_tree()
+            .get_by_key(&SemanticKey::new("task").unwrap())
+            .and_then(|n| n.label.as_deref()),
+        Some("completed")
+    );
     assert_eq!(
         replayed
             .semantic_tree()

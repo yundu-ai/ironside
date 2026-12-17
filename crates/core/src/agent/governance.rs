@@ -159,16 +159,7 @@ impl CapabilityRule {
         self
     }
 
-    pub fn matches(
-        &self,
-        actor: &Actor,
-        action: &str,
-        risk: ActionRisk,
-        target: Option<&SemanticKey>,
-    ) -> bool {
-        if !self.actor.matches(actor) {
-            return false;
-        }
+    pub(crate) fn matches_action_and_risk(&self, action: &str, risk: ActionRisk) -> bool {
         if let Some(pattern) = &self.action_pattern
             && !match_action_pattern(pattern, action)
         {
@@ -182,6 +173,19 @@ impl CapabilityRule {
         if let Some(min_risk) = self.min_risk
             && risk < min_risk
         {
+            return false;
+        }
+        true
+    }
+
+    pub fn matches(
+        &self,
+        actor: &Actor,
+        action: &str,
+        risk: ActionRisk,
+        target: Option<&SemanticKey>,
+    ) -> bool {
+        if !self.actor.matches(actor) || !self.matches_action_and_risk(action, risk) {
             return false;
         }
         if let Some(prefix) = &self.target_prefix {
@@ -244,25 +248,8 @@ impl CapabilityPolicy {
     /// Returns `true` if any policy rule can require approval for `action` at `risk`.
     pub fn requires_approval_for_action(&self, action: &str, risk: ActionRisk) -> bool {
         self.rules.iter().any(|rule| {
-            if rule.effect != CapabilityEffect::RequireApproval {
-                return false;
-            }
-            if let Some(pattern) = &rule.action_pattern
-                && !match_action_pattern(pattern, action)
-            {
-                return false;
-            }
-            if let Some(max_risk) = rule.max_risk
-                && risk > max_risk
-            {
-                return false;
-            }
-            if let Some(min_risk) = rule.min_risk
-                && risk < min_risk
-            {
-                return false;
-            }
-            true
+            rule.effect == CapabilityEffect::RequireApproval
+                && rule.matches_action_and_risk(action, risk)
         })
     }
 

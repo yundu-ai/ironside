@@ -27,7 +27,9 @@ pub fn replay_action_log_ndjson<A: KernelApp>(
 
         match &entry.outcome {
             ActionLogOutcome::Applied { .. } => {
-                let req = build_replay_request(&entry, true);
+                // Non-audited actions advance `Revision` without writing `ActionLog` entries;
+                // allow forward revision gaps while still catching backwards corruption.
+                let req = build_replay_request(&entry, entry.revision_before <= kernel.revision());
                 let outcome = kernel
                     .dispatch(req)
                     .map_err(|err| format!("replay seq {} failed: {err}", entry.seq))?;
@@ -39,7 +41,7 @@ pub fn replay_action_log_ndjson<A: KernelApp>(
                 }
             }
             ActionLogOutcome::PendingApproval { approval_id } => {
-                let req = build_replay_request(&entry, true);
+                let req = build_replay_request(&entry, entry.revision_before <= kernel.revision());
                 kernel
                     .replay_pending_approval(&req, *approval_id)
                     .map_err(|err| {
@@ -172,8 +174,8 @@ pub(crate) fn replay_entries_without_persisting<A: KernelApp, St: KernelStore>(
                 apply_committed_entry_no_persist(kernel, entry)?;
             }
             ActionLogOutcome::PendingApproval { approval_id } => {
-                if entry.revision_before != kernel.revision
-                    || entry.revision_after != kernel.revision
+                if entry.revision_before < kernel.revision
+                    || entry.revision_after != entry.revision_before
                 {
                     return Err(StoreError::RecoveryMismatch {
                         reason: format!(
@@ -182,6 +184,7 @@ pub(crate) fn replay_entries_without_persisting<A: KernelApp, St: KernelStore>(
                         ),
                     });
                 }
+                kernel.revision = entry.revision_after;
                 restore_pending_approval_record(kernel, entry, *approval_id)?;
             }
             ActionLogOutcome::ApprovalDecided {
@@ -206,8 +209,8 @@ pub(crate) fn replay_entries_without_persisting<A: KernelApp, St: KernelStore>(
                     kernel.approvals.ensure_next_id_above(*approval_id);
                 }
                 ApprovalStatus::Rejected | ApprovalStatus::Cancelled => {
-                    if entry.revision_before != kernel.revision
-                        || entry.revision_after != kernel.revision
+                    if entry.revision_before < kernel.revision
+                        || entry.revision_after != entry.revision_before
                     {
                         return Err(StoreError::RecoveryMismatch {
                             reason: format!(
@@ -219,6 +222,7 @@ pub(crate) fn replay_entries_without_persisting<A: KernelApp, St: KernelStore>(
                             ),
                         });
                     }
+                    kernel.revision = entry.revision_after;
                     if kernel.approvals.get(*approval_id).is_some() {
                         let _ = kernel.approvals.finalize(
                             *approval_id,
@@ -256,7 +260,7 @@ fn apply_committed_entry_no_persist<A: KernelApp, St: KernelStore>(
     kernel: &mut AgentKernel<A, St>,
     entry: &ActionLogEntry,
 ) -> Result<(), StoreError> {
-    if entry.revision_before != kernel.revision {
+    if entry.revision_before < kernel.revision {
         return Err(StoreError::RecoveryMismatch {
             reason: format!(
                 "committed entry seq {} expects revision {}, but kernel is at {}",
@@ -278,20 +282,25 @@ fn apply_committed_entry_no_persist<A: KernelApp, St: KernelStore>(
             .map_err(|err| StoreError::RecoveryMismatch {
                 reason: format!("replay projection failed at seq {}: {err}", entry.seq),
             })?;
-    let next_rev = kernel.revision.next();
-    if next_rev != entry.revision_after {
+    let expected_next_rev = entry.revision_before.next();
+    if expected_next_rev != entry.revision_after {
         return Err(StoreError::RecoveryMismatch {
             reason: format!(
-                "committed entry seq {} has revision_after {}, expected {next_rev}",
+                "committed entry seq {} has revision_after {}, expected {expected_next_rev}",
                 entry.seq, entry.revision_after
             ),
         });
     }
     let patch = entry.patch.clone().unwrap_or_else(|| {
-        compute_rfc6902_patch(&kernel.semantic_tree, &next_tree, kernel.revision, next_rev)
+        compute_rfc6902_patch(
+            &kernel.semantic_tree,
+            &next_tree,
+            entry.revision_before,
+            expected_next_rev,
+        )
     });
     kernel.semantic_tree = next_tree;
-    kernel.revision = next_rev;
+    kernel.revision = expected_next_rev;
     kernel.last_patch = Some(patch);
     Ok(())
 }
