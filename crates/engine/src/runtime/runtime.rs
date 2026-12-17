@@ -1,6 +1,9 @@
 use std::collections::HashSet;
 
-use ironside_core::component::{Component, Event, FocusEvent, Key, KeyboardEvent, Modifiers};
+use ironside_core::component::{
+    Component, Event, FocusEvent, Key, KeyboardEvent, Modifiers, PointerEvent,
+};
+use ironside_core::style::WidgetInteractionState;
 use ironside_core::types::{Error, IdGenerator, WidgetId};
 use ironside_core::widget::{Widget, WidgetTree};
 
@@ -9,6 +12,7 @@ use crate::{WidgetMap, WidgetSet};
 use super::adapter::ReactiveAdapter;
 use super::change::{ChangeNotifier, ChangeSubscription, WidgetChanges};
 use super::dispatch;
+use super::pointer::PointerTracker;
 use super::reconcile::{BuiltComponent, MountedEntry, Reconciler};
 
 pub struct Runtime {
@@ -19,6 +23,7 @@ pub struct Runtime {
     widget_tree: Option<WidgetTree>,
     mounted: WidgetMap<MountedEntry>,
     focused_widget: Option<WidgetId>,
+    pointer: PointerTracker,
 }
 
 impl Runtime {
@@ -31,6 +36,7 @@ impl Runtime {
             widget_tree: None,
             mounted: WidgetMap::default(),
             focused_widget: None,
+            pointer: PointerTracker::default(),
         }
     }
 
@@ -50,6 +56,7 @@ impl Runtime {
     /// Unmounts the root component and all descendants in post-order, clearing focus and signal subscriptions.
     pub fn unmount(&mut self) {
         self.focused_widget = None;
+        self.pointer.clear();
         let mut unmounted = Vec::new();
         if let Some(tree) = self.widget_tree.take() {
             self.collect_unmounted_postorder(&tree, tree.root_id(), &mut unmounted);
@@ -94,6 +101,7 @@ impl Runtime {
         }
 
         self.adapter.remove_widget(id);
+        self.pointer.remove_widget(id);
         if self.focused_widget == Some(id) {
             self.focused_widget = None;
         }
@@ -157,9 +165,50 @@ impl Runtime {
         self.change_notifier.subscribe(listener)
     }
 
-    /// Dispatches an event to its target widget and bubbles up the ancestor chain (`WindowEvent` does not bubble).
+    /// Dispatches an event to its target widget and bubbles up the ancestor chain (`WindowEvent`,
+    /// `PointerEventKind::Enter`, and `PointerEventKind::Leave` do not bubble).
     pub fn dispatch_event(&self, event: Event) -> Result<(), Error> {
         dispatch::dispatch_event(self.widget_tree.as_ref(), &self.mounted, event)
+    }
+
+    /// Dispatches a full-lifecycle pointer event, updating hover path (`Enter`/`Leave`), pressed
+    /// flags, and active pointer capture routing.
+    pub fn dispatch_pointer(
+        &mut self,
+        hit_target: Option<WidgetId>,
+        event: PointerEvent,
+    ) -> Result<(), Error> {
+        self.pointer
+            .dispatch_pointer(self.widget_tree.as_ref(), &self.mounted, hit_target, event)
+    }
+
+    pub fn capture_pointer(&mut self, pointer_id: u64, widget_id: WidgetId) -> Result<(), Error> {
+        self.pointer
+            .capture_pointer(self.widget_tree.as_ref(), pointer_id, widget_id)
+    }
+
+    pub fn release_pointer_capture(&mut self, pointer_id: u64) {
+        self.pointer.release_pointer_capture(pointer_id);
+    }
+
+    pub fn pointer_capture(&self, pointer_id: u64) -> Option<WidgetId> {
+        self.pointer.pointer_capture(pointer_id)
+    }
+
+    pub fn hovered_widgets(&self) -> &[WidgetId] {
+        self.pointer.hovered_widgets()
+    }
+
+    pub fn set_disabled(&mut self, id: WidgetId, disabled: bool) {
+        self.pointer.set_disabled(id, disabled);
+    }
+
+    pub fn is_disabled(&self, id: WidgetId) -> bool {
+        self.pointer.is_disabled(id)
+    }
+
+    pub fn widget_state(&self, id: WidgetId) -> WidgetInteractionState {
+        self.pointer.widget_state(id, self.focused_widget)
     }
 
     pub fn focused_widget(&self) -> Option<WidgetId> {

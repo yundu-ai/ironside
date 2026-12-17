@@ -1,4 +1,4 @@
-use ironside_core::component::{Event, EventPropagation};
+use ironside_core::component::{Event, EventPropagation, PointerEventKind};
 use ironside_core::types::Error;
 use ironside_core::widget::{Widget, WidgetTree};
 
@@ -10,6 +10,27 @@ pub(crate) fn dispatch_event(
     widget_tree: Option<&WidgetTree>,
     mounted: &WidgetMap<MountedEntry>,
     event: Event,
+) -> Result<(), Error> {
+    let bubbles = !matches!(
+        &event,
+        Event::Pointer(p) if matches!(p.kind, PointerEventKind::Enter | PointerEventKind::Leave)
+    );
+    dispatch_event_inner(widget_tree, mounted, event, bubbles)
+}
+
+pub(crate) fn dispatch_event_direct(
+    widget_tree: Option<&WidgetTree>,
+    mounted: &WidgetMap<MountedEntry>,
+    event: Event,
+) -> Result<(), Error> {
+    dispatch_event_inner(widget_tree, mounted, event, false)
+}
+
+fn dispatch_event_inner(
+    widget_tree: Option<&WidgetTree>,
+    mounted: &WidgetMap<MountedEntry>,
+    event: Event,
+    bubbles: bool,
 ) -> Result<(), Error> {
     let Some(target_id) = event.target_widget_id() else {
         return Ok(());
@@ -34,6 +55,9 @@ pub(crate) fn dispatch_event(
             if stopped {
                 break;
             }
+        }
+        if !bubbles {
+            break;
         }
         current = tree.get(widget_id).and_then(Widget::parent);
     }

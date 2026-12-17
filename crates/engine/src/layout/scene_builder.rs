@@ -1,9 +1,13 @@
+use std::borrow::Cow;
 use std::sync::Arc;
 
 use ironside_core::geometry::{Point, Rect};
 use ironside_core::scene::{Clip, DrawCall, RenderScene};
-use ironside_core::style::{Border, Color, Overflow, Style};
+use ironside_core::style::{Border, Color, Overflow, Style, WidgetInteractionState};
+use ironside_core::types::WidgetId;
 use ironside_core::widget::{Widget, WidgetKind, WidgetTree};
+
+use crate::runtime::Runtime;
 
 use super::text::DEFAULT_FONT_SIZE;
 use super::tree::LayoutTree;
@@ -13,24 +17,54 @@ pub struct SceneBuilder;
 
 impl SceneBuilder {
     pub fn build(tree: &WidgetTree, layout: &LayoutTree) -> RenderScene {
+        Self::build_with_state(tree, layout, |_| WidgetInteractionState::default())
+    }
+
+    /// Builds a `RenderScene` resolving each widget's `StateStyle` against `state_for(widget_id)`.
+    pub fn build_with_state(
+        tree: &WidgetTree,
+        layout: &LayoutTree,
+        state_for: impl Fn(WidgetId) -> WidgetInteractionState,
+    ) -> RenderScene {
         let mut scene = RenderScene::new();
         let mut ctx = BuildCtx {
             tree,
             layout,
+            state_for: &state_for,
             scene: &mut scene,
         };
         ctx.visit(tree.root());
         scene
     }
+
+    /// Convenience helper building a `RenderScene` with interaction flags queried from `runtime`.
+    pub fn build_for_runtime(runtime: &Runtime, layout: &LayoutTree) -> Option<RenderScene> {
+        let tree = runtime.widget_tree()?;
+        Some(Self::build_with_state(tree, layout, |id| {
+            runtime.widget_state(id)
+        }))
+    }
 }
 
-struct BuildCtx<'a> {
+struct BuildCtx<'a, F: Fn(WidgetId) -> WidgetInteractionState> {
     tree: &'a WidgetTree,
     layout: &'a LayoutTree,
+    state_for: &'a F,
     scene: &'a mut RenderScene,
 }
 
-impl BuildCtx<'_> {
+impl<F: Fn(WidgetId) -> WidgetInteractionState> BuildCtx<'_, F> {
+    fn effective_style<'w>(&self, widget: &'w Widget) -> Option<Cow<'w, Style>> {
+        let style = widget.style()?;
+        if style.states.is_some() {
+            Some(Cow::Owned(
+                style.resolve_for_state((self.state_for)(widget.id())),
+            ))
+        } else {
+            Some(Cow::Borrowed(style))
+        }
+    }
+
     fn visit(&mut self, widget: &Widget) {
         match widget.kind() {
             WidgetKind::Empty => {}
@@ -41,7 +75,8 @@ impl BuildCtx<'_> {
                 let Some(geom) = self.layout.geometry(widget.id()) else {
                     return;
                 };
-                let style = widget.style();
+                let resolved = self.effective_style(widget);
+                let style = resolved.as_deref();
                 emit_rect_if_visible(self.scene, geom.rect, style);
 
                 if style.and_then(|s| s.overflow) == Some(Overflow::Clip) {
@@ -64,7 +99,8 @@ impl BuildCtx<'_> {
                 let Some(geom) = self.layout.geometry(widget.id()) else {
                     return;
                 };
-                let style = widget.style();
+                let resolved = self.effective_style(widget);
+                let style = resolved.as_deref();
                 emit_rect_if_visible(self.scene, geom.rect, style);
                 if !text.is_empty() {
                     let color = style.and_then(|s| s.color).unwrap_or(Color::black());
@@ -86,13 +122,15 @@ impl BuildCtx<'_> {
                 let Some(geom) = self.layout.geometry(widget.id()) else {
                     return;
                 };
-                emit_rect_if_visible(self.scene, geom.rect, widget.style());
+                let resolved = self.effective_style(widget);
+                emit_rect_if_visible(self.scene, geom.rect, resolved.as_deref());
             }
             WidgetKind::Image { image_id, .. } => {
                 let Some(geom) = self.layout.geometry(widget.id()) else {
                     return;
                 };
-                emit_rect_if_visible(self.scene, geom.rect, widget.style());
+                let resolved = self.effective_style(widget);
+                emit_rect_if_visible(self.scene, geom.rect, resolved.as_deref());
                 self.scene.add_draw_call(DrawCall::Image {
                     rect: geom.rect,
                     image_id: *image_id,
@@ -102,7 +140,8 @@ impl BuildCtx<'_> {
                 let Some(geom) = self.layout.geometry(widget.id()) else {
                     return;
                 };
-                emit_rect_if_visible(self.scene, geom.rect, widget.style());
+                let resolved = self.effective_style(widget);
+                emit_rect_if_visible(self.scene, geom.rect, resolved.as_deref());
                 self.scene.add_draw_call(DrawCall::VectorGraphic {
                     rect: geom.rect,
                     data: Arc::clone(data),

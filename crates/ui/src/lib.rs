@@ -39,7 +39,7 @@ pub use ironside_core::semantic::{
 };
 pub use ironside_core::style::{
     Border, BorderStyle, Color, FlexAlign, FlexDirection, FlexLayout, FontWeight, LayoutMode,
-    Overflow, StackAlign, StackLayout, StateStyle, Style,
+    Overflow, StackAlign, StackLayout, StateStyle, Style, WidgetInteractionState,
 };
 pub use ironside_core::text::{TextAlign, TextEditor, TextMetrics, TextStyle};
 pub use ironside_core::types::{ComponentId, Error, IdGenerator, WidgetId};

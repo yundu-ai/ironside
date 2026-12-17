@@ -3,6 +3,7 @@
 mod adapter;
 mod change;
 mod dispatch;
+mod pointer;
 mod reconcile;
 #[allow(clippy::module_inception)]
 mod runtime;
@@ -13,4 +14,5 @@ pub use ironside_core::component::{
     FocusEvent, ImeEvent, ImeEventKind, Key, KeyboardEvent, Modifiers, PointerButton, PointerEvent,
     PointerEventKind, PointerType, ScrollDelta, WheelEvent, WindowEvent,
 };
+pub use ironside_core::style::WidgetInteractionState;
 pub use runtime::Runtime;

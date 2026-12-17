@@ -25,6 +25,7 @@ pub struct Style {
     pub corner_radius: Option<f32>,
     pub opacity: Option<f32>,
     pub transform: Option<Transform>,
+    pub states: Option<Box<StateStyle>>,
 }
 
 impl Style {
@@ -34,6 +35,12 @@ impl Style {
 
     /// Merges two styles where `source` overrides any field set on `self`.
     pub fn merge(&self, source: &Self) -> Self {
+        let states = match (&self.states, &source.states) {
+            (Some(base), Some(over)) => Some(Box::new(base.merge(over))),
+            (None, Some(over)) => Some(over.clone()),
+            (Some(base), None) => Some(base.clone()),
+            (None, None) => None,
+        };
         Self {
             layout: source.layout.clone().or_else(|| self.layout.clone()),
             width: source.width.or(self.width),
@@ -55,7 +62,30 @@ impl Style {
             corner_radius: source.corner_radius.or(self.corner_radius),
             opacity: source.opacity.or(self.opacity),
             transform: source.transform.or(self.transform),
+            states,
         }
+    }
+
+    /// Resolves effective style by overlaying active `StateStyle` overrides in specificity order
+    /// (`hovered` -> `focused` -> `pressed` -> `disabled`).
+    pub fn resolve_for_state(&self, state: WidgetInteractionState) -> Self {
+        let Some(states) = self.states.as_deref() else {
+            return self.clone();
+        };
+        let mut resolved = self.clone();
+        if state.hovered {
+            resolved = resolved.merge(&states.hovered);
+        }
+        if state.focused {
+            resolved = resolved.merge(&states.focused);
+        }
+        if state.pressed {
+            resolved = resolved.merge(&states.pressed);
+        }
+        if state.disabled {
+            resolved = resolved.merge(&states.disabled);
+        }
+        resolved
     }
 }
 
@@ -86,10 +116,30 @@ pub enum BorderStyle {
     Dotted,
 }
 
+/// Runtime interaction flags driving [`StateStyle`] resolution during scene construction.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct WidgetInteractionState {
+    pub hovered: bool,
+    pub pressed: bool,
+    pub focused: bool,
+    pub disabled: bool,
+}
+
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct StateStyle {
     pub hovered: Style,
     pub pressed: Style,
     pub disabled: Style,
     pub focused: Style,
+}
+
+impl StateStyle {
+    pub fn merge(&self, source: &Self) -> Self {
+        Self {
+            hovered: self.hovered.merge(&source.hovered),
+            pressed: self.pressed.merge(&source.pressed),
+            disabled: self.disabled.merge(&source.disabled),
+            focused: self.focused.merge(&source.focused),
+        }
+    }
 }

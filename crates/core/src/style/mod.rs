@@ -10,7 +10,7 @@ pub use color::Color;
 pub use layout::{
     FlexAlign, FlexDirection, FlexLayout, LayoutMode, Overflow, StackAlign, StackLayout,
 };
-pub use style::{Border, BorderStyle, FontWeight, StateStyle, Style};
+pub use style::{Border, BorderStyle, FontWeight, StateStyle, Style, WidgetInteractionState};
 
 #[cfg(test)]
 mod tests {
@@ -45,6 +45,7 @@ mod tests {
             corner_radius: Some(4.0),
             opacity: Some(1.0),
             transform: Some(Transform::translate(1.0, 2.0)),
+            states: None,
         };
 
         let override_style = Style {
@@ -70,6 +71,7 @@ mod tests {
             corner_radius: Some(8.0),
             opacity: Some(0.5),
             transform: Some(Transform::rotate(0.5)),
+            states: None,
         };
 
         let merged = base.merge(&override_style);
