@@ -470,11 +470,13 @@ fn parent_rebuild_replaces_event_handlers_on_matched_child_preserving_widget_id(
     assert!(log.borrow().is_empty());
 }
 
+#[cfg(panic = "unwind")]
 struct PanicSafeHandlerComponent {
     should_panic: Signal<bool>,
     log: Rc<RefCell<Vec<String>>>,
 }
 
+#[cfg(panic = "unwind")]
 impl Component for PanicSafeHandlerComponent {
     fn build(&self, ctx: &mut BuildContext) -> WidgetNode {
         if self.should_panic.get() {
@@ -494,6 +496,7 @@ impl Component for PanicSafeHandlerComponent {
     }
 }
 
+#[cfg(panic = "unwind")]
 #[test]
 fn panic_during_rebuild_preserves_previous_event_handlers() {
     let mut rt = Runtime::new();

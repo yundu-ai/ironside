@@ -3,6 +3,7 @@
 //! Per ADR-0010, the host owns the `winit` window and surface while `GpuRenderer` only consumes
 //! `RenderScene`.
 
+#[cfg(not(target_arch = "wasm32"))]
 mod winit_host;
 
 use std::cell::RefCell;
@@ -21,6 +22,7 @@ use ironside_render_gpu::CosmicTextMeasurer;
 use winit::event::{ElementState, KeyEvent};
 use winit::keyboard::{Key as WinitKey, NamedKey};
 
+#[cfg(not(target_arch = "wasm32"))]
 pub use winit_host::{DesktopWakeEvent, WinitHost};
 
 /// Windowless on-demand redraw coordinator bridging `Runtime`, `LayoutTree`, and `SceneBuilder`.

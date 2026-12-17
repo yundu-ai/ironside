@@ -12,6 +12,8 @@ mod renderer;
 
 pub use cell::{Cell, CellBuffer, CellRect};
 pub use color::{ANSI_RESET, TerminalColorMode, encode_bg, encode_fg};
-pub use host::{TerminalApp, TerminalHost, TerminalInput, map_crossterm_event};
+pub use host::{TerminalApp, TerminalInput};
+#[cfg(not(target_arch = "wasm32"))]
+pub use host::{TerminalHost, map_crossterm_event};
 pub use measurer::TerminalTextMeasurer;
 pub use renderer::TerminalRenderer;

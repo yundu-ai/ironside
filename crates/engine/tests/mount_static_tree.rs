@@ -448,19 +448,23 @@ fn remounting_unmounts_previous_tree_and_replaces_it_cleanly() {
     assert_eq!(recorded.last().map(String::as_str), Some("mount:new-root"));
 }
 
+#[cfg(panic = "unwind")]
 struct PanicDuringBuild;
 
+#[cfg(panic = "unwind")]
 impl Component for PanicDuringBuild {
     fn build(&self, _ctx: &mut BuildContext) -> WidgetNode {
         panic!("build failed");
     }
 }
 
+#[cfg(panic = "unwind")]
 struct PartialPanicRoot {
     sibling_mounts: Rc<Cell<usize>>,
     events: Rc<RefCell<Vec<String>>>,
 }
 
+#[cfg(panic = "unwind")]
 impl Component for PartialPanicRoot {
     fn build(&self, _ctx: &mut BuildContext) -> WidgetNode {
         WidgetNode::container(vec![
@@ -475,6 +479,7 @@ impl Component for PartialPanicRoot {
     }
 }
 
+#[cfg(panic = "unwind")]
 #[test]
 fn mount_panic_during_build_does_not_fire_on_mount_or_commit_partial_tree() {
     let mut rt = Runtime::new();

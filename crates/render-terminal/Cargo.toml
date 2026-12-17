@@ -12,6 +12,8 @@ readme = "README.md"
 ironside-core.workspace = true
 ironside-engine.workspace = true
 unicode-width = "0.2"
+
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
 crossterm = "0.29"
 
 [dev-dependencies]

@@ -34,10 +34,12 @@ impl LifecycleCounters {
         self.builds.get()
     }
 
+    #[cfg(panic = "unwind")]
     fn mounts(&self) -> usize {
         self.mounts.get()
     }
 
+    #[cfg(panic = "unwind")]
     fn unmounts(&self) -> usize {
         self.unmounts.get()
     }
@@ -690,14 +692,17 @@ fn multiple_runtimes_update_independently_with_shared_and_local_signals() {
     );
 }
 
+#[cfg(panic = "unwind")]
 struct PanicOnChildBuild;
 
+#[cfg(panic = "unwind")]
 impl Component for PanicOnChildBuild {
     fn build(&self, _ctx: &mut BuildContext) -> WidgetNode {
         panic!("child build failed during update");
     }
 }
 
+#[cfg(panic = "unwind")]
 struct PanicSafeParent {
     trigger_panic: Signal<bool>,
     old_child_sig: Signal<i32>,
@@ -706,6 +711,7 @@ struct PanicSafeParent {
     aborted: LifecycleCounters,
 }
 
+#[cfg(panic = "unwind")]
 impl Component for PanicSafeParent {
     fn build(&self, _ctx: &mut BuildContext) -> WidgetNode {
         if self.trigger_panic.get() {
@@ -725,6 +731,7 @@ impl Component for PanicSafeParent {
     }
 }
 
+#[cfg(panic = "unwind")]
 #[test]
 fn panic_during_update_preserves_previous_widget_tree_and_subscriptions() {
     let mut rt = Runtime::new();
@@ -789,10 +796,12 @@ fn panic_during_update_preserves_previous_widget_tree_and_subscriptions() {
     );
 }
 
+#[cfg(panic = "unwind")]
 struct ConditionalPanicChild {
     should_panic: Signal<bool>,
 }
 
+#[cfg(panic = "unwind")]
 impl Component for ConditionalPanicChild {
     fn build(&self, _ctx: &mut BuildContext) -> WidgetNode {
         if self.should_panic.get() {
@@ -802,12 +811,14 @@ impl Component for ConditionalPanicChild {
     }
 }
 
+#[cfg(panic = "unwind")]
 struct TwoDirtySiblingsRoot {
     first_panic: Signal<bool>,
     second_count: Signal<i32>,
     second_builds: Rc<Cell<usize>>,
 }
 
+#[cfg(panic = "unwind")]
 impl Component for TwoDirtySiblingsRoot {
     fn build(&self, _ctx: &mut BuildContext) -> WidgetNode {
         WidgetNode::container(vec![
@@ -822,6 +833,7 @@ impl Component for TwoDirtySiblingsRoot {
     }
 }
 
+#[cfg(panic = "unwind")]
 #[test]
 fn panic_in_one_dirty_widget_does_not_lose_other_dirty_widgets_in_same_batch() {
     let mut rt = Runtime::new();

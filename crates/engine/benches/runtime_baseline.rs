@@ -1,3 +1,5 @@
+#![allow(clippy::disallowed_methods)]
+
 use std::cell::Cell;
 use std::hint::black_box;
 use std::rc::Rc;

@@ -1,0 +1,6 @@
+disallowed-methods = [
+    { path = "std::time::Instant::now", reason = "Pass host-provided time instead of reading system clock in headless/WASM layers (ADR-0018)." },
+    { path = "std::time::SystemTime::now", reason = "Pass host-provided time instead of reading system clock in headless/WASM layers (ADR-0018)." },
+    { path = "std::thread::spawn", reason = "Headless/WASM layers must not spawn OS threads (ADR-0018)." },
+    { path = "std::thread::Builder::spawn", reason = "Headless/WASM layers must not spawn OS threads (ADR-0018)." },
+]

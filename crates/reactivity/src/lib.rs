@@ -249,6 +249,7 @@ mod tests {
         assert_eq!(outer_hits.get(), 4);
     }
 
+    #[cfg(panic = "unwind")]
     #[test]
     fn test_with_observer_restores_stack_and_cleans_up_on_panic() {
         let sig_before_panic = signal(1);
@@ -354,6 +355,7 @@ mod tests {
         assert_eq!(hits.get(), 1);
     }
 
+    #[cfg(panic = "unwind")]
     #[test]
     fn test_inner_observer_panic_preserves_outer_observer() {
         let outer_sig = signal(1);

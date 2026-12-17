@@ -1,15 +1,20 @@
 //! Terminal input mapping, offline [`TerminalApp`] coordinator, and `crossterm`-backed [`TerminalHost`].
 
 use std::cell::RefCell;
+#[cfg(not(target_arch = "wasm32"))]
 use std::io::{self, Write};
 use std::rc::Rc;
+#[cfg(not(target_arch = "wasm32"))]
 use std::sync::mpsc;
+#[cfg(not(target_arch = "wasm32"))]
 use std::time::Duration;
 
+#[cfg(not(target_arch = "wasm32"))]
 use crossterm::event::{
     self, Event as CrosstermEvent, KeyCode, KeyEventKind, KeyModifiers, MouseButton, MouseEvent,
     MouseEventKind,
 };
+#[cfg(not(target_arch = "wasm32"))]
 use crossterm::{cursor, execute, terminal};
 use ironside_core::component::Component;
 use ironside_core::geometry::{Point, Size};
@@ -45,6 +50,7 @@ pub enum TerminalInput {
 ///
 /// Only [`KeyEventKind::Press`] and [`MouseEventKind::Down`] are accepted to avoid duplicate
 /// key-release events emitted by `crossterm` on Windows.
+#[cfg(not(target_arch = "wasm32"))]
 pub fn map_crossterm_event(event: CrosstermEvent) -> Option<TerminalInput> {
     match event {
         CrosstermEvent::Key(key_event) => {
@@ -239,8 +245,10 @@ impl TerminalApp {
     }
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 struct TtyGuard;
 
+#[cfg(not(target_arch = "wasm32"))]
 impl TtyGuard {
     fn enter() -> io::Result<Self> {
         terminal::enable_raw_mode()?;
@@ -258,6 +266,7 @@ impl TtyGuard {
     }
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 impl Drop for TtyGuard {
     fn drop(&mut self) {
         let mut stdout = io::stdout();
@@ -272,8 +281,10 @@ impl Drop for TtyGuard {
 }
 
 /// Interactive TTY host backed by `crossterm`.
+#[cfg(not(target_arch = "wasm32"))]
 pub struct TerminalHost;
 
+#[cfg(not(target_arch = "wasm32"))]
 impl TerminalHost {
     /// Runs an interactive terminal loop until `Esc` or `Ctrl+C`, restoring terminal state on exit.
     pub fn run<C: Component>(root: C) -> io::Result<()> {
@@ -330,6 +341,7 @@ impl TerminalHost {
     }
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 fn should_exit(input: &TerminalInput) -> bool {
     matches!(
         input,
@@ -346,6 +358,7 @@ fn should_exit(input: &TerminalInput) -> bool {
     )
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 fn write_frame(out: &mut impl Write, renderer: &TerminalRenderer) -> io::Result<()> {
     let frame = renderer.to_ansi_string().replace('\n', "\r\n");
     execute!(out, cursor::MoveTo(0, 0))?;
@@ -353,7 +366,7 @@ fn write_frame(out: &mut impl Write, renderer: &TerminalRenderer) -> io::Result<
     out.flush()
 }
 
-#[cfg(test)]
+#[cfg(all(test, not(target_arch = "wasm32")))]
 mod tests {
     use super::*;
 

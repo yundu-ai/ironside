@@ -1,3 +1,6 @@
 [alias]
 xtask = "run --quiet -p ironside-xtask --"
 release = "run --quiet -p ironside-xtask -- release"
+
+[target.wasm32-wasip2]
+runner = "wasmtime"

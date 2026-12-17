@@ -140,6 +140,7 @@ proptest! {
         inner_reads in prop::collection::vec(0usize..6, 0..12),
         inner_panics in any::<bool>(),
     ) {
+        let inner_panics = cfg!(panic = "unwind") && inner_panics;
         let signals: Vec<_> = (0i32..6).map(signal).collect();
         let outer_hits = Rc::new(Cell::new(0usize));
         let inner_hits = Rc::new(Cell::new(0usize));

@@ -3,13 +3,16 @@
 pub mod app_controller;
 pub mod application;
 pub mod desktop_host;
+#[cfg(not(target_arch = "wasm32"))]
 pub mod mobile_bridge;
 pub mod plugin_bridge;
 pub mod todo_app;
 
 pub use app_controller::{AppController, AppLifecycleState, RedrawCallback, TouchPhase};
 pub use application::{Application, ApplicationStep};
-pub use desktop_host::{DesktopApp, DesktopWakeEvent, WinitHost};
+pub use desktop_host::DesktopApp;
+#[cfg(not(target_arch = "wasm32"))]
+pub use desktop_host::{DesktopWakeEvent, WinitHost};
 pub use ironside_engine::semantic_surface::{
     KernelSurface, KernelSurfaceSync, SemanticRenderMetrics, SemanticViewContext,
     ViewOverrideRegistry,
@@ -60,9 +63,11 @@ pub use ironside_reactivity::{
     ReadSignal, Signal, Subscription, WriteSignal, signal, split_signal, with_observer,
 };
 pub use ironside_render_terminal::{
-    Cell, CellBuffer, CellRect, TerminalApp, TerminalColorMode, TerminalHost, TerminalInput,
-    TerminalRenderer, TerminalTextMeasurer, map_crossterm_event,
+    Cell, CellBuffer, CellRect, TerminalApp, TerminalColorMode, TerminalInput, TerminalRenderer,
+    TerminalTextMeasurer,
 };
+#[cfg(not(target_arch = "wasm32"))]
+pub use ironside_render_terminal::{TerminalHost, map_crossterm_event};
 
 #[cfg(test)]
 mod tests {

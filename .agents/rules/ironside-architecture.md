@@ -44,6 +44,14 @@ cargo clippy --workspace --all-targets --locked -- -D warnings
 # 平台门控代码（Linux/Win32 Native Island 等）在 macOS 本机不参与编译，必须交叉检查：
 cargo clippy --workspace --all-targets --locked --target x86_64-unknown-linux-gnu -- -D warnings
 cargo clippy --workspace --all-targets --locked --target x86_64-pc-windows-msvc -- -D warnings
+# WebAssembly 门禁（ADR-0018 决策 7；wasm32-wasip2 单元测试需要本机已安装 wasmtime CLI）：
+cargo clippy -p ironside-reactivity -p ironside-core -p ironside-kernel -p ironside-engine --target wasm32-unknown-unknown --locked -- -D warnings
+cargo clippy -p ironside-reactivity -p ironside-core -p ironside-kernel -p ironside-engine --target wasm32-wasip2 --locked -- -D warnings
+cargo clippy -p ironside-render-terminal --target wasm32-unknown-unknown --locked -- -D warnings
+cargo clippy -p ironside-render-terminal --target wasm32-wasip2 --locked -- -D warnings
+cargo clippy -p ironside-ui --target wasm32-unknown-unknown --locked -- -D warnings
+cargo test -p ironside-reactivity -p ironside-core -p ironside-kernel -p ironside-engine --target wasm32-wasip2 --locked
+cargo test -p ironside-kernel --features async-handle --target wasm32-wasip2 --locked
 cargo test --workspace --locked
 cargo build -p ironside-ui --examples --locked
 ```

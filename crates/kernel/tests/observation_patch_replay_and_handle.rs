@@ -298,7 +298,8 @@ fn rfc6902_patches_catch_up_ndjson_replay_and_window_overflow_resync() {
     ));
 }
 
-#[cfg(feature = "async-handle")]
+#[cfg(all(feature = "async-handle", not(target_arch = "wasm32")))]
+#[allow(clippy::disallowed_methods)]
 #[test]
 fn async_kernel_handle_supports_multithreaded_dispatch_subscriptions_and_std_future_polling() {
     use std::future::Future;

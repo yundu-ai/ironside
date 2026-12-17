@@ -77,7 +77,7 @@ fn spawn_mini_kernel() -> KernelHandle {
         KernelConfig::default().with_policy(policy),
     )
     .expect("mount MiniDocApp");
-    KernelHandle::spawn(kernel)
+    KernelHandle::local(kernel)
 }
 
 #[test]
