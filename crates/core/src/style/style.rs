@@ -1,11 +1,13 @@
 use crate::geometry::{Insets, Transform};
 
 use super::color::Color;
-use super::layout::{LayoutMode, Overflow};
+use super::layout::{LayoutMode, Overflow, Position};
 
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct Style {
     pub layout: Option<LayoutMode>,
+    pub position: Option<Position>,
+    pub inset: Option<Insets<Option<f32>>>,
     pub width: Option<f32>,
     pub height: Option<f32>,
     pub min_width: Option<f32>,
@@ -43,6 +45,8 @@ impl Style {
         };
         Self {
             layout: source.layout.clone().or_else(|| self.layout.clone()),
+            position: source.position.or(self.position),
+            inset: source.inset.or(self.inset),
             width: source.width.or(self.width),
             height: source.height.or(self.height),
             min_width: source.min_width.or(self.min_width),

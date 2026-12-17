@@ -39,13 +39,14 @@ pub use ironside_core::semantic::{
 };
 pub use ironside_core::style::{
     Border, BorderStyle, Color, FlexAlign, FlexDirection, FlexLayout, FontWeight, LayoutMode,
-    Overflow, StackAlign, StackLayout, StateStyle, Style, WidgetInteractionState,
+    Overflow, Position, StackAlign, StackLayout, StateStyle, Style, WidgetInteractionState,
 };
 pub use ironside_core::text::{TextAlign, TextEditor, TextMetrics, TextStyle};
 pub use ironside_core::types::{ComponentId, Error, IdGenerator, WidgetId};
 pub use ironside_core::widget::{Widget, WidgetKind, WidgetTree};
 pub use ironside_engine::layout::{
-    ComputedGeometry, Constraints, LayoutTree, MonospaceTextMeasurer, SceneBuilder, TextMeasurer,
+    ComputedGeometry, Constraints, LayoutTree, MonospaceTextMeasurer, Placement, PlacementAlign,
+    PlacementSide, SceneBuilder, TextMeasurer, place,
 };
 pub use ironside_engine::memory_renderer::MemoryRenderer;
 pub use ironside_engine::runtime::{

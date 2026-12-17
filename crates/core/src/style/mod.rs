@@ -8,7 +8,7 @@ mod style;
 pub use crate::geometry::{Insets, Transform};
 pub use color::Color;
 pub use layout::{
-    FlexAlign, FlexDirection, FlexLayout, LayoutMode, Overflow, StackAlign, StackLayout,
+    FlexAlign, FlexDirection, FlexLayout, LayoutMode, Overflow, Position, StackAlign, StackLayout,
 };
 pub use style::{Border, BorderStyle, FontWeight, StateStyle, Style, WidgetInteractionState};
 
@@ -22,6 +22,8 @@ mod tests {
     fn test_style_merge_covers_layout_and_visual_fields() {
         let base = Style {
             layout: Some(LayoutMode::Flex(FlexLayout::column())),
+            position: None,
+            inset: None,
             width: Some(100.0),
             height: Some(40.0),
             min_width: Some(50.0),
@@ -52,6 +54,8 @@ mod tests {
             layout: Some(LayoutMode::Stack(StackLayout {
                 align: StackAlign::Center,
             })),
+            position: Some(Position::Absolute),
+            inset: Some(Insets::new(Some(4.0), None, None, Some(8.0))),
             width: None,
             height: Some(60.0),
             min_width: None,

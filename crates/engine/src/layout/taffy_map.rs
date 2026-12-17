@@ -1,6 +1,7 @@
 use ironside_core::geometry::Insets;
 use ironside_core::style::{
-    FlexAlign, FlexDirection, FlexLayout, LayoutMode, Overflow, StackAlign, StackLayout, Style,
+    FlexAlign, FlexDirection, FlexLayout, LayoutMode, Overflow, Position, StackAlign, StackLayout,
+    Style,
 };
 use taffy::prelude as tp;
 
@@ -39,6 +40,20 @@ pub(crate) fn to_taffy_style(style: Option<&Style>, parent_is_stack: bool) -> ta
         taffy_style.flex_grow = s.flex_grow.unwrap_or(0.0);
         taffy_style.flex_shrink = s.flex_shrink.unwrap_or(1.0);
         taffy_style.overflow = map_overflow(s.overflow);
+        if let Some(pos) = s.position {
+            taffy_style.position = match pos {
+                Position::Relative => taffy::Position::Relative,
+                Position::Absolute => taffy::Position::Absolute,
+            };
+        }
+        if let Some(inset) = s.inset {
+            taffy_style.inset = taffy::Rect {
+                top: opt_length_auto(inset.top),
+                right: opt_length_auto(inset.right),
+                bottom: opt_length_auto(inset.bottom),
+                left: opt_length_auto(inset.left),
+            };
+        }
     }
 
     match mode {

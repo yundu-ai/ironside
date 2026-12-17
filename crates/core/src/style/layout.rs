@@ -83,3 +83,10 @@ pub enum Overflow {
     Visible,
     Clip,
 }
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum Position {
+    #[default]
+    Relative,
+    Absolute,
+}

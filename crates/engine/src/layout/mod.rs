@@ -2,6 +2,7 @@
 
 mod geometry;
 mod hit_test;
+mod placement;
 mod scene_builder;
 mod sync;
 mod taffy_map;
@@ -10,8 +11,9 @@ mod tree;
 
 pub use geometry::{ComputedGeometry, Constraints};
 pub use ironside_core::style::{
-    FlexAlign, FlexDirection, FlexLayout, LayoutMode, Overflow, StackAlign, StackLayout,
+    FlexAlign, FlexDirection, FlexLayout, LayoutMode, Overflow, Position, StackAlign, StackLayout,
 };
+pub use placement::{Placement, PlacementAlign, PlacementSide, place};
 pub use scene_builder::SceneBuilder;
 pub use text::{MonospaceTextMeasurer, TextMeasurer};
 pub use tree::LayoutTree;
