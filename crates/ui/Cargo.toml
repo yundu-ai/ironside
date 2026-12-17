@@ -46,5 +46,8 @@ wat = "1.233"
 wit-component = "0.233"
 wit-parser = "0.233"
 
+[target.'cfg(not(target_arch = "wasm32"))'.dev-dependencies]
+tokio = { version = "1", default-features = false, features = ["rt", "rt-multi-thread", "time", "sync"] }
+
 [lints]
 workspace = true

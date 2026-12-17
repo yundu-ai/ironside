@@ -23,7 +23,7 @@ use ironside_engine::layout::{LayoutTree, SceneBuilder};
 use ironside_engine::runtime::{
     ChangeSubscription, Event, ExternalDropEvent, ExternalDropKind, ImeEvent, ImeEventKind, Key,
     Modifiers as KeyModifiers, PointerButton, PointerEvent, PointerEventKind, PointerType, Runtime,
-    ScrollDelta, WheelEvent, WidgetChanges,
+    ScrollDelta, UiProxy, UiTaskQueue, WheelEvent, WidgetChanges, ui_channel,
 };
 use ironside_render_gpu::CosmicTextMeasurer;
 use winit::event::{ElementState, KeyEvent};
@@ -50,6 +50,8 @@ pub struct DesktopApp {
     measurer: CosmicTextMeasurer,
     pending_changes: Rc<RefCell<WidgetChanges>>,
     _change_sub: ChangeSubscription,
+    ui_proxy: UiProxy,
+    ui_queue: UiTaskQueue,
     logical_size: Size<f32>,
     scale_factor: f32,
     needs_redraw: bool,
@@ -79,16 +81,39 @@ impl DesktopApp {
             layout.compute(logical_size, &measurer);
         }
 
+        let (ui_proxy, ui_queue) = ui_channel();
         Self {
             runtime,
             layout,
             measurer,
             pending_changes,
             _change_sub,
+            ui_proxy,
+            ui_queue,
             logical_size,
             scale_factor: scale,
             needs_redraw: true,
         }
+    }
+
+    /// Returns a `Send + Clone` proxy that posts closures onto this app's UI thread (issue 28).
+    pub fn ui_proxy(&self) -> UiProxy {
+        self.ui_proxy.clone()
+    }
+
+    /// Drains all tasks posted via [`DesktopApp::ui_proxy`] on the UI thread, marking the app for
+    /// redraw when changes occur.
+    pub fn drain_ui_tasks(&mut self) -> bool {
+        let ran = self.ui_queue.drain_into(&mut self.runtime);
+        let changed = self.flush_changes();
+        if ran > 0 && !changed {
+            if let Some(tree) = self.runtime.widget_tree() {
+                self.layout.sync_widget_tree(tree);
+                self.layout.compute(self.logical_size, &self.measurer);
+            }
+            self.needs_redraw = true;
+        }
+        ran > 0 || changed
     }
 
     pub fn focus_next(&mut self) -> Option<WidgetId> {

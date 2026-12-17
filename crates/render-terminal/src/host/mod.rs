@@ -15,7 +15,8 @@ use ironside_core::types::WidgetId;
 use ironside_engine::layout::{LayoutTree, SceneBuilder};
 use ironside_engine::runtime::{
     ChangeSubscription, Event, ImeEvent, ImeEventKind, Key, Modifiers, PointerButton, PointerEvent,
-    PointerEventKind, Runtime, ScrollDelta, WheelEvent, WidgetChanges,
+    PointerEventKind, Runtime, ScrollDelta, UiProxy, UiTaskQueue, WheelEvent, WidgetChanges,
+    ui_channel,
 };
 
 use crate::color::TerminalColorMode;
@@ -67,6 +68,8 @@ pub struct TerminalApp {
     measurer: TerminalTextMeasurer,
     pending_changes: Rc<RefCell<WidgetChanges>>,
     _change_sub: ChangeSubscription,
+    ui_proxy: UiProxy,
+    ui_queue: UiTaskQueue,
     viewport: Size<f32>,
 }
 
@@ -100,6 +103,7 @@ impl TerminalApp {
             renderer.render(&scene);
         }
 
+        let (ui_proxy, ui_queue) = ui_channel();
         Self {
             runtime,
             layout,
@@ -107,8 +111,31 @@ impl TerminalApp {
             measurer,
             pending_changes,
             _change_sub,
+            ui_proxy,
+            ui_queue,
             viewport,
         }
+    }
+
+    /// Returns a `Send + Clone` proxy that posts closures onto this terminal app's UI thread.
+    pub fn ui_proxy(&self) -> UiProxy {
+        self.ui_proxy.clone()
+    }
+
+    /// Drains queued cross-thread tasks and re-renders the terminal buffer if the tree changed.
+    pub fn drain_ui_tasks(&mut self) -> bool {
+        let ran = self.ui_queue.drain_into(&mut self.runtime);
+        let flushed = self.flush_frame();
+        if ran > 0 && !flushed {
+            if let Some(tree) = self.runtime.widget_tree() {
+                self.layout.sync_widget_tree(tree);
+                self.layout.compute(self.viewport, &self.measurer);
+                let scene = SceneBuilder::build_for_runtime(&self.runtime, &self.layout)
+                    .unwrap_or_else(|| SceneBuilder::build(tree, &self.layout));
+                self.renderer.render(&scene);
+            }
+        }
+        ran > 0 || flushed
     }
 
     pub fn focus_next(&mut self) -> Option<WidgetId> {

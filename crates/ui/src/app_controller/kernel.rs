@@ -104,7 +104,16 @@ impl AppController {
             attachment.subscription = None;
         }
         self.wake_pending.store(false, Ordering::SeqCst);
-        self.redraw_callback = Some(Arc::new(callback));
+        let cb: RedrawCallback = Arc::new(callback);
+        self.redraw_callback = Some(Arc::clone(&cb));
+        if let Some(app) = self.app.as_ref() {
+            let is_paused = Arc::clone(&self.is_paused);
+            app.ui_proxy().set_wakeup(move || {
+                if !is_paused.load(Ordering::SeqCst) {
+                    cb();
+                }
+            });
+        }
         if let Some(attachment) = self.kernel.as_mut() {
             attachment.rebind_wakeup(
                 self.redraw_callback.as_ref(),
@@ -122,9 +131,23 @@ impl AppController {
         }
         self.wake_pending.store(false, Ordering::SeqCst);
         self.redraw_callback = None;
+        if let Some(app) = self.app.as_ref() {
+            app.ui_proxy().clear_wakeup();
+        }
         if let Some(attachment) = self.kernel.as_mut() {
             attachment.rebind_wakeup(None, &self.is_paused, &self.wake_pending);
         }
+    }
+
+    /// Returns a `Send + Clone` UI update proxy for posting cross-thread tasks to this controller
+    /// without requiring `AgentKernel` (issue 28).
+    pub fn ui_proxy(&self) -> Option<ironside_engine::runtime::UiProxy> {
+        self.app.as_ref().map(DesktopApp::ui_proxy)
+    }
+
+    /// Drains pending cross-thread UI tasks posted via [`AppController::ui_proxy`].
+    pub fn drain_ui_tasks(&mut self) -> bool {
+        self.app.as_mut().is_some_and(DesktopApp::drain_ui_tasks)
     }
 
     /// Pulls external kernel updates into the UI thread projection only if marked dirty.

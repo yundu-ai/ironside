@@ -1792,6 +1792,7 @@ dependencies = [
  "ironside-widget",
  "serde",
  "serde_json",
+ "tokio",
  "wasm-bindgen",
  "wasm-bindgen-futures",
  "wat",

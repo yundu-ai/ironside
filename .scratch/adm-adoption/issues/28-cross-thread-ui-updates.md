@@ -6,12 +6,12 @@
 
 **Blocked by:** 26
 
-**Status:** ready-for-agent
+**Status:** done
 
-- [ ] 桌面、终端、`AppController` 三个宿主都支持
-- [ ] tokio 示例：后台任务每秒推送数据更新界面（tokio 只作为示例 dev-dependency）
-- [ ] 离线测试：从另一个线程投递后 UI 线程状态更新
-- [ ] 在 wasm 单线程环境下 API 保持一致：经事件循环代理投递，不创建线程（ADR-0018 决策 3）
-- [ ] 全量门禁通过（`.agents/rules/ironside-architecture.md` 第 3 节，含 Linux/Windows 交叉 clippy；工单 41 完成后还包括 ADR-0018 的 wasm clippy；0 warning）
+- [x] 桌面、终端、`AppController` 三个宿主都支持
+- [x] tokio 示例：后台任务每秒推送数据更新界面（tokio 只作为示例 dev-dependency）
+- [x] 离线测试：从另一个线程投递后 UI 线程状态更新
+- [x] 在 wasm 单线程环境下 API 保持一致：经事件循环代理投递，不创建线程（ADR-0018 决策 3）
+- [x] 全量门禁通过（`.agents/rules/ironside-architecture.md` 第 3 节，含 Linux/Windows 交叉 clippy；工单 41 完成后还包括 ADR-0018 的 wasm clippy；0 warning）
 
 ## Comments

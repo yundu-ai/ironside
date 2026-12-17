@@ -13,6 +13,7 @@ use super::DesktopApp;
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum DesktopWakeEvent<E = ()> {
     KernelChanged,
+    UiTasksPending,
     Custom(E),
 }
 
@@ -39,6 +40,12 @@ impl<E: Send + 'static> DesktopEventProxy<E> {
     pub fn wake_kernel(&self) -> std::result::Result<(), Error> {
         self.proxy
             .send_event(DesktopWakeEvent::KernelChanged)
+            .map_err(|_| Error::PlatformError("desktop event loop is closed".into()))
+    }
+
+    pub fn wake_ui_tasks(&self) -> std::result::Result<(), Error> {
+        self.proxy
+            .send_event(DesktopWakeEvent::UiTasksPending)
             .map_err(|_| Error::PlatformError("desktop event loop is closed".into()))
     }
 }

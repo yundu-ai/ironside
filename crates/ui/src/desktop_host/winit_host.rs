@@ -194,6 +194,10 @@ impl<E: Send + 'static> ApplicationHandler<DesktopWakeEvent<E>> for WinitRunner<
 
         if let Some(root) = self.pending_root.take() {
             let mut app = DesktopApp::new(BoxedRoot(root), logical, scale);
+            let wake = self.proxy.clone();
+            app.ui_proxy().set_wakeup(move || {
+                let _ = wake.wake_ui_tasks();
+            });
             app.focus_next();
             self.app = Some(app);
         }
@@ -214,6 +218,13 @@ impl<E: Send + 'static> ApplicationHandler<DesktopWakeEvent<E>> for WinitRunner<
                     (self.sync.as_ref(), self.app.as_mut(), self.window.as_ref())
                     && sync.sync_if_dirty()
                     && app.flush_external_updates()
+                {
+                    window.request_redraw();
+                }
+            }
+            DesktopWakeEvent::UiTasksPending => {
+                if let (Some(app), Some(window)) = (self.app.as_mut(), self.window.as_ref())
+                    && app.drain_ui_tasks()
                 {
                     window.request_redraw();
                 }

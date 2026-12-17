@@ -4,7 +4,9 @@
 //! awaits async GPU initialization via `wasm_bindgen_futures::spawn_local`, drives the Sans-I/O
 //! clock via `performance.now()`, and returns explicit errors for desktop-only features.
 
-use std::sync::Arc;
+use std::cell::RefCell;
+use std::rc::Rc;
+use std::sync::{Arc, Mutex};
 
 use ironside_core::component::Component;
 use ironside_core::geometry::Size;
@@ -28,8 +30,10 @@ use winit::window::{Window, WindowId};
 
 use super::{DesktopApp, map_winit_key_event, sanitize_scale};
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum WebWakeEvent {
-    GpuReady(Result<GpuRenderer, Error>),
+    GpuReady,
+    UiTasksPending,
 }
 
 /// Browser `<canvas>` GPU host (ADR-0018).
@@ -56,6 +60,7 @@ impl WebHost {
             config,
             proxy,
             pending_root: Some(Box::new(root)),
+            pending_gpu: Rc::new(RefCell::new(None)),
             window: None,
             renderer: None,
             app: None,
@@ -126,6 +131,7 @@ struct WebRunner {
     config: WindowConfig,
     proxy: EventLoopProxy<WebWakeEvent>,
     pending_root: Option<Box<dyn Component>>,
+    pending_gpu: Rc<RefCell<Option<Result<GpuRenderer, Error>>>>,
     window: Option<Arc<Window>>,
     renderer: Option<GpuRenderer>,
     app: Option<DesktopApp>,
@@ -157,9 +163,11 @@ impl ApplicationHandler<WebWakeEvent> for WebRunner {
 
         let init_win = Arc::clone(&window);
         let proxy = self.proxy.clone();
+        let pending_gpu = Rc::clone(&self.pending_gpu);
         wasm_bindgen_futures::spawn_local(async move {
             let res = GpuRenderer::new_with_surface_async(init_win, logical, scale).await;
-            let _ = proxy.send_event(WebWakeEvent::GpuReady(res));
+            *pending_gpu.borrow_mut() = Some(res);
+            let _ = proxy.send_event(WebWakeEvent::GpuReady);
         });
 
         self.window = Some(window);
@@ -167,7 +175,10 @@ impl ApplicationHandler<WebWakeEvent> for WebRunner {
 
     fn user_event(&mut self, _event_loop: &ActiveEventLoop, event: WebWakeEvent) {
         match event {
-            WebWakeEvent::GpuReady(Ok(renderer)) => {
+            WebWakeEvent::GpuReady => {
+                let Some(Ok(renderer)) = self.pending_gpu.borrow_mut().take() else {
+                    return;
+                };
                 self.renderer = Some(renderer);
                 if let (Some(root), Some(window)) = (self.pending_root.take(), self.window.as_ref())
                 {
@@ -179,12 +190,24 @@ impl ApplicationHandler<WebWakeEvent> for WebRunner {
                     );
                     let mut app = DesktopApp::new(BoxedRoot(root), logical, scale);
                     app.runtime_mut().set_clipboard(Arc::new(WebClipboard));
+                    let wake_proxy = Mutex::new(self.proxy.clone());
+                    app.ui_proxy().set_wakeup(move || {
+                        if let Ok(p) = wake_proxy.lock() {
+                            let _ = p.send_event(WebWakeEvent::UiTasksPending);
+                        }
+                    });
                     app.focus_next();
                     self.app = Some(app);
                     window.request_redraw();
                 }
             }
-            WebWakeEvent::GpuReady(Err(_)) => {}
+            WebWakeEvent::UiTasksPending => {
+                if let (Some(app), Some(window)) = (self.app.as_mut(), self.window.as_ref())
+                    && app.drain_ui_tasks()
+                {
+                    window.request_redraw();
+                }
+            }
         }
     }
 
