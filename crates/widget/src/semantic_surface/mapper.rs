@@ -146,22 +146,27 @@ fn map_default_semantic_node(node: &SemanticNode, ctx: &SemanticViewContext) -> 
                 ..Style::empty()
             })
         }
-        SemanticRole::Button | SemanticRole::Tab | SemanticRole::MenuItem => {
+        SemanticRole::Button
+        | SemanticRole::Tab
+        | SemanticRole::MenuItem
+        | SemanticRole::Select
+        | SemanticRole::Slider
+        | SemanticRole::SpinButton => WidgetNode::keyed_component(
+            node.key.to_string(),
+            SemanticActionButton {
+                node: node.clone(),
+                view_ctx: ctx.clone(),
+            },
+        ),
+        SemanticRole::Checkbox | SemanticRole::Switch | SemanticRole::Radio => {
             WidgetNode::keyed_component(
                 node.key.to_string(),
-                SemanticActionButton {
+                SemanticCheckbox {
                     node: node.clone(),
                     view_ctx: ctx.clone(),
                 },
             )
         }
-        SemanticRole::Checkbox | SemanticRole::Switch => WidgetNode::keyed_component(
-            node.key.to_string(),
-            SemanticCheckbox {
-                node: node.clone(),
-                view_ctx: ctx.clone(),
-            },
-        ),
         SemanticRole::TextInput | SemanticRole::TextArea => WidgetNode::keyed_component(
             node.key.to_string(),
             SemanticTextInput {

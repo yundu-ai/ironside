@@ -5,7 +5,8 @@ pub mod semantic_surface;
 pub mod surface_app;
 
 pub use controls::{
-    CircularProgress, ProgressBar, ProgressSegment, SegmentedProgressBar, SelectableText,
+    Button, Checkbox, CircularProgress, NumberInput, ProgressBar, ProgressSegment, RadioGroup,
+    RadioOption, SegmentedProgressBar, Select, SelectOption, SelectableText, Slider, Switch,
     TextInput, TextInputMode, TextSelectionState, VirtualList, VirtualListSource,
     max_scroll_offset, visible_row_range,
 };
