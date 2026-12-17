@@ -3,6 +3,7 @@
 //! Per ADR-0010, the host owns the `winit` window and surface while `GpuRenderer` only consumes
 //! `RenderScene`.
 
+pub mod window_registry;
 #[cfg(not(target_arch = "wasm32"))]
 mod winit_host;
 
@@ -24,6 +25,7 @@ use ironside_render_gpu::CosmicTextMeasurer;
 use winit::event::{ElementState, KeyEvent};
 use winit::keyboard::{Key as WinitKey, NamedKey};
 
+pub use window_registry::{CloseAction, WindowEntry, WindowRegistry, WindowRegistryError};
 #[cfg(not(target_arch = "wasm32"))]
 pub use winit_host::{DesktopWakeEvent, WinitHost};
 

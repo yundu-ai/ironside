@@ -12,7 +12,7 @@ pub mod todo_app;
 #[cfg(not(target_arch = "wasm32"))]
 pub use app_controller::{AppController, AppLifecycleState, RedrawCallback, TouchPhase};
 pub use application::{Application, ApplicationStep};
-pub use desktop_host::DesktopApp;
+pub use desktop_host::{CloseAction, DesktopApp, WindowEntry, WindowRegistry, WindowRegistryError};
 #[cfg(not(target_arch = "wasm32"))]
 pub use desktop_host::{DesktopWakeEvent, WinitHost};
 pub use ironside_render_gpu::{
