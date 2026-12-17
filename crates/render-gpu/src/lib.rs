@@ -55,4 +55,13 @@ mod tests {
         let caps_with_media = renderer.media_capabilities(true);
         assert_eq!(caps_with_media.video, MediaRenderMode::GpuTexture);
     }
+
+    #[cfg(not(target_arch = "wasm32"))]
+    #[test]
+    fn test_gpu_renderer_headless_async_creation() {
+        let renderer = pollster::block_on(GpuRenderer::new_headless_async())
+            .expect("async headless wgpu adapter available");
+        assert_eq!(renderer.name(), "GpuRenderer");
+        assert!(renderer.supports("headless"));
+    }
 }

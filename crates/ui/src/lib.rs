@@ -1,5 +1,6 @@
 //! Public facade crate re-exporting the Ironside UI runtime, layout, rendering, and agent kernel APIs.
 
+#[cfg(not(target_arch = "wasm32"))]
 pub mod app_controller;
 pub mod application;
 pub mod desktop_host;
@@ -8,6 +9,7 @@ pub mod mobile_bridge;
 pub mod plugin_bridge;
 pub mod todo_app;
 
+#[cfg(not(target_arch = "wasm32"))]
 pub use app_controller::{AppController, AppLifecycleState, RedrawCallback, TouchPhase};
 pub use application::{Application, ApplicationStep};
 pub use desktop_host::DesktopApp;

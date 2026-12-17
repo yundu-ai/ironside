@@ -36,11 +36,19 @@ pub struct GpuRenderer {
 }
 
 impl GpuRenderer {
-    /// Creates a headless renderer, preferring a hardware adapter and falling back to a software adapter.
+    /// Creates a headless renderer synchronously on native targets by blocking on
+    /// [`Self::new_headless_async`].
+    #[cfg(not(target_arch = "wasm32"))]
     pub fn new_headless() -> Result<Self, Error> {
+        pollster::block_on(Self::new_headless_async())
+    }
+
+    /// Asynchronously creates a headless renderer, preferring a hardware adapter and falling back
+    /// to a software adapter.
+    pub async fn new_headless_async() -> Result<Self, Error> {
         let instance = wgpu::Instance::new(&wgpu::InstanceDescriptor::default());
-        let adapter = request_adapter(&instance, None)?;
-        let (device, queue) = request_device(&adapter)?;
+        let adapter = request_adapter(&instance, None).await?;
+        let (device, queue) = request_device(&adapter).await?;
         let target_format = wgpu::TextureFormat::Rgba8Unorm;
         let shader = create_shader_module(&device);
         let rect_pipeline = create_rect_pipeline(&device, &shader, target_format);
@@ -61,8 +69,24 @@ impl GpuRenderer {
         })
     }
 
-    /// Creates a windowed renderer bound to a platform-provided [`wgpu::SurfaceTarget`].
+    /// Creates a windowed renderer synchronously on native targets by blocking on
+    /// [`Self::new_with_surface_async`].
+    #[cfg(not(target_arch = "wasm32"))]
     pub fn new_with_surface(
+        target: impl Into<wgpu::SurfaceTarget<'static>>,
+        logical_size: Size<f32>,
+        scale_factor: f32,
+    ) -> Result<Self, Error> {
+        pollster::block_on(Self::new_with_surface_async(
+            target,
+            logical_size,
+            scale_factor,
+        ))
+    }
+
+    /// Asynchronously creates a windowed renderer bound to a platform-provided
+    /// [`wgpu::SurfaceTarget`].
+    pub async fn new_with_surface_async(
         target: impl Into<wgpu::SurfaceTarget<'static>>,
         logical_size: Size<f32>,
         scale_factor: f32,
@@ -71,8 +95,8 @@ impl GpuRenderer {
         let surface = instance
             .create_surface(target)
             .map_err(|err| Error::RenderError(format!("failed to create wgpu surface: {err}")))?;
-        let adapter = request_adapter(&instance, Some(&surface))?;
-        let (device, queue) = request_device(&adapter)?;
+        let adapter = request_adapter(&instance, Some(&surface)).await?;
+        let (device, queue) = request_device(&adapter).await?;
 
         let caps = surface.get_capabilities(&adapter);
         let target_format = caps

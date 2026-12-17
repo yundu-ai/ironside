@@ -18,10 +18,15 @@ ironside-core.workspace = true
 ironside-engine.workspace = true
 wgpu = "26"
 bytemuck = { version = "1", features = ["derive"] }
-pollster = "1.0"
 cosmic-text = "0.17"
 tiny-skia = { version = "0.11", optional = true }
 svgtypes = { version = "0.15", optional = true }
+
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+pollster = "1.0"
+
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+wgpu = { version = "26", features = ["webgpu", "webgl"] }
 
 [lints]
 workspace = true

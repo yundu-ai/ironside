@@ -147,40 +147,45 @@ pub(super) fn color_to_f32(color: Color) -> [f32; 4] {
     ]
 }
 
-pub(super) fn request_adapter(
+pub(super) async fn request_adapter(
     instance: &wgpu::Instance,
     compatible_surface: Option<&wgpu::Surface<'_>>,
 ) -> Result<wgpu::Adapter, Error> {
-    if let Ok(adapter) =
-        pollster::block_on(instance.request_adapter(&wgpu::RequestAdapterOptions {
+    if let Ok(adapter) = instance
+        .request_adapter(&wgpu::RequestAdapterOptions {
             power_preference: wgpu::PowerPreference::default(),
             compatible_surface,
             force_fallback_adapter: false,
-        }))
+        })
+        .await
     {
         return Ok(adapter);
     }
 
-    pollster::block_on(instance.request_adapter(&wgpu::RequestAdapterOptions {
-        power_preference: wgpu::PowerPreference::LowPower,
-        compatible_surface,
-        force_fallback_adapter: true,
-    }))
-    .map_err(|err| Error::RenderError(format!("no compatible wgpu adapter found: {err}")))
+    instance
+        .request_adapter(&wgpu::RequestAdapterOptions {
+            power_preference: wgpu::PowerPreference::LowPower,
+            compatible_surface,
+            force_fallback_adapter: true,
+        })
+        .await
+        .map_err(|err| Error::RenderError(format!("no compatible wgpu adapter found: {err}")))
 }
 
-pub(super) fn request_device(
+pub(super) async fn request_device(
     adapter: &wgpu::Adapter,
 ) -> Result<(wgpu::Device, wgpu::Queue), Error> {
-    pollster::block_on(adapter.request_device(&wgpu::DeviceDescriptor {
-        label: Some("ironside-gpu-device"),
-        required_features: wgpu::Features::empty(),
-        required_limits:
-            wgpu::Limits::downlevel_webgl2_defaults().using_resolution(adapter.limits()),
-        memory_hints: wgpu::MemoryHints::default(),
-        trace: wgpu::Trace::Off,
-    }))
-    .map_err(|err| Error::RenderError(format!("failed to create wgpu device: {err}")))
+    adapter
+        .request_device(&wgpu::DeviceDescriptor {
+            label: Some("ironside-gpu-device"),
+            required_features: wgpu::Features::empty(),
+            required_limits: wgpu::Limits::downlevel_webgl2_defaults()
+                .using_resolution(adapter.limits()),
+            memory_hints: wgpu::MemoryHints::default(),
+            trace: wgpu::Trace::Off,
+        })
+        .await
+        .map_err(|err| Error::RenderError(format!("failed to create wgpu device: {err}")))
 }
 
 pub(super) fn create_shader_module(device: &wgpu::Device) -> wgpu::ShaderModule {
