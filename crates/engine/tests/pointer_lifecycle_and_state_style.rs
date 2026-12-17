@@ -261,6 +261,33 @@ fn wheel_and_external_drop_bubble_and_respect_stop_propagation() {
             "root:ExternalDrop"
         ]
     );
+    log.borrow_mut().clear();
+
+    // Verify EventPropagation::Stop blocks bubbling to ancestors.
+    let stop_root = rt.mount(LoggingBox {
+        name: "root",
+        style: Style::default(),
+        focusable: false,
+        stop_events: false,
+        log: Rc::clone(&log),
+        children: vec![LoggingBox {
+            name: "stopper",
+            style: Style::default(),
+            focusable: false,
+            stop_events: true,
+            log: Rc::clone(&log),
+            children: Vec::new(),
+        }],
+    });
+    let stopper_id = rt.get_widget(stop_root).unwrap().children()[0];
+    rt.dispatch_event(Event::Wheel(WheelEvent {
+        widget_id: stopper_id,
+        delta: ScrollDelta::Pixels(0.0, 12.0),
+        position: (1.0, 1.0),
+        modifiers: Modifiers::default(),
+    }))
+    .unwrap();
+    assert_eq!(*log.borrow(), vec!["stopper:Wheel"]);
 }
 
 #[test]

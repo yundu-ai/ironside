@@ -14,7 +14,7 @@ use super::reconcile::MountedEntry;
 #[derive(Default)]
 pub(crate) struct PointerTracker {
     hovered_path: Vec<WidgetId>,
-    pressed: WidgetSet,
+    pressed_by_pointer: HashMap<u64, Vec<WidgetId>>,
     disabled: WidgetSet,
     captures: HashMap<u64, WidgetId>,
 }
@@ -22,14 +22,17 @@ pub(crate) struct PointerTracker {
 impl PointerTracker {
     pub(crate) fn clear(&mut self) {
         self.hovered_path.clear();
-        self.pressed.clear();
+        self.pressed_by_pointer.clear();
         self.disabled.clear();
         self.captures.clear();
     }
 
     pub(crate) fn remove_widget(&mut self, id: WidgetId) {
         self.hovered_path.retain(|&w| w != id);
-        self.pressed.remove(&id);
+        for path in self.pressed_by_pointer.values_mut() {
+            path.retain(|&w| w != id);
+        }
+        self.pressed_by_pointer.retain(|_, path| !path.is_empty());
         self.disabled.remove(&id);
         self.captures.retain(|_, &mut w| w != id);
     }
@@ -82,7 +85,10 @@ impl PointerTracker {
     ) -> WidgetInteractionState {
         WidgetInteractionState {
             hovered: self.hovered_path.contains(&id),
-            pressed: self.pressed.contains(&id),
+            pressed: self
+                .pressed_by_pointer
+                .values()
+                .any(|path| path.contains(&id)),
             focused: focused_widget == Some(id),
             disabled: self.disabled.contains(&id),
         }
@@ -114,32 +120,20 @@ impl PointerTracker {
                 Ok(())
             }
             PointerEventKind::Down => {
-                self.pressed.clear();
                 if let Some(target) = hit_target {
                     if let Some(t) = tree {
-                        for id in ancestor_path_root_to_target(t, target) {
-                            self.pressed.insert(id);
-                        }
+                        self.pressed_by_pointer
+                            .insert(event.pointer_id, ancestor_path_root_to_target(t, target));
                     }
                     event.widget_id = target;
                     dispatch::dispatch_event(tree, mounted, Event::Pointer(event))?;
+                } else {
+                    self.pressed_by_pointer.remove(&event.pointer_id);
                 }
                 Ok(())
             }
-            PointerEventKind::Up => {
-                self.pressed.clear();
-                if let Some(captor) = self.captures.remove(&event.pointer_id) {
-                    event.widget_id = captor;
-                    return dispatch::dispatch_event_direct(tree, mounted, Event::Pointer(event));
-                }
-                if let Some(target) = hit_target {
-                    event.widget_id = target;
-                    dispatch::dispatch_event(tree, mounted, Event::Pointer(event))?;
-                }
-                Ok(())
-            }
-            PointerEventKind::Cancel => {
-                self.pressed.clear();
+            PointerEventKind::Up | PointerEventKind::Cancel => {
+                self.pressed_by_pointer.remove(&event.pointer_id);
                 if let Some(captor) = self.captures.remove(&event.pointer_id) {
                     event.widget_id = captor;
                     return dispatch::dispatch_event_direct(tree, mounted, Event::Pointer(event));
