@@ -4,6 +4,8 @@
 
 pub mod drop;
 pub mod native_island;
+#[cfg(all(target_arch = "wasm32", target_os = "unknown"))]
+pub mod web;
 
 use std::path::PathBuf;
 

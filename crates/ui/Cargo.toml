@@ -29,6 +29,18 @@ serde.workspace = true
 serde_json.workspace = true
 winit.workspace = true
 
+[target.'cfg(all(target_arch = "wasm32", target_os = "unknown"))'.dependencies]
+wasm-bindgen = "0.2"
+wasm-bindgen-futures = "0.4"
+web-sys = { version = "0.3", features = [
+  "ClipboardEvent",
+  "CompositionEvent",
+  "DragEvent",
+  "EventTarget",
+  "HtmlCanvasElement",
+  "Window",
+] }
+
 [dev-dependencies]
 wat = "1.233"
 wit-component = "0.233"

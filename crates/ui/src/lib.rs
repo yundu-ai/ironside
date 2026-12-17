@@ -15,6 +15,8 @@ pub use application::{Application, ApplicationStep};
 pub use desktop_host::{CloseAction, DesktopApp, WindowEntry, WindowRegistry, WindowRegistryError};
 #[cfg(not(target_arch = "wasm32"))]
 pub use desktop_host::{DesktopWakeEvent, WinitHost};
+#[cfg(all(target_arch = "wasm32", target_os = "unknown"))]
+pub use desktop_host::{WebHost, WebWakeEvent};
 pub use ironside_render_gpu::{
     CosmicTextMeasurer, GpuRenderer, HeadlessFrame, SurfaceLifecycle, SurfaceState,
 };

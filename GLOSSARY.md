@@ -155,7 +155,7 @@ _Avoid_: 原生视图、Native View（指单个视图对象，Island 特指混�
 ### 平台层
 
 **Platform Host**：
-提供窗口、Surface、系统事件循环、输入设备、IME、剪贴板、原生 View 宿主等宿主系统能力的抽象层。不决定 UI 如何布局或绘制。
+提供窗口、Surface、系统事件循环、输入设备、IME、剪贴板、原生 View 宿主等宿主系统能力的抽象层（涵盖桌面 winit、移动端原生壳与浏览器 `<canvas>` 宿主 `WebHost`，不提供 HTML/CSS/DOM 布局）。不决定 UI 如何布局或绘制。
 _Avoid_: 平台、Host（无前缀时歧义）
 
 **Surface**：
