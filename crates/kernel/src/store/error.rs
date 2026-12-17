@@ -75,6 +75,7 @@ impl std::error::Error for StoreError {}
 pub enum KernelMountError {
     SemanticTree(SemanticTreeError),
     Store(StoreError),
+    InvalidActionDescriptor { action: String, reason: String },
 }
 
 impl fmt::Display for KernelMountError {
@@ -82,6 +83,9 @@ impl fmt::Display for KernelMountError {
         match self {
             Self::SemanticTree(err) => write!(f, "invalid semantic tree on mount: {err}"),
             Self::Store(err) => write!(f, "kernel store error on mount: {err}"),
+            Self::InvalidActionDescriptor { action, reason } => {
+                write!(f, "invalid action descriptor `{action}`: {reason}")
+            }
         }
     }
 }

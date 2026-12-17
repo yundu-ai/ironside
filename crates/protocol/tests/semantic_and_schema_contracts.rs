@@ -367,6 +367,20 @@ fn validates_real_instances_and_rejects_malformed_boundary_inputs() {
     ))
     .unwrap();
     validate_instance(&desc_schema, &valid_desc).expect("valid descriptor passes");
+    assert_eq!(valid_desc.get("audit"), Some(&json!(true)));
+    let non_audited_desc = serde_json::to_value(
+        ActionDescriptor::new(
+            "todo.progress",
+            "Push Progress",
+            "Non-audited progress push",
+            ActionRisk::Write,
+            json!({ "type": "object" }),
+        )
+        .with_audit(false),
+    )
+    .unwrap();
+    validate_instance(&desc_schema, &non_audited_desc).expect("non-audited descriptor passes");
+    assert_eq!(non_audited_desc.get("audit"), Some(&json!(false)));
 
     let out_schema = export_core_schema(CoreSchemaName::ActionOutcome);
     let valid_out = serde_json::to_value(ActionOutcome {

@@ -83,6 +83,7 @@ impl<A: KernelApp, St: KernelStore> AgentKernel<A, St> {
             request.trace = Some(canon);
         }
 
+        let should_audit = descriptor.as_ref().is_none_or(|d| d.audit);
         let mut result = self.dispatch_inner(
             &request,
             descriptor,
@@ -91,7 +92,8 @@ impl<A: KernelApp, St: KernelStore> AgentKernel<A, St> {
             &mut trace_state,
         );
 
-        if let Err(err) = &result
+        if should_audit
+            && let Err(err) = &result
             && !matches!(err, ActionError::StorageFailed { .. })
             && let Err(store_err) = self.persist_non_mutating_entry(
                 &request,
@@ -283,6 +285,15 @@ impl<A: KernelApp, St: KernelStore> AgentKernel<A, St> {
         }
 
         if effect == CapabilityEffect::RequireApproval || lease_escalation_reason.is_some() {
+            if !descriptor.audit {
+                let err = ActionError::PermissionDenied {
+                    actor: request.actor.clone(),
+                    action: descriptor.name,
+                    reason: "non-audited action cannot require approval".to_string(),
+                };
+                emit_rejected(observer, token, ActionStage::ApprovalGate, &err);
+                return Err(err);
+            }
             match self.handle_approval_gate(request, &descriptor, lease_escalation_reason) {
                 Ok(Some(pending)) => {
                     if let Err(err) = self.persist_non_mutating_entry(
@@ -328,8 +339,12 @@ impl<A: KernelApp, St: KernelStore> AgentKernel<A, St> {
         }
 
         let rev_before = self.revision;
-        match self.commit_action_and_persist(request, |output| ActionLogOutcome::Applied { output })
-        {
+        let commit_result = if descriptor.audit {
+            self.commit_action_and_persist(request, |output| ActionLogOutcome::Applied { output })
+        } else {
+            self.commit_action_without_audit(request)
+        };
+        match commit_result {
             Ok((outcome, patch)) => {
                 trace_state.patch_op_count = Some(patch.operations.len());
                 emit_stage(

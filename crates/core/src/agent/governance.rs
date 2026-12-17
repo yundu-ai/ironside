@@ -241,6 +241,31 @@ impl CapabilityPolicy {
         self.rules.push(rule);
     }
 
+    /// Returns `true` if any policy rule can require approval for `action` at `risk`.
+    pub fn requires_approval_for_action(&self, action: &str, risk: ActionRisk) -> bool {
+        self.rules.iter().any(|rule| {
+            if rule.effect != CapabilityEffect::RequireApproval {
+                return false;
+            }
+            if let Some(pattern) = &rule.action_pattern
+                && !match_action_pattern(pattern, action)
+            {
+                return false;
+            }
+            if let Some(max_risk) = rule.max_risk
+                && risk > max_risk
+            {
+                return false;
+            }
+            if let Some(min_risk) = rule.min_risk
+                && risk < min_risk
+            {
+                return false;
+            }
+            true
+        })
+    }
+
     /// Evaluates authorization with default-deny and strictest-wins precedence
     /// (`Deny > RequireApproval > Allow`).
     pub fn evaluate(

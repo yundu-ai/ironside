@@ -125,6 +125,10 @@ pub enum ActionRisk {
     External,
 }
 
+const fn default_audit() -> bool {
+    true
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(deny_unknown_fields)]
@@ -136,6 +140,8 @@ pub struct ActionDescriptor {
     pub input_schema: Value,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub output_schema: Option<Value>,
+    #[serde(default = "default_audit")]
+    pub audit: bool,
 }
 
 impl ActionDescriptor {
@@ -153,11 +159,17 @@ impl ActionDescriptor {
             risk,
             input_schema,
             output_schema: None,
+            audit: true,
         }
     }
 
     pub fn with_output_schema(mut self, schema: Value) -> Self {
         self.output_schema = Some(schema);
+        self
+    }
+
+    pub fn with_audit(mut self, audit: bool) -> Self {
+        self.audit = audit;
         self
     }
 }

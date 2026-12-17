@@ -295,6 +295,40 @@ impl<A: KernelApp, St: KernelStore> AgentKernel<A, St> {
         ))
     }
 
+    /// Executes a non-audited `Action`, projects the new semantic tree, computes the RFC 6902
+    /// patch, and advances in-memory `Revision` without writing to `ActionLog`.
+    pub(super) fn commit_action_without_audit(
+        &mut self,
+        request: &ActionRequest,
+    ) -> Result<(ActionOutcome, RevisionPatch), ActionError> {
+        let output = self.app.execute(request)?;
+        let next_tree =
+            self.app
+                .project_semantic_tree()
+                .map_err(|err| ActionError::InvalidSemanticTree {
+                    reason: err.to_string(),
+                })?;
+        let next_revision = self.revision.next();
+        let patch = compute_rfc6902_patch(
+            &self.semantic_tree,
+            &next_tree,
+            self.revision,
+            next_revision,
+        );
+
+        self.semantic_tree = next_tree;
+        self.revision = next_revision;
+        self.last_patch = Some(patch.clone());
+
+        Ok((
+            ActionOutcome {
+                revision: next_revision,
+                output,
+            },
+            patch,
+        ))
+    }
+
     pub(super) fn persist_non_mutating_entry(
         &mut self,
         request: &ActionRequest,

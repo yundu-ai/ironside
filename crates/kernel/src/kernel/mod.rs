@@ -10,7 +10,7 @@ use ironside_core::agent::{
     ApprovalRecord, CapabilityPolicy, CatchUpResponse, EditLease, LogicalTick, Revision,
     RevisionPatch, SemanticSubtree, SemanticSummary, SubtreeQuery,
 };
-use ironside_core::semantic::{SemanticKey, SemanticTree, SemanticTreeError};
+use ironside_core::semantic::{SemanticKey, SemanticTree};
 use serde_json::Value;
 
 use crate::app::{KernelApp, KernelAppMetadata, SnapshotableKernelApp};
@@ -63,21 +63,15 @@ pub struct AgentKernel<A: KernelApp, St: KernelStore = InMemoryKernelStore> {
 
 impl<A: KernelApp> AgentKernel<A, InMemoryKernelStore> {
     /// Mounts `KernelApp` with default security config and bounded in-memory store.
-    pub fn mount(app: A) -> Result<Self, SemanticTreeError> {
+    pub fn mount(app: A) -> Result<Self, KernelMountError> {
         Self::mount_with_config(app, KernelConfig::default())
     }
 
     /// Mounts `KernelApp` with explicit governance config and default bounded in-memory store.
-    pub fn mount_with_config(app: A, config: KernelConfig) -> Result<Self, SemanticTreeError> {
+    pub fn mount_with_config(app: A, config: KernelConfig) -> Result<Self, KernelMountError> {
         let cap = config.action_log_capacity;
         let store = InMemoryKernelStore::with_capacity(cap);
-        match Self::mount_with_store(app, config, store) {
-            Ok(kernel) => Ok(kernel),
-            Err(KernelMountError::SemanticTree(err)) => Err(err),
-            Err(KernelMountError::Store(err)) => {
-                unreachable!("in-memory store initialization is infallible: {err}")
-            }
-        }
+        Self::mount_with_store(app, config, store)
     }
 }
 
@@ -113,12 +107,32 @@ impl<A: KernelApp, St: KernelStore> AgentKernel<A, St> {
         recovery::open_with_store_impl(app, config, store)
     }
 
+    pub(super) fn validate_action_descriptors(
+        app: &A,
+        config: &KernelConfig,
+    ) -> Result<(), KernelMountError> {
+        for desc in app.actions() {
+            if !desc.audit
+                && config
+                    .policy
+                    .requires_approval_for_action(&desc.name, desc.risk)
+            {
+                return Err(KernelMountError::InvalidActionDescriptor {
+                    action: desc.name,
+                    reason: "actions requiring approval cannot disable audit".to_string(),
+                });
+            }
+        }
+        Ok(())
+    }
+
     pub(super) fn mount_fresh_internal(
         app: A,
         config: KernelConfig,
         mut store: St,
         state_snapshot_capture: Option<StateSnapshotCaptureFn<A>>,
     ) -> Result<Self, KernelMountError> {
+        Self::validate_action_descriptors(&app, &config)?;
         let metadata = app.metadata();
         let semantic_tree = app.project_semantic_tree()?;
         let app_state = match state_snapshot_capture {

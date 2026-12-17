@@ -14,6 +14,7 @@ pub(super) fn open_with_store_impl<A: KernelApp, St: KernelStore>(
     config: KernelConfig,
     store: St,
 ) -> Result<AgentKernel<A, St>, KernelMountError> {
+    AgentKernel::<A, St>::validate_action_descriptors(&app, &config)?;
     let Some(meta) = store.load_metadata()? else {
         return AgentKernel::mount_fresh_internal(app, config, store, None);
     };
@@ -26,6 +27,7 @@ pub(super) fn open_with_snapshotable_store_impl<A: SnapshotableKernelApp, St: Ke
     config: KernelConfig,
     store: St,
 ) -> Result<AgentKernel<A, St>, KernelMountError> {
+    AgentKernel::<A, St>::validate_action_descriptors(&app, &config)?;
     let capture: StateSnapshotCaptureFn<A> = A::capture_state_snapshot;
     let Some(meta) = store.load_metadata()? else {
         return AgentKernel::mount_fresh_internal(app, config, store, Some(capture));
