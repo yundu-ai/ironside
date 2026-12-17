@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Ironside WebAssembly Demo</title>
+    <style>
+      html, body { margin: 0; height: 100%; background: #0f172a; }
+      #ironside-canvas { display: block; width: 100vw; height: 100vh; outline: none; }
+    </style>
+  </head>
+  <body>
+    <canvas id="ironside-canvas" tabindex="0"></canvas>
+    <script type="module">
+      import init, { register_font_bytes, start_web_demo } from "./pkg/web_demo.js";
+
+      // Download an OFL-licensed subset CJK font on demand at runtime (never committed to git).
+      const OFL_CJK_FONT_URL =
+        "https://cdn.jsdelivr.net/gh/notofonts/noto-cjk@main/Sans/SubsetOTF/SC/NotoSansSC-Regular.otf";
+
+      async function main() {
+        await init();
+        start_web_demo("ironside-canvas");
+
+        try {
+          const resp = await fetch(OFL_CJK_FONT_URL);
+          if (resp.ok) {
+            const bytes = new Uint8Array(await resp.arrayBuffer());
+            register_font_bytes(bytes);
+          }
+        } catch (err) {
+          console.warn("Optional OFL CJK font download failed:", err);
+        }
+      }
+
+      main();
+    </script>
+  </body>
+</html>
