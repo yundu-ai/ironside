@@ -9,7 +9,9 @@ use ironside_engine::runtime::{
     PointerButton, PointerEventKind, PointerType, ScrollDelta,
 };
 use ironside_kernel::KernelSubscription;
-use ironside_platform::{WindowConfig, map_winit_modifiers, map_winit_mouse_button};
+use ironside_platform::{
+    WindowConfig, WinitWindowController, map_winit_modifiers, map_winit_mouse_button,
+};
 use ironside_render_gpu::GpuRenderer;
 use ironside_widget::semantic_surface::KernelSurfaceSync;
 use winit::application::ApplicationHandler;
@@ -18,19 +20,14 @@ use winit::event::{ElementState, Ime, MouseScrollDelta, WindowEvent};
 use winit::event_loop::{ActiveEventLoop, ControlFlow, EventLoop};
 use winit::window::{Window, WindowId};
 
+use super::extensions::{DesktopEventProxy, DesktopWakeEvent, HostExtensionHooks, map_cursor_icon};
 use super::{DesktopApp, map_winit_key_event, sanitize_scale};
-
-/// User event used to wake the desktop event loop from background threads.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum DesktopWakeEvent {
-    KernelChanged,
-}
 
 pub struct WinitHost;
 
 impl WinitHost {
     pub fn run<C: Component>(config: WindowConfig, root: C) -> std::result::Result<(), Error> {
-        Self::run_internal(config, root, None)
+        Self::run_with_extensions::<C, ()>(config, root, None, HostExtensionHooks::default())
     }
 
     /// Runs the desktop GPU window with `EventLoopProxy` wakeups bound to external `AgentKernel`
@@ -40,23 +37,29 @@ impl WinitHost {
         root: C,
         sync: KernelSurfaceSync,
     ) -> std::result::Result<(), Error> {
-        Self::run_internal(config, root, Some(sync))
+        Self::run_with_extensions::<C, ()>(config, root, Some(sync), HostExtensionHooks::default())
     }
 
-    fn run_internal<C: Component>(
+    /// Runs the desktop GPU window with custom event injection, raw window handles, and window
+    /// control hooks (issue 27).
+    pub fn run_with_extensions<C: Component, E: Send + 'static>(
         config: WindowConfig,
         root: C,
         sync: Option<KernelSurfaceSync>,
+        hooks: HostExtensionHooks<E>,
     ) -> std::result::Result<(), Error> {
-        let event_loop = EventLoop::<DesktopWakeEvent>::with_user_event()
+        let event_loop = EventLoop::<DesktopWakeEvent<E>>::with_user_event()
             .build()
             .map_err(|err| Error::PlatformError(format!("failed to create event loop: {err}")))?;
         event_loop.set_control_flow(ControlFlow::Wait);
 
+        let proxy = DesktopEventProxy {
+            proxy: event_loop.create_proxy(),
+        };
         let _kernel_sub: Option<KernelSubscription> = sync.as_ref().map(|handle| {
-            let proxy = event_loop.create_proxy();
+            let wake = proxy.clone();
             handle.bind_wakeup(move |_change| {
-                let _ = proxy.send_event(DesktopWakeEvent::KernelChanged);
+                let _ = wake.wake_kernel();
             })
         });
 
@@ -64,7 +67,10 @@ impl WinitHost {
             config,
             pending_root: Some(Box::new(root)),
             sync,
+            proxy,
+            hooks,
             window: None,
+            controller: None,
             renderer: None,
             app: None,
             cursor_pos: (0.0, 0.0),
@@ -85,11 +91,14 @@ impl WinitHost {
     }
 }
 
-struct WinitRunner {
+struct WinitRunner<E: Send + 'static> {
     config: WindowConfig,
     pending_root: Option<Box<dyn Component>>,
     sync: Option<KernelSurfaceSync>,
+    proxy: DesktopEventProxy<E>,
+    hooks: HostExtensionHooks<E>,
     window: Option<Arc<Window>>,
+    controller: Option<WinitWindowController>,
     renderer: Option<GpuRenderer>,
     app: Option<DesktopApp>,
     cursor_pos: (f64, f64),
@@ -99,7 +108,7 @@ struct WinitRunner {
     startup_error: Option<Error>,
 }
 
-impl WinitRunner {
+impl<E: Send + 'static> WinitRunner<E> {
     fn sync_ime(&self) {
         let (Some(app), Some(window)) = (self.app.as_ref(), self.window.as_ref()) else {
             return;
@@ -143,7 +152,7 @@ impl Component for BoxedRoot {
     }
 }
 
-impl ApplicationHandler<DesktopWakeEvent> for WinitRunner {
+impl<E: Send + 'static> ApplicationHandler<DesktopWakeEvent<E>> for WinitRunner<E> {
     fn resumed(&mut self, event_loop: &ActiveEventLoop) {
         if self.window.is_some() {
             return;
@@ -188,19 +197,38 @@ impl ApplicationHandler<DesktopWakeEvent> for WinitRunner {
             app.focus_next();
             self.app = Some(app);
         }
+        let controller = WinitWindowController::new(Arc::clone(&window));
+        if let Some(hook) = self.hooks.on_window_ready.as_mut() {
+            hook(&controller, self.proxy.clone());
+        }
         window.request_redraw();
         self.renderer = Some(renderer);
+        self.controller = Some(controller);
         self.window = Some(window);
     }
 
-    fn user_event(&mut self, _event_loop: &ActiveEventLoop, event: DesktopWakeEvent) {
-        if event == DesktopWakeEvent::KernelChanged
-            && let (Some(sync), Some(app), Some(window)) =
-                (self.sync.as_ref(), self.app.as_mut(), self.window.as_ref())
-            && sync.sync_if_dirty()
-            && app.flush_external_updates()
-        {
-            window.request_redraw();
+    fn user_event(&mut self, _event_loop: &ActiveEventLoop, event: DesktopWakeEvent<E>) {
+        match event {
+            DesktopWakeEvent::KernelChanged => {
+                if let (Some(sync), Some(app), Some(window)) =
+                    (self.sync.as_ref(), self.app.as_mut(), self.window.as_ref())
+                    && sync.sync_if_dirty()
+                    && app.flush_external_updates()
+                {
+                    window.request_redraw();
+                }
+            }
+            DesktopWakeEvent::Custom(custom) => {
+                if let (Some(hook), Some(controller), Some(app), Some(window)) = (
+                    self.hooks.on_custom_event.as_mut(),
+                    self.controller.as_ref(),
+                    self.app.as_mut(),
+                    self.window.as_ref(),
+                ) && hook(custom, controller, app)
+                {
+                    window.request_redraw();
+                }
+            }
         }
     }
 
@@ -443,20 +471,5 @@ impl ApplicationHandler<DesktopWakeEvent> for WinitRunner {
             window.request_redraw();
         }
         self.sync_control_flow(event_loop);
-    }
-}
-
-fn map_cursor_icon(shape: ironside_core::style::CursorShape) -> winit::window::CursorIcon {
-    use ironside_core::style::CursorShape;
-    use winit::window::CursorIcon;
-    match shape {
-        CursorShape::Default => CursorIcon::Default,
-        CursorShape::Pointer => CursorIcon::Pointer,
-        CursorShape::Text => CursorIcon::Text,
-        CursorShape::ColResize => CursorIcon::ColResize,
-        CursorShape::RowResize => CursorIcon::RowResize,
-        CursorShape::NotAllowed => CursorIcon::NotAllowed,
-        CursorShape::Grab => CursorIcon::Grab,
-        CursorShape::Grabbing => CursorIcon::Grabbing,
     }
 }

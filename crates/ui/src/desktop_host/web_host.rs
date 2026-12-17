@@ -15,7 +15,10 @@ use ironside_engine::runtime::{
 use ironside_platform::web::{
     WebClipboard, WebUnsupportedCapability, ensure_canvas, performance_now, unsupported_error,
 };
-use ironside_platform::{WindowConfig, map_winit_modifiers, map_winit_mouse_button};
+use ironside_platform::{
+    TaskbarProgressState, WebWindowController, WindowConfig, WindowControlError, WindowController,
+    map_winit_modifiers, map_winit_mouse_button,
+};
 use ironside_render_gpu::GpuRenderer;
 use winit::application::ApplicationHandler;
 use winit::event::{ElementState, MouseScrollDelta, WindowEvent};
@@ -83,6 +86,19 @@ impl WebHost {
 
     pub fn set_native_menu() -> Result<(), Error> {
         Err(unsupported_error(WebUnsupportedCapability::NativeMenu))
+    }
+
+    pub fn window_controller() -> WebWindowController {
+        WebWindowController
+    }
+
+    pub fn set_taskbar_progress(state: TaskbarProgressState) -> Result<(), WindowControlError> {
+        WebWindowController.set_taskbar_progress(state)
+    }
+
+    pub fn raw_window_handle()
+    -> Result<ironside_platform::raw_window_handle::RawWindowHandle, WindowControlError> {
+        WebWindowController.raw_window_handle()
     }
 }
 

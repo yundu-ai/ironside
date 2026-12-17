@@ -3,6 +3,8 @@
 //! Per ADR-0010, the host owns the `winit` window and surface while `GpuRenderer` only consumes
 //! `RenderScene`.
 
+#[cfg(not(target_arch = "wasm32"))]
+mod extensions;
 #[cfg(all(target_arch = "wasm32", target_os = "unknown"))]
 mod web_host;
 pub mod window_registry;
@@ -27,11 +29,17 @@ use ironside_render_gpu::CosmicTextMeasurer;
 use winit::event::{ElementState, KeyEvent};
 use winit::keyboard::{Key as WinitKey, NamedKey};
 
+#[cfg(not(target_arch = "wasm32"))]
+pub use extensions::{DesktopEventProxy, DesktopWakeEvent, HostExtensionHooks};
+pub use ironside_platform::{
+    TaskbarProgressState, WebWindowController, WindowControlError, WindowController,
+    WinitWindowController,
+};
 #[cfg(all(target_arch = "wasm32", target_os = "unknown"))]
 pub use web_host::{WebHost, WebWakeEvent};
 pub use window_registry::{CloseAction, WindowEntry, WindowRegistry, WindowRegistryError};
 #[cfg(not(target_arch = "wasm32"))]
-pub use winit_host::{DesktopWakeEvent, WinitHost};
+pub use winit_host::WinitHost;
 
 /// Windowless on-demand redraw coordinator bridging `Runtime`, `LayoutTree`, and `SceneBuilder`.
 ///

@@ -6,12 +6,18 @@ pub mod drop;
 pub mod native_island;
 #[cfg(all(target_arch = "wasm32", target_os = "unknown"))]
 pub mod web;
+pub mod window_control;
 
 use std::path::PathBuf;
 
 use ironside_core::types::Error;
 
 pub use drop::{NativeDropBackend, classify_dropped_text, decode_uri_list};
+pub use raw_window_handle;
+pub use window_control::{
+    TaskbarProgressState, WebWindowController, WindowControlError, WindowController,
+    WinitWindowController,
+};
 
 pub use native_island::{
     DesktopNativeViewHost, FallbackNativeViewHost, LinuxDisplayServer, MockNativeViewHost,
