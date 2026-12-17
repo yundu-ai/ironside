@@ -4,7 +4,7 @@
 
 **Blocked by:** `02: Windows Win32 真实 EDIT 子窗口宿主与跨平台离线状态机`, `03: Linux X11 真实子窗口宿主（纯 Rust x11rb）与 Wayland 显式降级契约`
 
-**Status:** ready-for-agent
+**Status:** done
 
 ## 模块与接口设计
 
@@ -29,10 +29,10 @@
 
 ## 验收清单
 
-- [ ] `crates/platform/src/native_island/desktop.rs` 完成且 ≤ 500 行，高层应用侧零 `#[cfg(target_os)]` 与零 `unsafe`
-- [ ] `crates/ui/examples/native-island.rs` 完成且 ≤ 500 行，覆盖双向同步、快捷键独占、`ScaleFactorChanged`、Wayland GPU 回退与 `islands → gpu → window` 安全销毁顺序
-- [ ] `crates/ui/examples/native-island-macos.rs` 兼容且退出顺序已修正
-- [ ] `cargo build -p ironside-ui --examples --locked` 通过，三目标 `cargo clippy --workspace --all-targets --locked -- -D warnings` 0 告警
+- [x] `crates/platform/src/native_island/desktop.rs` 完成且 ≤ 500 行，高层应用侧零 `#[cfg(target_os)]` 与零 `unsafe`
+- [x] `crates/ui/examples/native-island.rs` 完成且 ≤ 500 行，覆盖双向同步、快捷键独占、`ScaleFactorChanged`、Wayland GPU 回退与 `islands → gpu → window` 安全销毁顺序
+- [x] `crates/ui/examples/native-island-macos.rs` 兼容且退出顺序已修正
+- [x] `cargo build -p ironside-ui --examples --locked` 通过，三目标 `cargo clippy --workspace --all-targets --locked -- -D warnings` 0 告警
 
 ## 实现与验证步骤
 

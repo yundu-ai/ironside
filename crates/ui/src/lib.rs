@@ -14,22 +14,28 @@ pub use app_controller::{AppController, AppLifecycleState, RedrawCallback, Touch
 pub use application::{Application, ApplicationStep};
 pub use desktop_host::{CloseAction, DesktopApp, WindowEntry, WindowRegistry, WindowRegistryError};
 #[cfg(not(target_arch = "wasm32"))]
-pub use desktop_host::{DesktopWakeEvent, WinitHost};
+pub use desktop_host::{DesktopEventProxy, DesktopWakeEvent, HostExtensionHooks, WinitHost};
 #[cfg(all(target_arch = "wasm32", target_os = "unknown"))]
 pub use desktop_host::{WebHost, WebWakeEvent};
 pub use ironside_render_gpu::{
-    CosmicTextMeasurer, GpuRenderer, HeadlessFrame, SurfaceLifecycle, SurfaceState,
+    CosmicTextMeasurer, GpuRenderer, HeadlessFrame, SharedFontRegistry, SurfaceLifecycle,
+    SurfaceState,
 };
 pub use ironside_widget::semantic_surface::{
-    KernelSurface, KernelSurfaceSync, SemanticRenderMetrics, SemanticViewContext,
-    ViewOverrideRegistry,
+    A11yActionError, A11yActionResult, A11yDispatchError, A11yDispatchResult, KernelSurface,
+    KernelSurfaceSync, SemanticA11yDispatcher, SemanticA11yProjector, SemanticRenderMetrics,
+    SemanticViewContext, ViewOverrideRegistry,
 };
 pub use ironside_widget::surface_app::{
     WidgetActionCommand, WidgetSurfaceApp, WidgetSurfaceBridge, WidgetSurfaceQueue,
 };
 pub use plugin_bridge::KernelPluginBridge;
 
-pub use ironside_core::a11y::{AccessibilityTree, AccessibleNode, Role, State};
+pub use ironside_core::a11y::{
+    A11yActionKind, A11yActionPayload, A11yActionRequestDto, A11yNodeDto, A11yNodeId,
+    A11ySnapshotDto, A11yTreeUpdateDto, AccessibilityTree, AccessibilityTreeUpdate, AccessibleNode,
+    LiveAnnouncement, Role, State,
+};
 pub use ironside_core::agent::{
     ActionDescriptor, ActionError, ActionOutcome, ActionRequest, ActionRisk, Actor, ActorKind,
     Revision, TraceContext,
@@ -66,11 +72,16 @@ pub use ironside_engine::runtime::{
     WheelEvent, WidgetChanges, WindowEvent,
 };
 pub use ironside_kernel::{AgentKernel, KernelApp, KernelAppMetadata};
+#[cfg(feature = "a11y-accesskit")]
 pub use ironside_platform::{
-    Event as PlatformEvent, InputEvent, KeyboardEvent as PlatformKeyboardEvent, LifecycleEvent,
-    MockNativeViewHost, Modifiers, NativeHostCall, NativeIslandManager, NativeTextInputState,
-    NativeViewHost, PlatformFileDrop, PlatformHost, PlatformImeEvent,
-    PointerEvent as PlatformPointerEvent, WindowConfig, WindowEvent as PlatformWindowEvent,
+    AccessKitAdapterEvent, WinitAccessKitAdapter, from_accesskit_action, to_accesskit_update,
+};
+pub use ironside_platform::{
+    AccessibilityHost, Event as PlatformEvent, InputEvent, KeyboardEvent as PlatformKeyboardEvent,
+    LifecycleEvent, MockAccessibilityHost, MockNativeViewHost, Modifiers, NativeHostCall,
+    NativeIslandManager, NativeTextInputState, NativeViewHost, PlatformFileDrop, PlatformHost,
+    PlatformImeEvent, PointerEvent as PlatformPointerEvent, WindowConfig,
+    WindowEvent as PlatformWindowEvent,
 };
 pub use ironside_plugins::api::{ExtensionPointId, PluginId, PluginMetadata, PluginVersion};
 pub use ironside_protocol as protocol;

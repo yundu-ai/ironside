@@ -1,6 +1,7 @@
 //! View context, override registry, and main-thread synchronization handle for `KernelSurface`.
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::cell::RefCell;
+use std::collections::{BTreeMap, HashSet};
 use std::rc::Rc;
 use std::sync::{
     Arc,
@@ -9,7 +10,7 @@ use std::sync::{
 
 use ironside_core::agent::{
     ActionError, ActionRequest, Actor, ApprovalDecision, ApprovalId, ApprovalRecord,
-    DispatchOutcome, Revision,
+    DispatchOutcome, EditLease, Revision,
 };
 use ironside_core::component::WidgetNode;
 use ironside_core::semantic::{MediaCapabilityMatrix, SemanticKey, SemanticNode};
@@ -70,6 +71,7 @@ pub struct SemanticViewContext {
     focused_key: Signal<Option<SemanticKey>>,
     last_notice: Signal<Option<String>>,
     overrides: Rc<ViewOverrideRegistry>,
+    local_lease_holders: Rc<RefCell<BTreeMap<SemanticKey, Actor>>>,
 }
 
 impl SemanticViewContext {
@@ -94,6 +96,7 @@ impl SemanticViewContext {
             focused_key: signal(None),
             last_notice: signal(None),
             overrides: Rc::new(overrides),
+            local_lease_holders: Rc::new(RefCell::new(BTreeMap::new())),
         }
     }
 
@@ -197,12 +200,35 @@ impl SemanticViewContext {
 
     /// Acquires or renews an `EditLease` for `key`, marks it focused, and syncs the local snapshot.
     pub fn acquire_or_renew_lease(&self, key: &SemanticKey) {
-        let _ = self
+        let _ = self.acquire_or_renew_lease_as(key, &self.actor);
+    }
+
+    /// Acquires or renews an `EditLease` for `key` on behalf of a local surface actor (such as
+    /// the accessibility dispatcher), cleanly handing over any lease held by another actor on the
+    /// same local surface while preserving `LeaseConflict` against external agents.
+    pub(super) fn acquire_or_renew_lease_as(
+        &self,
+        key: &SemanticKey,
+        actor: &Actor,
+    ) -> Result<EditLease, ActionError> {
+        let prev_local = self.local_lease_holders.borrow().get(key).cloned();
+        if let Some(prev) = prev_local
+            && &prev != actor
+        {
+            let _ = self.kernel.release_edit_lease(key.clone(), prev).wait();
+        }
+        let result = self
             .kernel
-            .acquire_edit_lease(key.clone(), self.actor.clone(), self.lease_ttl_ticks)
+            .acquire_edit_lease(key.clone(), actor.clone(), self.lease_ttl_ticks)
             .wait();
-        self.focused_key.set(Some(key.clone()));
+        if result.is_ok() {
+            self.local_lease_holders
+                .borrow_mut()
+                .insert(key.clone(), actor.clone());
+            self.focused_key.set(Some(key.clone()));
+        }
         let _ = self.sync_from_kernel();
+        result
     }
 
     /// Releases the actor's `EditLease` for `key`, clears focus if it matches, and syncs the local
@@ -212,38 +238,77 @@ impl SemanticViewContext {
             .kernel
             .release_edit_lease(key.clone(), self.actor.clone())
             .wait();
+        if let Some(local_holder) = self.local_lease_holders.borrow_mut().remove(key)
+            && local_holder != self.actor
+        {
+            let _ = self
+                .kernel
+                .release_edit_lease(key.clone(), local_holder)
+                .wait();
+        }
         if self.focused_key.get().as_ref() == Some(key) {
             self.focused_key.set(None);
         }
         let _ = self.sync_from_kernel();
     }
 
-    /// Releases all active `EditLease` entries held by the attached actor, clears `focused_key`,
-    /// and syncs the local snapshot. Returns the number of leases actually released.
+    /// Releases a specific local actor's `EditLease` for `key` and syncs the local snapshot.
+    pub(super) fn release_lease_as(&self, key: &SemanticKey, actor: &Actor) -> bool {
+        let released = self
+            .kernel
+            .release_edit_lease(key.clone(), actor.clone())
+            .wait();
+        let mut holders = self.local_lease_holders.borrow_mut();
+        if holders.get(key) == Some(actor) {
+            holders.remove(key);
+        }
+        drop(holders);
+        if self.focused_key.get().as_ref() == Some(key) {
+            self.focused_key.set(None);
+        }
+        let _ = self.sync_from_kernel();
+        released
+    }
+
+    /// Releases all active `EditLease` entries held by the attached actor (and any local surface
+    /// assistive actor), clears `focused_key`, and syncs the local snapshot. Returns the number of
+    /// leases actually released.
     pub fn release_active_leases(&self) -> usize {
-        let mut targets = BTreeSet::new();
+        let mut targets: HashSet<(SemanticKey, Actor)> = HashSet::new();
         if let Some(focused) = self.focused_key.get() {
-            targets.insert(focused);
+            targets.insert((focused, self.actor.clone()));
+        }
+        let local_entries = std::mem::take(&mut *self.local_lease_holders.borrow_mut());
+        for (key, holder) in local_entries {
+            targets.insert((key, holder));
         }
         let latest = self.kernel.snapshot().wait();
         for lease in latest.active_leases {
             if lease.holder == self.actor {
-                targets.insert(lease.target);
+                targets.insert((lease.target, self.actor.clone()));
             }
         }
         let mut released = 0;
-        for key in targets {
-            if self
-                .kernel
-                .release_edit_lease(key, self.actor.clone())
-                .wait()
-            {
+        for (key, holder) in targets {
+            if self.kernel.release_edit_lease(key, holder).wait() {
                 released += 1;
             }
         }
         self.focused_key.set(None);
         let _ = self.sync_from_kernel();
         released
+    }
+
+    pub(super) fn drafts_snapshot(&self) -> BTreeMap<SemanticKey, String> {
+        self.drafts.get()
+    }
+
+    pub(super) fn set_focused_key(&self, key: Option<SemanticKey>) {
+        self.focused_key.set(key);
+    }
+
+    pub(super) fn set_last_notice(&self, notice: Option<String>) {
+        self.last_notice.set(notice);
     }
 
     pub fn draft_for(&self, key: &SemanticKey, fallback: &str) -> String {
@@ -298,7 +363,6 @@ impl KernelSurfaceSync {
         Self { ctx, dirty }
     }
 
-    #[cfg(test)]
     pub(super) fn view_context(&self) -> &SemanticViewContext {
         &self.ctx
     }
@@ -309,6 +373,14 @@ impl KernelSurfaceSync {
 
     pub fn actor(&self) -> &Actor {
         self.ctx.actor()
+    }
+
+    pub fn snapshot(&self) -> KernelSnapshot {
+        self.ctx.snapshot()
+    }
+
+    pub fn last_notice(&self) -> Option<String> {
+        self.ctx.last_notice()
     }
 
     pub fn focused_key(&self) -> Option<SemanticKey> {

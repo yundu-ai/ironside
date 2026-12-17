@@ -4,11 +4,11 @@
 
 **Blocked by:** `04: DesktopHost、WinitHost 生命周期接入与 AppController 移动端钩子`
 
-**Status:** ready-for-agent
+**Status:** done
 
 ## 实现范围
 
-- [ ] 新增离线端到端集成测试 `crates/ui/tests/a11y_bridge_e2e.rs`（严格 ≤ 500 行，按需拆分辅助模块），覆盖以下三条完整测试 Seam：
+- [x] 新增离线端到端集成测试 `crates/ui/tests/a11y_bridge_e2e.rs`（严格 ≤ 500 行，按需拆分辅助模块），覆盖以下三条完整测试 Seam：
   - **Seam ① — 8 大语义族全量投影、真实布局几何与 AccessKit 结构完整性**：
     - 构造包含全部 8 大语义族、带活跃 WebVTT 字幕的 **MediaTrack** 音视频节点、含标题/描述/具名图元的 **VectorGraphic** 以及挂起 **Approval** 面板的 **KernelApp**
     - 经 `KernelSurface` → `DesktopApp`（真实 Taffy `LayoutTree` + `CosmicTextMeasurer`）产出带非零 **Computed Geometry** 的 `AccessibilityTree` 与 `AccessibilityTreeUpdate`
@@ -20,7 +20,7 @@
     - 通过 `MockAccessibilityHost` + `DesktopApp`（及 `AppController` 移动端钩子）按序回放读屏操作：`Focus("todo/input")` → 验证内核持有 **EditLease** 且并发 AI Agent 写冲突返回 `LeaseConflict` → `SetValue("买牛奶")` 写入草稿 → `Click("todo/input")` 触发 `todo.add` → `Click("todo/list/item:1/toggle")` 触发 `todo.toggle` → AI Agent 触发高风险 `todo.delete` 挂起后回放 `Click("_ironside/approvals/approval:1/approve")` 完成审批裁决
     - 在 `#[cfg(feature = "a11y-accesskit")]` 下额外经 `accesskit::ActionRequest` → `from_accesskit_action` → `DesktopApp::dispatch_a11y_action` 跑通真实 AccessKit 请求解码闭环
     - 断言每步操作均单调推进 **Revision**、最终状态与 **Semantic Tree** 一致，且 **Action Log** 精确记录人类 **Actor**（`Actor::human("local-user").with_session("a11y")`）与审批裁决审计条目
-- [ ] 在 `crates/protocol/tests/semantic_and_schema_contracts.rs` 补齐真实运行时导出 `A11ySnapshotDto` / `A11yTreeUpdateDto` / `A11yActionRequestDto` 的 JSON Schema Draft 2020-12 双向校验回归
+- [x] 在 `crates/protocol/tests/semantic_and_schema_contracts.rs` 补齐真实运行时导出 `A11ySnapshotDto` / `A11yTreeUpdateDto` / `A11yActionRequestDto` 的 JSON Schema Draft 2020-12 双向校验回归
 
 ## 架构边界与关键文件
 
@@ -31,16 +31,16 @@
 
 ## 验收与测试标准
 
-- [ ] 三条离线测试 Seam 在 `cargo test --workspace --locked` 与 `cargo test --workspace --features ironside-ui/a11y-accesskit --locked` 下全部稳定通过（连续运行无偶发波动）
-- [ ] 核验全仓 `crates/*/src/**/*.rs` 所有新增与修改生产源文件严格 ≤ 500 行，无 `#[path = "..."]`，无第 4 层横向依赖或跨层反向依赖
+- [x] 三条离线测试 Seam 在 `cargo test --workspace --locked` 与 `cargo test --workspace --features ironside-ui/a11y-accesskit --locked` 下全部稳定通过（连续运行无偶发波动）
+- [x] 核验全仓 `crates/*/src/**/*.rs` 所有新增与修改生产源文件严格 ≤ 500 行，无 `#[path = "..."]`，无第 4 层横向依赖或跨层反向依赖
 
 ## 门禁清单
 
-- [ ] `cargo fmt --all -- --check`
-- [ ] `cargo clippy --workspace --all-targets --locked -- -D warnings`
-- [ ] `cargo clippy --workspace --all-targets --features ironside-ui/a11y-accesskit --locked -- -D warnings`
-- [ ] `cargo clippy --workspace --all-targets --features ironside-ui/a11y-accesskit --locked --target x86_64-unknown-linux-gnu -- -D warnings`
-- [ ] `cargo clippy --workspace --all-targets --features ironside-ui/a11y-accesskit --locked --target x86_64-pc-windows-msvc -- -D warnings`
-- [ ] `cargo test --workspace --locked`、`cargo test --workspace --features ironside-ui/a11y-accesskit --locked`、`cargo build -p ironside-ui --examples --locked` 与 `--features a11y-accesskit` 示例构建全部通过
+- [x] `cargo fmt --all -- --check`
+- [x] `cargo clippy --workspace --all-targets --locked -- -D warnings`
+- [x] `cargo clippy --workspace --all-targets --features ironside-ui/a11y-accesskit --locked -- -D warnings`
+- [x] `cargo clippy --workspace --all-targets --features ironside-ui/a11y-accesskit --locked --target x86_64-unknown-linux-gnu -- -D warnings`
+- [x] `cargo clippy --workspace --all-targets --features ironside-ui/a11y-accesskit --locked --target x86_64-pc-windows-msvc -- -D warnings`
+- [x] `cargo test --workspace --locked`、`cargo test --workspace --features ironside-ui/a11y-accesskit --locked`、`cargo build -p ironside-ui --examples --locked` 与 `--features a11y-accesskit` 示例构建全部通过
 
 ## Comments

@@ -2,6 +2,7 @@
 //!
 //! Window and surface ownership stay inside the platform host (ADR-0010).
 
+pub mod a11y;
 pub mod drop;
 pub mod native_island;
 #[cfg(all(target_arch = "wasm32", target_os = "unknown"))]
@@ -12,6 +13,11 @@ use std::path::PathBuf;
 
 use ironside_core::types::Error;
 
+#[cfg(feature = "a11y-accesskit")]
+pub use a11y::{
+    AccessKitAdapterEvent, WinitAccessKitAdapter, from_accesskit_action, to_accesskit_update,
+};
+pub use a11y::{AccessibilityHost, MockAccessibilityHost};
 pub use drop::{NativeDropBackend, classify_dropped_text, decode_uri_list};
 pub use raw_window_handle;
 pub use window_control::{

@@ -8,7 +8,13 @@ repository.workspace = true
 rust-version.workspace = true
 readme = "README.md"
 
+[features]
+default = []
+a11y-accesskit = ["dep:accesskit", "dep:accesskit_winit"]
+
 [dependencies]
+accesskit = { version = "=0.25.0", optional = true }
+accesskit_winit = { version = "=0.34.0", optional = true, default-features = false, features = ["accesskit_unix", "async-io", "rwh_06"] }
 ironside-core.workspace = true
 raw-window-handle = "0.6"
 winit.workspace = true

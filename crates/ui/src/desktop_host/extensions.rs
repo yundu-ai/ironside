@@ -3,18 +3,29 @@
 use ironside_core::style::CursorShape;
 use ironside_core::types::Error;
 use ironside_platform::WinitWindowController;
+#[cfg(feature = "a11y-accesskit")]
+use ironside_platform::a11y::accesskit_winit;
 use winit::event_loop::EventLoopProxy;
 use winit::window::CursorIcon;
 
 use super::DesktopApp;
 
-/// User event used to wake the desktop event loop from background threads or host extensions
-/// (tray icon clicks, native menu commands, external IPC).
-#[derive(Debug, Clone, PartialEq, Eq)]
+/// User event used to wake the desktop event loop from background threads, AccessKit handlers, or
+/// host extensions (tray icon clicks, native menu commands, external IPC).
+#[derive(Debug)]
 pub enum DesktopWakeEvent<E = ()> {
     KernelChanged,
     UiTasksPending,
     Custom(E),
+    #[cfg(feature = "a11y-accesskit")]
+    AccessKit(accesskit_winit::Event),
+}
+
+#[cfg(feature = "a11y-accesskit")]
+impl<E> From<accesskit_winit::Event> for DesktopWakeEvent<E> {
+    fn from(event: accesskit_winit::Event) -> Self {
+        Self::AccessKit(event)
+    }
 }
 
 /// Thread-safe handle injecting custom application events into the running `WinitHost` event loop.

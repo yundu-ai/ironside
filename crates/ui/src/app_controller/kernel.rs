@@ -5,13 +5,15 @@ use std::sync::{
     atomic::{AtomicBool, Ordering},
 };
 
+use ironside_core::a11y::{A11yActionRequestDto, A11ySnapshotDto, A11yTreeUpdateDto};
 use ironside_core::agent::{
     ActionError, Actor, ApprovalDecision, ApprovalId, ApprovalRecord, Revision,
 };
 use ironside_core::geometry::Size;
 use ironside_kernel::{ApprovalResolution, KernelHandle, KernelSubscription};
 use ironside_widget::semantic_surface::{
-    KernelSurface, KernelSurfaceSync, SemanticRenderMetrics, ViewOverrideRegistry,
+    A11yDispatchError, A11yDispatchResult, KernelSurface, KernelSurfaceSync, SemanticRenderMetrics,
+    ViewOverrideRegistry,
 };
 
 use crate::desktop_host::DesktopApp;
@@ -73,7 +75,7 @@ impl AppController {
     ) {
         self.cleanup_kernel_attachment();
         let (surface, sync) = KernelSurface::attach(kernel, actor, metrics, overrides);
-        let app = DesktopApp::new(surface, Size::new(360.0, 640.0), 1.0);
+        let app = DesktopApp::with_kernel_sync(surface, sync.clone(), Size::new(360.0, 640.0), 1.0);
         self.app = Some(app);
         self.touch_active = false;
         self.is_paused.store(false, Ordering::SeqCst);
@@ -222,6 +224,49 @@ impl AppController {
             app.flush_external_updates();
             app.request_redraw();
         }
+        result
+    }
+
+    /// Exports a platform-agnostic full accessibility snapshot DTO for mobile / HarmonyOS hosts.
+    pub fn export_a11y_snapshot(&self) -> Option<A11ySnapshotDto> {
+        self.app.as_ref().and_then(DesktopApp::a11y_snapshot)
+    }
+
+    /// Syncs any pending kernel updates and returns the minimal incremental accessibility tree
+    /// delta DTO (including live-region announcements), or `None` when nothing changed.
+    pub fn take_a11y_update(&mut self) -> Option<A11yTreeUpdateDto> {
+        let _ = self.sync_if_dirty();
+        self.app
+            .as_mut()
+            .and_then(|app| app.take_a11y_update(false))
+            .map(|update| A11yTreeUpdateDto::from(&update))
+    }
+
+    /// Routes an inbound assistive action request from a mobile or HarmonyOS host through
+    /// `AgentKernel` governance while in [`AppLifecycleState::Active`] or
+    /// [`AppLifecycleState::StartedNoSurface`].
+    pub fn dispatch_a11y_action(
+        &mut self,
+        request: A11yActionRequestDto,
+    ) -> Result<A11yDispatchResult, A11yDispatchError> {
+        if !matches!(
+            self.state,
+            AppLifecycleState::Active | AppLifecycleState::StartedNoSurface
+        ) {
+            return Err(A11yDispatchError::TargetNotFound {
+                target_id: request.target_id,
+                target_key: request.target_key,
+            });
+        }
+        let _ = self.sync_if_dirty();
+        let Some(app) = self.app.as_mut() else {
+            return Err(A11yDispatchError::TargetNotFound {
+                target_id: request.target_id,
+                target_key: request.target_key,
+            });
+        };
+        let result = app.dispatch_a11y_action(request);
+        self.wake_pending.store(false, Ordering::SeqCst);
         result
     }
 }

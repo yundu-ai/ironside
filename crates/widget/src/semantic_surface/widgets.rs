@@ -1,9 +1,10 @@
+use ironside_core::a11y::{APPROVALS_ROOT_KEY, approval_action_key, approval_item_key};
 use ironside_core::agent::{ApprovalDecision, ApprovalId, ApprovalRecord};
 use ironside_core::component::{
     BuildContext, Component, Event, EventPropagation, Key, PointerEventKind, WidgetNode,
 };
 use ironside_core::geometry::Insets;
-use ironside_core::semantic::{ActionBinding, SemanticNode};
+use ironside_core::semantic::{ActionBinding, SemanticKey, SemanticNode};
 use ironside_core::style::{
     Border, BorderStyle, Color, FlexAlign, FlexDirection, FlexLayout, LayoutMode, Overflow, Style,
 };
@@ -230,7 +231,7 @@ impl Component for SemanticTextInput {
     }
 }
 
-fn build_submit_params(binding: &ActionBinding, submitted: &str) -> Value {
+pub(super) fn build_submit_params(binding: &ActionBinding, submitted: &str) -> Value {
     let mut base = binding
         .default_params
         .clone()
@@ -287,7 +288,8 @@ impl Component for ApprovalPanel {
                         approve: true,
                         view_ctx: self.view_ctx.clone(),
                     },
-                ),
+                )
+                .with_semantic_key(approval_action_key(record.id, "approve")),
                 WidgetNode::keyed_component(
                     format!("reject-{}", record.id.value()),
                     ApprovalDecisionButton {
@@ -295,7 +297,8 @@ impl Component for ApprovalPanel {
                         approve: false,
                         view_ctx: self.view_ctx.clone(),
                     },
-                ),
+                )
+                .with_semantic_key(approval_action_key(record.id, "reject")),
             ])
             .with_style(Style {
                 layout: Some(LayoutMode::Flex(FlexLayout {
@@ -306,27 +309,32 @@ impl Component for ApprovalPanel {
                 })),
                 height: Some(m.row_height),
                 ..Style::empty()
-            });
+            })
+            .with_semantic_key(approval_item_key(record.id));
             rows.push(row);
         }
 
-        WidgetNode::container(rows).with_style(Style {
-            layout: Some(LayoutMode::Flex(FlexLayout {
-                direction: FlexDirection::Column,
-                main_align: FlexAlign::Start,
-                cross_align: FlexAlign::Stretch,
-                gap: m.gap,
-            })),
-            padding: Some(Insets::all(m.padding)),
-            background_color: Some(BG_APPROVAL_BANNER),
-            corner_radius: Some(m.corner_radius),
-            border: Some(Border {
-                width: 1.0,
-                color: BORDER_APPROVAL,
-                style: BorderStyle::Solid,
-            }),
-            ..Style::empty()
-        })
+        WidgetNode::container(rows)
+            .with_style(Style {
+                layout: Some(LayoutMode::Flex(FlexLayout {
+                    direction: FlexDirection::Column,
+                    main_align: FlexAlign::Start,
+                    cross_align: FlexAlign::Stretch,
+                    gap: m.gap,
+                })),
+                padding: Some(Insets::all(m.padding)),
+                background_color: Some(BG_APPROVAL_BANNER),
+                corner_radius: Some(m.corner_radius),
+                border: Some(Border {
+                    width: 1.0,
+                    color: BORDER_APPROVAL,
+                    style: BorderStyle::Solid,
+                }),
+                ..Style::empty()
+            })
+            .with_semantic_key(
+                SemanticKey::new(APPROVALS_ROOT_KEY).expect("valid synthetic approvals key"),
+            )
     }
 }
 

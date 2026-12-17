@@ -1,3 +1,4 @@
+use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::Instant;
 
@@ -9,6 +10,8 @@ use ironside_engine::runtime::{
     PointerButton, PointerEventKind, PointerType, ScrollDelta,
 };
 use ironside_kernel::KernelSubscription;
+#[cfg(feature = "a11y-accesskit")]
+use ironside_platform::{AccessKitAdapterEvent, WinitAccessKitAdapter, from_accesskit_action};
 use ironside_platform::{
     WindowConfig, WinitWindowController, map_winit_modifiers, map_winit_mouse_button,
 };
@@ -17,6 +20,8 @@ use ironside_widget::semantic_surface::KernelSurfaceSync;
 use winit::application::ApplicationHandler;
 use winit::dpi::{LogicalPosition, LogicalSize};
 use winit::event::{ElementState, Ime, MouseScrollDelta, WindowEvent};
+#[cfg(feature = "a11y-accesskit")]
+use winit::event_loop::EventLoopProxy;
 use winit::event_loop::{ActiveEventLoop, ControlFlow, EventLoop};
 use winit::window::{Window, WindowId};
 
@@ -31,7 +36,7 @@ impl WinitHost {
     }
 
     /// Runs the desktop GPU window with `EventLoopProxy` wakeups bound to external `AgentKernel`
-    /// updates.
+    /// updates and (when compiled with `a11y-accesskit`) native OS accessibility.
     pub fn run_with_kernel_sync<C: Component>(
         config: WindowConfig,
         root: C,
@@ -53,9 +58,13 @@ impl WinitHost {
             .map_err(|err| Error::PlatformError(format!("failed to create event loop: {err}")))?;
         event_loop.set_control_flow(ControlFlow::Wait);
 
+        let raw_proxy = event_loop.create_proxy();
         let proxy = DesktopEventProxy {
-            proxy: event_loop.create_proxy(),
+            proxy: raw_proxy.clone(),
         };
+        #[cfg(feature = "a11y-accesskit")]
+        let a11y_proxy = raw_proxy;
+
         let _kernel_sub: Option<KernelSubscription> = sync.as_ref().map(|handle| {
             let wake = proxy.clone();
             handle.bind_wakeup(move |_change| {
@@ -69,6 +78,10 @@ impl WinitHost {
             sync,
             proxy,
             hooks,
+            #[cfg(feature = "a11y-accesskit")]
+            a11y_proxy,
+            #[cfg(feature = "a11y-accesskit")]
+            a11y_adapter: None,
             window: None,
             controller: None,
             renderer: None,
@@ -97,6 +110,10 @@ struct WinitRunner<E: Send + 'static> {
     sync: Option<KernelSurfaceSync>,
     proxy: DesktopEventProxy<E>,
     hooks: HostExtensionHooks<E>,
+    #[cfg(feature = "a11y-accesskit")]
+    a11y_proxy: EventLoopProxy<DesktopWakeEvent<E>>,
+    #[cfg(feature = "a11y-accesskit")]
+    a11y_adapter: Option<WinitAccessKitAdapter>,
     window: Option<Arc<Window>>,
     controller: Option<WinitWindowController>,
     renderer: Option<GpuRenderer>,
@@ -131,6 +148,49 @@ impl<E: Send + 'static> WinitRunner<E> {
             event_loop.set_control_flow(ControlFlow::Wait);
         }
     }
+
+    fn sync_a11y_if_active(&mut self) {
+        #[cfg(feature = "a11y-accesskit")]
+        if let (Some(adapter), Some(app)) = (self.a11y_adapter.as_mut(), self.app.as_mut()) {
+            adapter.update_if_active(|| app.take_a11y_update(false));
+        }
+    }
+
+    fn dispatch_file_drop(&mut self, path: PathBuf, is_drop: bool) {
+        let handle = self.next_drop_handle;
+        self.next_drop_handle += 1;
+        let (Some(app), Some(window)) = (self.app.as_mut(), self.window.as_ref()) else {
+            return;
+        };
+        let name = path
+            .file_name()
+            .map(|s| s.to_string_lossy().into_owned())
+            .unwrap_or_default();
+        let pos = (
+            self.cursor_pos.0 as f32 / app.scale_factor(),
+            self.cursor_pos.1 as f32 / app.scale_factor(),
+        );
+        let payload = DropPayload::Files(vec![DroppedFile {
+            name,
+            path: Some(path),
+            size: None,
+            handle,
+        }]);
+        let kind = if is_drop {
+            ExternalDropKind::Drop {
+                payload,
+                position: pos,
+            }
+        } else {
+            ExternalDropKind::Hover {
+                payload,
+                position: pos,
+            }
+        };
+        if app.handle_external_drop(self.cursor_pos.0, self.cursor_pos.1, kind) {
+            window.request_redraw();
+        }
+    }
 }
 
 struct BoxedRoot(Box<dyn Component>);
@@ -157,13 +217,18 @@ impl<E: Send + 'static> ApplicationHandler<DesktopWakeEvent<E>> for WinitRunner<
         if self.window.is_some() {
             return;
         }
-        let attrs = Window::default_attributes()
+        #[allow(unused_mut)]
+        let mut attrs = Window::default_attributes()
             .with_title(self.config.title.clone())
             .with_inner_size(LogicalSize::new(
                 f64::from(self.config.width),
                 f64::from(self.config.height),
             ))
             .with_resizable(self.config.resizable);
+        #[cfg(feature = "a11y-accesskit")]
+        {
+            attrs = attrs.with_visible(false);
+        }
 
         let window = match event_loop.create_window(attrs) {
             Ok(w) => Arc::new(w),
@@ -193,7 +258,10 @@ impl<E: Send + 'static> ApplicationHandler<DesktopWakeEvent<E>> for WinitRunner<
         };
 
         if let Some(root) = self.pending_root.take() {
-            let mut app = DesktopApp::new(BoxedRoot(root), logical, scale);
+            let mut app = match self.sync.clone() {
+                Some(sync) => DesktopApp::with_kernel_sync(BoxedRoot(root), sync, logical, scale),
+                None => DesktopApp::new(BoxedRoot(root), logical, scale),
+            };
             let wake = self.proxy.clone();
             app.ui_proxy().set_wakeup(move || {
                 let _ = wake.wake_ui_tasks();
@@ -201,6 +269,17 @@ impl<E: Send + 'static> ApplicationHandler<DesktopWakeEvent<E>> for WinitRunner<
             app.focus_next();
             self.app = Some(app);
         }
+
+        #[cfg(feature = "a11y-accesskit")]
+        {
+            self.a11y_adapter = Some(WinitAccessKitAdapter::new(
+                event_loop,
+                &window,
+                self.a11y_proxy.clone(),
+            ));
+            window.set_visible(true);
+        }
+
         let controller = WinitWindowController::new(Arc::clone(&window));
         if let Some(hook) = self.hooks.on_window_ready.as_mut() {
             hook(&controller, self.proxy.clone());
@@ -214,12 +293,18 @@ impl<E: Send + 'static> ApplicationHandler<DesktopWakeEvent<E>> for WinitRunner<
     fn user_event(&mut self, _event_loop: &ActiveEventLoop, event: DesktopWakeEvent<E>) {
         match event {
             DesktopWakeEvent::KernelChanged => {
+                let mut changed = false;
                 if let (Some(sync), Some(app), Some(window)) =
                     (self.sync.as_ref(), self.app.as_mut(), self.window.as_ref())
                     && sync.sync_if_dirty()
-                    && app.flush_external_updates()
                 {
-                    window.request_redraw();
+                    changed = true;
+                    if app.flush_external_updates() {
+                        window.request_redraw();
+                    }
+                }
+                if changed {
+                    self.sync_a11y_if_active();
                 }
             }
             DesktopWakeEvent::UiTasksPending => {
@@ -240,6 +325,40 @@ impl<E: Send + 'static> ApplicationHandler<DesktopWakeEvent<E>> for WinitRunner<
                     window.request_redraw();
                 }
             }
+            #[cfg(feature = "a11y-accesskit")]
+            DesktopWakeEvent::AccessKit(ak_event) => {
+                let Some(adapter) = self.a11y_adapter.as_mut() else {
+                    return;
+                };
+                match adapter.handle_accesskit_event(ak_event) {
+                    AccessKitAdapterEvent::Activated => {
+                        if let Some(app) = self.app.as_mut() {
+                            adapter.update_if_active(|| app.take_a11y_update(true));
+                        }
+                    }
+                    AccessKitAdapterEvent::Deactivated => {
+                        if let Some(app) = self.app.as_mut() {
+                            app.reset_a11y_baseline();
+                        }
+                    }
+                    AccessKitAdapterEvent::Action(req) => {
+                        if let Some(app) = self.app.as_mut() {
+                            let tree = app.current_a11y_tree().cloned().or_else(|| app.a11y_tree());
+                            if let Some(tree) = tree
+                                && let Some(dto) = from_accesskit_action(&req, &tree)
+                            {
+                                let _ = app.dispatch_a11y_action(dto);
+                                if app.needs_redraw()
+                                    && let Some(window) = self.window.as_ref()
+                                {
+                                    window.request_redraw();
+                                }
+                                adapter.update_if_active(|| app.take_a11y_update(false));
+                            }
+                        }
+                    }
+                }
+            }
         }
     }
 
@@ -249,10 +368,13 @@ impl<E: Send + 'static> ApplicationHandler<DesktopWakeEvent<E>> for WinitRunner<
         _window_id: WindowId,
         event: WindowEvent,
     ) {
+        #[cfg(feature = "a11y-accesskit")]
+        if let (Some(adapter), Some(window)) = (self.a11y_adapter.as_mut(), self.window.as_ref()) {
+            adapter.process_window_event(window, &event);
+        }
+
         match event {
-            WindowEvent::CloseRequested => {
-                event_loop.exit();
-            }
+            WindowEvent::CloseRequested => event_loop.exit(),
             WindowEvent::ModifiersChanged(mods) => {
                 let mapped = map_winit_modifiers(mods.state());
                 self.modifiers = KeyModifiers {
@@ -294,6 +416,7 @@ impl<E: Send + 'static> ApplicationHandler<DesktopWakeEvent<E>> for WinitRunner<
                 }
             }
             WindowEvent::MouseInput { state, button, .. } => {
+                let mut updated = false;
                 if let (Some(btn), Some(app), Some(window)) = (
                     map_winit_mouse_button(button),
                     self.app.as_mut(),
@@ -320,6 +443,10 @@ impl<E: Send + 'static> ApplicationHandler<DesktopWakeEvent<E>> for WinitRunner<
                         window.request_redraw();
                     }
                     self.sync_ime();
+                    updated = true;
+                }
+                if updated {
+                    self.sync_a11y_if_active();
                 }
             }
             WindowEvent::MouseWheel { delta, .. } => {
@@ -354,64 +481,8 @@ impl<E: Send + 'static> ApplicationHandler<DesktopWakeEvent<E>> for WinitRunner<
                     }
                 }
             }
-            WindowEvent::HoveredFile(path) => {
-                let handle = self.next_drop_handle;
-                self.next_drop_handle += 1;
-                if let (Some(app), Some(window)) = (self.app.as_mut(), self.window.as_ref()) {
-                    let name = path
-                        .file_name()
-                        .map(|s| s.to_string_lossy().into_owned())
-                        .unwrap_or_default();
-                    let pos = (
-                        self.cursor_pos.0 as f32 / app.scale_factor(),
-                        self.cursor_pos.1 as f32 / app.scale_factor(),
-                    );
-                    if app.handle_external_drop(
-                        self.cursor_pos.0,
-                        self.cursor_pos.1,
-                        ExternalDropKind::Hover {
-                            payload: DropPayload::Files(vec![DroppedFile {
-                                name,
-                                path: Some(path),
-                                size: None,
-                                handle,
-                            }]),
-                            position: pos,
-                        },
-                    ) {
-                        window.request_redraw();
-                    }
-                }
-            }
-            WindowEvent::DroppedFile(path) => {
-                let handle = self.next_drop_handle;
-                self.next_drop_handle += 1;
-                if let (Some(app), Some(window)) = (self.app.as_mut(), self.window.as_ref()) {
-                    let name = path
-                        .file_name()
-                        .map(|s| s.to_string_lossy().into_owned())
-                        .unwrap_or_default();
-                    let pos = (
-                        self.cursor_pos.0 as f32 / app.scale_factor(),
-                        self.cursor_pos.1 as f32 / app.scale_factor(),
-                    );
-                    if app.handle_external_drop(
-                        self.cursor_pos.0,
-                        self.cursor_pos.1,
-                        ExternalDropKind::Drop {
-                            payload: DropPayload::Files(vec![DroppedFile {
-                                name,
-                                path: Some(path),
-                                size: None,
-                                handle,
-                            }]),
-                            position: pos,
-                        },
-                    ) {
-                        window.request_redraw();
-                    }
-                }
-            }
+            WindowEvent::HoveredFile(path) => self.dispatch_file_drop(path, false),
+            WindowEvent::DroppedFile(path) => self.dispatch_file_drop(path, true),
             WindowEvent::HoveredFileCancelled => {
                 if let (Some(app), Some(window)) = (self.app.as_mut(), self.window.as_ref())
                     && app.handle_external_drop(
@@ -424,6 +495,7 @@ impl<E: Send + 'static> ApplicationHandler<DesktopWakeEvent<E>> for WinitRunner<
                 }
             }
             WindowEvent::KeyboardInput { event, .. } => {
+                let mut updated = false;
                 if let (Some(key), Some(app), Some(window)) = (
                     map_winit_key_event(&event),
                     self.app.as_mut(),
@@ -433,6 +505,10 @@ impl<E: Send + 'static> ApplicationHandler<DesktopWakeEvent<E>> for WinitRunner<
                         window.request_redraw();
                     }
                     self.sync_ime();
+                    updated = true;
+                }
+                if updated {
+                    self.sync_a11y_if_active();
                 }
             }
             WindowEvent::Resized(new_size) => {
@@ -469,6 +545,7 @@ impl<E: Send + 'static> ApplicationHandler<DesktopWakeEvent<E>> for WinitRunner<
                         let _ = renderer.render_to_surface(&scene);
                     }
                 }
+                self.sync_a11y_if_active();
             }
             _ => {}
         }

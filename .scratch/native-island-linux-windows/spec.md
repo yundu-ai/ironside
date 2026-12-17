@@ -1,6 +1,6 @@
 # Linux（X11/Wayland）与 Windows（Win32）真实 Native View Island 宿主（阶段 3A）
 
-**Status:** ready-for-agent
+**Status:** done
 
 ---
 

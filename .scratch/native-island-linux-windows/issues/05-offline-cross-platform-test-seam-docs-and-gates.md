@@ -4,7 +4,7 @@
 
 **Blocked by:** `04: 统一跨平台 DesktopNativeViewHost 门面与跨端混合渲染示例`
 
-**Status:** ready-for-agent
+**Status:** done
 
 ## 测试 Seam 与交付清单
 
@@ -29,10 +29,10 @@
 
 ## 验收清单
 
-- [ ] 离线集成测试 3 组端到端矩阵全部通过，既有 `MockNativeViewHost` 回归用例保持全绿
-- [ ] `crates/platform/README.md` 与 `crates/platform/README.zh-CN.md` 双语结构同步完成
-- [ ] 核查 `crates/platform/src/**/*.rs`、`crates/ui/examples/native-island*.rs` 及新增测试文件全部严格 ≤ 500 行
-- [ ] 全量质量门禁全绿：`cargo fmt --all -- --check`、三目标 `cargo clippy --workspace --all-targets --locked -- -D warnings`、`cargo test --workspace --locked`、`cargo build -p ironside-ui --examples --locked`
+- [x] 离线集成测试 3 组端到端矩阵全部通过，既有 `MockNativeViewHost` 回归用例保持全绿
+- [x] `crates/platform/README.md` 与 `crates/platform/README.zh-CN.md` 双语结构同步完成
+- [x] 核查 `crates/platform/src/**/*.rs`、`crates/ui/examples/native-island*.rs` 及新增测试文件全部严格 ≤ 500 行
+- [x] 全量质量门禁全绿：`cargo fmt --all -- --check`、三目标 `cargo clippy --workspace --all-targets --locked -- -D warnings`、`cargo test --workspace --locked`、`cargo build -p ironside-ui --examples --locked`
 
 ## 实现与验证步骤
 

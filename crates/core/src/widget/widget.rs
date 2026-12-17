@@ -3,7 +3,7 @@ use std::sync::Arc;
 use crate::component::{OverlaySpec, WidgetSemantics};
 use crate::rich_text::TextSpan;
 use crate::scene::ImageId;
-use crate::semantic::VectorGraphicData;
+use crate::semantic::{SemanticKey, VectorGraphicData};
 use crate::style::Style;
 use crate::types::WidgetId;
 
@@ -35,6 +35,7 @@ pub struct Widget {
     children: Vec<WidgetId>,
     style: Option<Style>,
     semantics: Option<Box<WidgetSemantics>>,
+    semantic_key: Option<SemanticKey>,
 }
 
 impl Widget {
@@ -51,6 +52,7 @@ impl Widget {
             children,
             style: None,
             semantics: None,
+            semantic_key: None,
         }
     }
 
@@ -61,6 +63,11 @@ impl Widget {
 
     pub fn with_semantics(mut self, semantics: Option<Box<WidgetSemantics>>) -> Self {
         self.semantics = semantics;
+        self
+    }
+
+    pub fn with_semantic_key(mut self, semantic_key: Option<SemanticKey>) -> Self {
+        self.semantic_key = semantic_key;
         self
     }
 
@@ -87,5 +94,9 @@ impl Widget {
 
     pub fn semantics(&self) -> Option<&WidgetSemantics> {
         self.semantics.as_deref()
+    }
+
+    pub fn semantic_key(&self) -> Option<&SemanticKey> {
+        self.semantic_key.as_ref()
     }
 }

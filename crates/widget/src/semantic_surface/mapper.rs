@@ -12,10 +12,15 @@ use super::{
 };
 
 pub(super) fn map_semantic_node(node: &SemanticNode, ctx: &SemanticViewContext) -> WidgetNode {
-    if let Some(override_fn) = ctx.override_for(&node.key) {
-        return override_fn(node, ctx);
-    }
+    let widget = if let Some(override_fn) = ctx.override_for(&node.key) {
+        override_fn(node, ctx)
+    } else {
+        map_default_semantic_node(node, ctx)
+    };
+    widget.with_semantic_key(node.key.clone())
+}
 
+fn map_default_semantic_node(node: &SemanticNode, ctx: &SemanticViewContext) -> WidgetNode {
     let snap = ctx.snapshot();
     let m = ctx.metrics();
     let render_children = || -> Vec<WidgetNode> {

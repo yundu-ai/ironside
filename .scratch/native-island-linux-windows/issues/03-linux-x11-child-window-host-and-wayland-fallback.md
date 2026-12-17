@@ -4,7 +4,7 @@
 
 **Blocked by:** `01: 演进 NativeViewHost 契约、事件通道、能力协商与 macOS 适配对齐`
 
-**Status:** ready-for-agent
+**Status:** done
 
 ## 模块与接口设计
 
@@ -30,10 +30,10 @@
 
 ## 验收清单
 
-- [ ] `linux/{mod,model,x11_ffi,tests}.rs` 拆分完成，每个文件严格 ≤ 500 行，无任何 C 工具链依赖
-- [ ] `linux/tests.rs` 基于 `FakeX11Backend` 与 `WaylandFallbackHost` 全平台离线通过：DPI 换算与 ≥ 1 宽高夹紧、UTF-8 按键编辑与防回环、焦点互斥与归还父窗口、`DestroyNotify` 与正常 `Drop` 零孤儿窗口、Wayland 严格报错与降级永不持焦不变量
-- [ ] `cargo clippy --workspace --all-targets --locked --target x86_64-unknown-linux-gnu -- -D warnings` 0 告警通过
-- [ ] 本机 `cargo test -p ironside-platform --locked` 全绿
+- [x] `linux/{mod,model,x11_ffi,tests}.rs` 拆分完成，每个文件严格 ≤ 500 行，无任何 C 工具链依赖
+- [x] `linux/tests.rs` 基于 `FakeX11Backend` 与 `WaylandFallbackHost` 全平台离线通过：DPI 换算与 ≥ 1 宽高夹紧、UTF-8 按键编辑与防回环、焦点互斥与归还父窗口、`DestroyNotify` 与正常 `Drop` 零孤儿窗口、Wayland 严格报错与降级永不持焦不变量
+- [x] `cargo clippy --workspace --all-targets --locked --target x86_64-unknown-linux-gnu -- -D warnings` 0 告警通过
+- [x] 本机 `cargo test -p ironside-platform --locked` 全绿
 
 ## 实现与验证步骤
 

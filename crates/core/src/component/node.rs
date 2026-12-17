@@ -3,7 +3,7 @@ use std::sync::Arc;
 
 use crate::rich_text::TextSpan;
 use crate::scene::ImageId;
-use crate::semantic::VectorGraphicData;
+use crate::semantic::{SemanticKey, VectorGraphicData};
 use crate::style::Style;
 
 use super::component::Component;
@@ -19,38 +19,45 @@ pub enum WidgetNode {
         text: String,
         style: Option<Style>,
         semantics: Option<Box<WidgetSemantics>>,
+        semantic_key: Option<SemanticKey>,
     },
     RichText {
         spans: Vec<TextSpan>,
         style: Option<Style>,
         semantics: Option<Box<WidgetSemantics>>,
+        semantic_key: Option<SemanticKey>,
     },
     Container {
         children: Vec<WidgetNode>,
         style: Option<Style>,
         semantics: Option<Box<WidgetSemantics>>,
+        semantic_key: Option<SemanticKey>,
     },
     Placeholder {
         key: String,
         style: Option<Style>,
         semantics: Option<Box<WidgetSemantics>>,
+        semantic_key: Option<SemanticKey>,
     },
     Image {
         image_id: ImageId,
         alt_text: Option<String>,
         style: Option<Style>,
         semantics: Option<Box<WidgetSemantics>>,
+        semantic_key: Option<SemanticKey>,
     },
     VectorGraphic {
         data: Arc<VectorGraphicData>,
         style: Option<Style>,
         semantics: Option<Box<WidgetSemantics>>,
+        semantic_key: Option<SemanticKey>,
     },
     Component {
         component: Box<dyn Component>,
         key: Option<String>,
         style: Option<Style>,
         semantics: Option<Box<WidgetSemantics>>,
+        semantic_key: Option<SemanticKey>,
     },
     /// Declarative overlay node lifted out of normal layout flow into the runtime overlay stack.
     Overlay {
@@ -58,6 +65,7 @@ pub enum WidgetNode {
         child: Box<WidgetNode>,
         style: Option<Style>,
         semantics: Option<Box<WidgetSemantics>>,
+        semantic_key: Option<SemanticKey>,
     },
 }
 
@@ -71,6 +79,7 @@ impl WidgetNode {
             text: text.into(),
             style: None,
             semantics: None,
+            semantic_key: None,
         }
     }
 
@@ -79,6 +88,7 @@ impl WidgetNode {
             spans,
             style: None,
             semantics: None,
+            semantic_key: None,
         }
     }
 
@@ -87,6 +97,7 @@ impl WidgetNode {
             children,
             style: None,
             semantics: None,
+            semantic_key: None,
         }
     }
 
@@ -95,6 +106,7 @@ impl WidgetNode {
             key: key.into(),
             style: None,
             semantics: None,
+            semantic_key: None,
         }
     }
 
@@ -104,6 +116,7 @@ impl WidgetNode {
             alt_text: None,
             style: None,
             semantics: None,
+            semantic_key: None,
         }
     }
 
@@ -113,6 +126,7 @@ impl WidgetNode {
             alt_text: Some(alt_text.into()),
             style: None,
             semantics: None,
+            semantic_key: None,
         }
     }
 
@@ -121,6 +135,7 @@ impl WidgetNode {
             data,
             style: None,
             semantics: None,
+            semantic_key: None,
         }
     }
 
@@ -130,6 +145,7 @@ impl WidgetNode {
             key: None,
             style: None,
             semantics: None,
+            semantic_key: None,
         }
     }
 
@@ -139,6 +155,7 @@ impl WidgetNode {
             key: Some(key.into()),
             style: None,
             semantics: None,
+            semantic_key: None,
         }
     }
 
@@ -148,6 +165,7 @@ impl WidgetNode {
             child: Box::new(child),
             style: None,
             semantics: None,
+            semantic_key: None,
         }
     }
 
@@ -202,6 +220,40 @@ impl WidgetNode {
         }
         self
     }
+
+    /// Attaches a `SemanticKey` binding for platform accessibility geometry projection.
+    pub fn with_semantic_key(mut self, key: SemanticKey) -> Self {
+        match &mut self {
+            Self::Empty => {}
+            Self::Text {
+                semantic_key: slot, ..
+            }
+            | Self::RichText {
+                semantic_key: slot, ..
+            }
+            | Self::Container {
+                semantic_key: slot, ..
+            }
+            | Self::Placeholder {
+                semantic_key: slot, ..
+            }
+            | Self::Image {
+                semantic_key: slot, ..
+            }
+            | Self::VectorGraphic {
+                semantic_key: slot, ..
+            }
+            | Self::Component {
+                semantic_key: slot, ..
+            }
+            | Self::Overlay {
+                semantic_key: slot, ..
+            } => {
+                *slot = Some(key);
+            }
+        }
+        self
+    }
 }
 
 impl fmt::Debug for WidgetNode {
@@ -212,87 +264,103 @@ impl fmt::Debug for WidgetNode {
                 text,
                 style,
                 semantics,
+                semantic_key,
             } => f
                 .debug_struct("Text")
                 .field("text", text)
                 .field("style", style)
                 .field("semantics", semantics)
+                .field("semantic_key", semantic_key)
                 .finish(),
             Self::RichText {
                 spans,
                 style,
                 semantics,
+                semantic_key,
             } => f
                 .debug_struct("RichText")
                 .field("spans", spans)
                 .field("style", style)
                 .field("semantics", semantics)
+                .field("semantic_key", semantic_key)
                 .finish(),
             Self::Container {
                 children,
                 style,
                 semantics,
+                semantic_key,
             } => f
                 .debug_struct("Container")
                 .field("children", children)
                 .field("style", style)
                 .field("semantics", semantics)
+                .field("semantic_key", semantic_key)
                 .finish(),
             Self::Placeholder {
                 key,
                 style,
                 semantics,
+                semantic_key,
             } => f
                 .debug_struct("Placeholder")
                 .field("key", key)
                 .field("style", style)
                 .field("semantics", semantics)
+                .field("semantic_key", semantic_key)
                 .finish(),
             Self::Image {
                 image_id,
                 alt_text,
                 style,
                 semantics,
+                semantic_key,
             } => f
                 .debug_struct("Image")
                 .field("image_id", image_id)
                 .field("alt_text", alt_text)
                 .field("style", style)
                 .field("semantics", semantics)
+                .field("semantic_key", semantic_key)
                 .finish(),
             Self::VectorGraphic {
                 data,
                 style,
                 semantics,
+                semantic_key,
             } => f
                 .debug_struct("VectorGraphic")
                 .field("title", &data.title)
                 .field("primitives", &data.primitives.len())
                 .field("style", style)
                 .field("semantics", semantics)
+                .field("semantic_key", semantic_key)
                 .finish(),
             Self::Component {
                 key,
                 style,
                 semantics,
+                semantic_key,
                 ..
             } => f
                 .debug_struct("Component")
                 .field("key", key)
                 .field("style", style)
                 .field("semantics", semantics)
+                .field("semantic_key", semantic_key)
                 .finish(),
             Self::Overlay {
                 spec,
                 child,
                 style,
                 semantics,
+                semantic_key,
             } => f
                 .debug_struct("Overlay")
                 .field("spec", spec)
                 .field("child", child)
                 .field("style", style)
                 .field("semantics", semantics)
+                .field("semantic_key", semantic_key)
                 .finish(),
         }
     }

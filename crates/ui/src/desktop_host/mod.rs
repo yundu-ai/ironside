@@ -3,6 +3,7 @@
 //! Per ADR-0010, the host owns the `winit` window and surface while `GpuRenderer` only consumes
 //! `RenderScene`.
 
+mod a11y;
 #[cfg(not(target_arch = "wasm32"))]
 mod extensions;
 #[cfg(all(target_arch = "wasm32", target_os = "unknown"))]
@@ -41,6 +42,8 @@ pub use window_registry::{CloseAction, WindowEntry, WindowRegistry, WindowRegist
 #[cfg(not(target_arch = "wasm32"))]
 pub use winit_host::WinitHost;
 
+use a11y::DesktopA11yBridge;
+
 /// Windowless on-demand redraw coordinator bridging `Runtime`, `LayoutTree`, and `SceneBuilder`.
 ///
 /// Handles physical-to-logical coordinate scaling, hit testing, and dirty-redraw tracking.
@@ -55,6 +58,7 @@ pub struct DesktopApp {
     logical_size: Size<f32>,
     scale_factor: f32,
     needs_redraw: bool,
+    a11y: Option<DesktopA11yBridge>,
 }
 
 impl DesktopApp {
@@ -93,6 +97,7 @@ impl DesktopApp {
             logical_size,
             scale_factor: scale,
             needs_redraw: true,
+            a11y: None,
         }
     }
 

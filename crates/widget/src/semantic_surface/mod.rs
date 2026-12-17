@@ -1,6 +1,7 @@
 //! Projects an `AgentKernel` `SemanticTree` into a reactive `Component` surface with
 //! `SemanticKey`-based view overrides.
 
+pub mod a11y;
 mod context;
 mod mapper;
 mod media_widgets;
@@ -10,10 +11,11 @@ mod widgets;
 
 use std::sync::{Arc, atomic::AtomicBool};
 
+use ironside_core::a11y::{APPROVALS_ROOT_KEY, NOTICE_KEY};
 use ironside_core::agent::Actor;
 use ironside_core::component::{BuildContext, Component, WidgetNode};
 use ironside_core::geometry::Insets;
-use ironside_core::semantic::MediaCapabilityMatrix;
+use ironside_core::semantic::{MediaCapabilityMatrix, SemanticKey};
 use ironside_core::style::{
     Color, FlexAlign, FlexDirection, FlexLayout, LayoutMode, Overflow, Style,
 };
@@ -21,6 +23,10 @@ use ironside_kernel::KernelHandle;
 
 use ironside_engine::media::MediaTextureRegistry;
 
+pub use a11y::{
+    A11yActionError, A11yActionResult, A11yDispatchError, A11yDispatchResult,
+    SemanticA11yDispatcher, SemanticA11yProjector,
+};
 pub use context::{KernelSurfaceSync, SemanticViewContext, ViewOverrideFn, ViewOverrideRegistry};
 
 use mapper::map_semantic_node;
@@ -162,19 +168,30 @@ impl Component for KernelSurface {
         }
 
         if !snap.pending_approvals.is_empty() {
-            sections.push(WidgetNode::component(ApprovalPanel {
-                approvals: snap.pending_approvals,
-                view_ctx: self.ctx.clone(),
-            }));
+            sections.push(
+                WidgetNode::component(ApprovalPanel {
+                    approvals: snap.pending_approvals,
+                    view_ctx: self.ctx.clone(),
+                })
+                .with_semantic_key(
+                    SemanticKey::new(APPROVALS_ROOT_KEY).expect("valid synthetic approvals key"),
+                ),
+            );
         }
 
         if let Some(msg) = notice {
-            sections.push(WidgetNode::text(msg).with_style(Style {
-                color: Some(FG_WARN),
-                font_size: Some(m.font_size),
-                height: Some(m.row_height),
-                ..Style::empty()
-            }));
+            sections.push(
+                WidgetNode::text(msg)
+                    .with_style(Style {
+                        color: Some(FG_WARN),
+                        font_size: Some(m.font_size),
+                        height: Some(m.row_height),
+                        ..Style::empty()
+                    })
+                    .with_semantic_key(
+                        SemanticKey::new(NOTICE_KEY).expect("valid synthetic notice key"),
+                    ),
+            );
         }
 
         WidgetNode::container(sections).with_style(Style {

@@ -3,6 +3,8 @@ use ironside_core::style::Style;
 use ironside_core::types::WidgetId;
 use ironside_core::widget::{Widget, WidgetKind};
 
+use super::OuterMeta;
+
 pub(super) fn merge_styles(base: Option<Style>, override_style: Option<Style>) -> Option<Style> {
     match (base, override_style) {
         (Some(base), Some(override_style)) => Some(base.merge(&override_style)),
@@ -16,51 +18,77 @@ pub(super) fn build_leaf_widget(
     id: WidgetId,
     parent: Option<WidgetId>,
     node: WidgetNode,
-    outer_style: Option<Style>,
+    outer: OuterMeta,
 ) -> Widget {
     match node {
-        WidgetNode::Empty => Widget::new(id, parent, WidgetKind::Empty, Vec::new()),
+        WidgetNode::Empty => Widget::new(id, parent, WidgetKind::Empty, Vec::new())
+            .with_semantic_key(outer.semantic_key),
         WidgetNode::Text {
             text,
             style,
             semantics,
-        } => Widget::new(id, parent, WidgetKind::Text(text), Vec::new())
-            .with_style(merge_styles(style, outer_style))
-            .with_semantics(semantics),
+            semantic_key,
+        } => {
+            let (merged_style, merged_key) = outer.merge(style, semantic_key);
+            Widget::new(id, parent, WidgetKind::Text(text), Vec::new())
+                .with_style(merged_style)
+                .with_semantics(semantics)
+                .with_semantic_key(merged_key)
+        }
         WidgetNode::RichText {
             spans,
             style,
             semantics,
-        } => Widget::new(id, parent, WidgetKind::RichText(spans), Vec::new())
-            .with_style(merge_styles(style, outer_style))
-            .with_semantics(semantics),
+            semantic_key,
+        } => {
+            let (merged_style, merged_key) = outer.merge(style, semantic_key);
+            Widget::new(id, parent, WidgetKind::RichText(spans), Vec::new())
+                .with_style(merged_style)
+                .with_semantics(semantics)
+                .with_semantic_key(merged_key)
+        }
         WidgetNode::Placeholder {
             key,
             style,
             semantics,
-        } => Widget::new(id, parent, WidgetKind::Placeholder { key }, Vec::new())
-            .with_style(merge_styles(style, outer_style))
-            .with_semantics(semantics),
+            semantic_key,
+        } => {
+            let (merged_style, merged_key) = outer.merge(style, semantic_key);
+            Widget::new(id, parent, WidgetKind::Placeholder { key }, Vec::new())
+                .with_style(merged_style)
+                .with_semantics(semantics)
+                .with_semantic_key(merged_key)
+        }
         WidgetNode::Image {
             image_id,
             alt_text,
             style,
             semantics,
-        } => Widget::new(
-            id,
-            parent,
-            WidgetKind::Image { image_id, alt_text },
-            Vec::new(),
-        )
-        .with_style(merge_styles(style, outer_style))
-        .with_semantics(semantics),
+            semantic_key,
+        } => {
+            let (merged_style, merged_key) = outer.merge(style, semantic_key);
+            Widget::new(
+                id,
+                parent,
+                WidgetKind::Image { image_id, alt_text },
+                Vec::new(),
+            )
+            .with_style(merged_style)
+            .with_semantics(semantics)
+            .with_semantic_key(merged_key)
+        }
         WidgetNode::VectorGraphic {
             data,
             style,
             semantics,
-        } => Widget::new(id, parent, WidgetKind::VectorGraphic(data), Vec::new())
-            .with_style(merge_styles(style, outer_style))
-            .with_semantics(semantics),
+            semantic_key,
+        } => {
+            let (merged_style, merged_key) = outer.merge(style, semantic_key);
+            Widget::new(id, parent, WidgetKind::VectorGraphic(data), Vec::new())
+                .with_style(merged_style)
+                .with_semantics(semantics)
+                .with_semantic_key(merged_key)
+        }
         WidgetNode::Container { .. }
         | WidgetNode::Overlay { .. }
         | WidgetNode::Component { .. } => {

@@ -1,6 +1,6 @@
 # 阶段 3C：基于 Semantic Tree 确定性投影的系统原生无障碍桥接
 
-**Status:** ready-for-agent
+**Status:** done
 
 ---
 

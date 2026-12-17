@@ -6,6 +6,7 @@ use leaf::{build_leaf_widget, inline_kind_matches, merge_styles};
 use std::collections::{HashMap, HashSet, VecDeque};
 
 use ironside_core::component::{BuildContext, Component, EventHandler, WidgetNode};
+use ironside_core::semantic::SemanticKey;
 use ironside_core::style::Style;
 use ironside_core::types::{IdGenerator, WidgetId};
 use ironside_core::widget::{Widget, WidgetKind, WidgetTree};
@@ -39,6 +40,7 @@ pub(crate) struct RebuildPlan {
     pub(crate) plan: ReconcilePlan,
 }
 
+#[derive(Default)]
 pub(crate) struct ReconcilePlan {
     pub(crate) nodes: HashMap<WidgetId, Widget>,
     pub(crate) updated_components: Vec<BuiltComponent>,
@@ -52,14 +54,40 @@ pub(crate) struct ReconcilePlan {
 impl ReconcilePlan {
     fn new(track_added: bool) -> Self {
         Self {
-            nodes: HashMap::new(),
-            updated_components: Vec::new(),
-            new_components: Vec::new(),
-            unclaimed_old_subtrees: Vec::new(),
-            rebuilt_ids: HashSet::new(),
-            added_ids: HashSet::new(),
             track_added,
+            ..Self::default()
         }
+    }
+}
+
+#[derive(Default)]
+struct OuterMeta {
+    style: Option<Style>,
+    semantic_key: Option<SemanticKey>,
+    prefer_inner_key: bool,
+}
+
+impl OuterMeta {
+    fn outer(style: Option<Style>, semantic_key: Option<SemanticKey>) -> Self {
+        Self {
+            style,
+            semantic_key,
+            prefer_inner_key: false,
+        }
+    }
+
+    fn merge(
+        self,
+        inner_style: Option<Style>,
+        inner_key: Option<SemanticKey>,
+    ) -> (Option<Style>, Option<SemanticKey>) {
+        let style = merge_styles(inner_style, self.style);
+        let key = if self.prefer_inner_key {
+            inner_key.or(self.semantic_key)
+        } else {
+            self.semantic_key.or(inner_key)
+        };
+        (style, key)
     }
 }
 
@@ -88,7 +116,7 @@ impl<'a> Reconciler<'a> {
 
     pub(crate) fn plan_mount(&self, root: Box<dyn Component>) -> (WidgetId, ReconcilePlan) {
         let mut plan = ReconcilePlan::new(false);
-        let root_id = self.build_new_component(root, None, None, None, &mut plan);
+        let root_id = self.build_new_component(root, None, None, OuterMeta::default(), &mut plan);
         (root_id, plan)
     }
 
@@ -105,15 +133,18 @@ impl<'a> Reconciler<'a> {
 
     pub(crate) fn plan_rebuild(&self, id: WidgetId) -> Option<RebuildPlan> {
         let entry = self.mounted.get(&id)?;
-        let parent = self
-            .widget_tree
-            .and_then(|tree| tree.get(id))
-            .and_then(Widget::parent);
+        let old_widget = self.widget_tree.and_then(|tree| tree.get(id));
+        let parent = old_widget.and_then(Widget::parent);
+        let outer = OuterMeta {
+            style: entry.outer_style.clone(),
+            semantic_key: old_widget.and_then(|w| w.semantic_key().cloned()),
+            prefer_inner_key: true,
+        };
 
         let (node, deps, event_handlers, focusable) = self.run_build(id, entry.component.as_ref());
 
         let mut plan = ReconcilePlan::new(true);
-        self.reconcile_node(id, parent, node, entry.outer_style.clone(), true, &mut plan);
+        self.reconcile_node(id, parent, node, outer, true, &mut plan);
         Some(RebuildPlan {
             deps,
             event_handlers,
@@ -127,12 +158,13 @@ impl<'a> Reconciler<'a> {
         component: Box<dyn Component>,
         key: Option<String>,
         parent: Option<WidgetId>,
-        outer_style: Option<Style>,
+        outer: OuterMeta,
         plan: &mut ReconcilePlan,
     ) -> WidgetId {
         let id = self.id_generator.next_widget_id();
         let (node, deps, event_handlers, focusable) = self.run_build(id, component.as_ref());
-        self.instantiate_new_node(id, parent, node, outer_style.clone(), plan);
+        let outer_style = outer.style.clone();
+        self.instantiate_new_node(id, parent, node, outer, plan);
         plan.new_components.push(BuiltComponent {
             id,
             component,
@@ -150,60 +182,57 @@ impl<'a> Reconciler<'a> {
         id: WidgetId,
         parent: Option<WidgetId>,
         node: WidgetNode,
-        outer_style: Option<Style>,
+        outer: OuterMeta,
         plan: &mut ReconcilePlan,
     ) {
         if plan.track_added {
             plan.added_ids.insert(id);
         }
-        match node {
+        let widget = match node {
             WidgetNode::Container {
                 children,
                 style,
                 semantics,
+                semantic_key,
             } => {
                 let child_ids = self.instantiate_children(id, children, plan);
-                plan.nodes.insert(
-                    id,
-                    Widget::new(id, parent, WidgetKind::Container, child_ids)
-                        .with_style(merge_styles(style, outer_style))
-                        .with_semantics(semantics),
-                );
+                let (merged_style, merged_key) = outer.merge(style, semantic_key);
+                Widget::new(id, parent, WidgetKind::Container, child_ids)
+                    .with_style(merged_style)
+                    .with_semantics(semantics)
+                    .with_semantic_key(merged_key)
             }
             WidgetNode::Overlay {
                 spec,
                 child,
                 style,
                 semantics,
+                semantic_key,
             } => {
                 let child_ids = self.instantiate_children(id, vec![*child], plan);
-                plan.nodes.insert(
-                    id,
-                    Widget::new(id, parent, WidgetKind::Overlay(spec), child_ids)
-                        .with_style(merge_styles(style, outer_style))
-                        .with_semantics(semantics),
-                );
+                let (merged_style, merged_key) = outer.merge(style, semantic_key);
+                Widget::new(id, parent, WidgetKind::Overlay(spec), child_ids)
+                    .with_style(merged_style)
+                    .with_semantics(semantics)
+                    .with_semantic_key(merged_key)
             }
             WidgetNode::Component {
                 component,
                 key,
                 style,
                 semantics,
+                semantic_key,
             } => {
-                let forwarded_style = merge_styles(style, outer_style);
-                let child_id =
-                    self.build_new_component(component, key, Some(id), forwarded_style, plan);
-                plan.nodes.insert(
-                    id,
-                    Widget::new(id, parent, WidgetKind::Component, vec![child_id])
-                        .with_semantics(semantics),
-                );
+                let (forwarded_style, forwarded_key) = outer.merge(style, semantic_key);
+                let child_meta = OuterMeta::outer(forwarded_style, forwarded_key.clone());
+                let child_id = self.build_new_component(component, key, Some(id), child_meta, plan);
+                Widget::new(id, parent, WidgetKind::Component, vec![child_id])
+                    .with_semantics(semantics)
+                    .with_semantic_key(forwarded_key)
             }
-            leaf => {
-                plan.nodes
-                    .insert(id, build_leaf_widget(id, parent, leaf, outer_style));
-            }
-        }
+            leaf => build_leaf_widget(id, parent, leaf, outer),
+        };
+        plan.nodes.insert(id, widget);
     }
 
     fn instantiate_children(
@@ -221,10 +250,23 @@ impl<'a> Reconciler<'a> {
                     key,
                     style: child_style,
                     semantics: _,
-                } => self.build_new_component(component, key, Some(parent_id), child_style, plan),
+                    semantic_key: child_key,
+                } => self.build_new_component(
+                    component,
+                    key,
+                    Some(parent_id),
+                    OuterMeta::outer(child_style, child_key),
+                    plan,
+                ),
                 inline => {
                     let child_id = self.id_generator.next_widget_id();
-                    self.instantiate_new_node(child_id, Some(parent_id), inline, None, plan);
+                    self.instantiate_new_node(
+                        child_id,
+                        Some(parent_id),
+                        inline,
+                        OuterMeta::default(),
+                        plan,
+                    );
                     child_id
                 }
             };
@@ -238,7 +280,7 @@ impl<'a> Reconciler<'a> {
         id: WidgetId,
         parent: Option<WidgetId>,
         node: WidgetNode,
-        outer_style: Option<Style>,
+        outer: OuterMeta,
         is_component: bool,
         plan: &mut ReconcilePlan,
     ) {
@@ -250,46 +292,52 @@ impl<'a> Reconciler<'a> {
                 children,
                 style,
                 semantics,
+                semantic_key,
             } => {
                 let child_ids = self.reconcile_children(id, old_children, children, plan);
+                let (merged_style, merged_key) = outer.merge(style, semantic_key);
                 Widget::new(id, parent, WidgetKind::Container, child_ids)
-                    .with_style(merge_styles(style, outer_style))
+                    .with_style(merged_style)
                     .with_semantics(semantics)
+                    .with_semantic_key(merged_key)
             }
             WidgetNode::Overlay {
                 spec,
                 child,
                 style,
                 semantics,
+                semantic_key,
             } => {
                 let child_ids = self.reconcile_children(id, old_children, vec![*child], plan);
+                let (merged_style, merged_key) = outer.merge(style, semantic_key);
                 Widget::new(id, parent, WidgetKind::Overlay(spec), child_ids)
-                    .with_style(merge_styles(style, outer_style))
+                    .with_style(merged_style)
                     .with_semantics(semantics)
+                    .with_semantic_key(merged_key)
             }
             WidgetNode::Component {
                 component,
                 key,
                 style,
                 semantics,
+                semantic_key,
             } => {
-                let forwarded_style = merge_styles(style, outer_style);
-                let child_ids = self.reconcile_children(
-                    id,
-                    old_children,
-                    vec![WidgetNode::Component {
-                        component,
-                        key,
-                        style: forwarded_style,
-                        semantics: None,
-                    }],
-                    plan,
-                );
-                Widget::new(id, parent, WidgetKind::Component, child_ids).with_semantics(semantics)
+                let (forwarded_style, forwarded_key) = outer.merge(style, semantic_key);
+                let wrapped = WidgetNode::Component {
+                    component,
+                    key,
+                    style: forwarded_style,
+                    semantics: None,
+                    semantic_key: forwarded_key.clone(),
+                };
+                let child_ids = self.reconcile_children(id, old_children, vec![wrapped], plan);
+                Widget::new(id, parent, WidgetKind::Component, child_ids)
+                    .with_semantics(semantics)
+                    .with_semantic_key(forwarded_key)
             }
             leaf => {
                 plan.unclaimed_old_subtrees.extend_from_slice(old_children);
-                build_leaf_widget(id, parent, leaf, outer_style)
+                build_leaf_widget(id, parent, leaf, outer)
             }
         };
 
@@ -338,6 +386,7 @@ impl<'a> Reconciler<'a> {
                     key,
                     style: child_outer_style,
                     semantics: _,
+                    semantic_key: child_semantic_key,
                 } => {
                     let new_type = component.as_ref().type_id();
                     let matched_id = match &key {
@@ -357,14 +406,8 @@ impl<'a> Reconciler<'a> {
                         claimed.insert(old_id);
                         let (built_node, child_deps, event_handlers, focusable) =
                             self.run_build(old_id, component.as_ref());
-                        self.reconcile_node(
-                            old_id,
-                            Some(parent_id),
-                            built_node,
-                            child_outer_style.clone(),
-                            true,
-                            plan,
-                        );
+                        let outer = OuterMeta::outer(child_outer_style.clone(), child_semantic_key);
+                        self.reconcile_node(old_id, Some(parent_id), built_node, outer, true, plan);
                         plan.updated_components.push(BuiltComponent {
                             id: old_id,
                             component,
@@ -376,51 +419,24 @@ impl<'a> Reconciler<'a> {
                         });
                         old_id
                     } else {
-                        self.build_new_component(
-                            component,
-                            key,
-                            Some(parent_id),
-                            child_outer_style,
-                            plan,
-                        )
+                        let outer = OuterMeta::outer(child_outer_style, child_semantic_key);
+                        self.build_new_component(component, key, Some(parent_id), outer, plan)
                     }
                 }
                 WidgetNode::Placeholder {
                     key,
                     style,
                     semantics,
+                    semantic_key,
                 } => {
                     let matched_id = placeholder_pool.get_mut(&key).and_then(VecDeque::pop_front);
-                    if let Some(old_id) = matched_id {
-                        claimed.insert(old_id);
-                        self.reconcile_node(
-                            old_id,
-                            Some(parent_id),
-                            WidgetNode::Placeholder {
-                                key,
-                                style,
-                                semantics,
-                            },
-                            None,
-                            false,
-                            plan,
-                        );
-                        old_id
-                    } else {
-                        let new_id = self.id_generator.next_widget_id();
-                        self.instantiate_new_node(
-                            new_id,
-                            Some(parent_id),
-                            WidgetNode::Placeholder {
-                                key,
-                                style,
-                                semantics,
-                            },
-                            None,
-                            plan,
-                        );
-                        new_id
-                    }
+                    let node = WidgetNode::Placeholder {
+                        key,
+                        style,
+                        semantics,
+                        semantic_key,
+                    };
+                    self.reconcile_or_instantiate(parent_id, matched_id, node, &mut claimed, plan)
                 }
                 inline => {
                     let matched_id = old_children.get(idx).copied().filter(|&old_id| {
@@ -431,16 +447,7 @@ impl<'a> Reconciler<'a> {
                                 .and_then(|tree| tree.get(old_id))
                                 .is_some_and(|w| inline_kind_matches(w.kind(), &inline))
                     });
-
-                    if let Some(old_id) = matched_id {
-                        claimed.insert(old_id);
-                        self.reconcile_node(old_id, Some(parent_id), inline, None, false, plan);
-                        old_id
-                    } else {
-                        let new_id = self.id_generator.next_widget_id();
-                        self.instantiate_new_node(new_id, Some(parent_id), inline, None, plan);
-                        new_id
-                    }
+                    self.reconcile_or_instantiate(parent_id, matched_id, inline, &mut claimed, plan)
                 }
             };
             result_ids.push(child_id);
@@ -453,5 +460,31 @@ impl<'a> Reconciler<'a> {
         }
 
         result_ids
+    }
+
+    fn reconcile_or_instantiate(
+        &self,
+        parent_id: WidgetId,
+        matched_id: Option<WidgetId>,
+        node: WidgetNode,
+        claimed: &mut WidgetSet,
+        plan: &mut ReconcilePlan,
+    ) -> WidgetId {
+        if let Some(old_id) = matched_id {
+            claimed.insert(old_id);
+            self.reconcile_node(
+                old_id,
+                Some(parent_id),
+                node,
+                OuterMeta::default(),
+                false,
+                plan,
+            );
+            old_id
+        } else {
+            let new_id = self.id_generator.next_widget_id();
+            self.instantiate_new_node(new_id, Some(parent_id), node, OuterMeta::default(), plan);
+            new_id
+        }
     }
 }

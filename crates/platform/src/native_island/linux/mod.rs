@@ -1,7 +1,9 @@
 //! Linux (X11 / Wayland) native view island host and cross-platform state machine (ADR-0011).
 
 pub mod fake;
+mod input;
 pub mod model;
+mod wayland;
 #[cfg(target_os = "linux")]
 mod x11_ffi;
 

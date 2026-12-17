@@ -11,6 +11,7 @@ publish = false
 
 [features]
 default = []
+a11y-accesskit = ["ironside-platform/a11y-accesskit"]
 http = ["ironside-protocol/http"]
 wasm-sandbox = ["ironside-plugins/wasm-sandbox"]
 

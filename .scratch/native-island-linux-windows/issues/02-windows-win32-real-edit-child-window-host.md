@@ -4,7 +4,7 @@
 
 **Blocked by:** `01: 演进 NativeViewHost 契约、事件通道、能力协商与 macOS 适配对齐`
 
-**Status:** ready-for-agent
+**Status:** done
 
 ## 模块与接口设计
 
@@ -28,10 +28,10 @@
 
 ## 验收清单
 
-- [ ] `windows/{mod,model,ffi,tests}.rs` 拆分完成，每个文件严格 ≤ 500 行，非 Windows 目标编译零告警
-- [ ] `windows/tests.rs` 基于 `FakeWin32Backend` 全平台离线通过：DPI 换算与 `ScaleFactorChanged` 重排、UTF-16（中文/emoji/内部 `\0`/非法代理）编解码、`SetWindowTextW` 同步 `EN_CHANGE` 抑制、焦点归还父窗口、正常 `Drop` 与父先毁 `WM_NCDESTROY` 零泄漏及零重复回收
-- [ ] `cargo clippy --workspace --all-targets --locked --target x86_64-pc-windows-msvc -- -D warnings` 0 告警通过
-- [ ] 本机 `cargo test -p ironside-platform --locked` 全绿，所有 `unsafe` 均附清晰 `// SAFETY:` 不变式注释
+- [x] `windows/{mod,model,ffi,tests}.rs` 拆分完成，每个文件严格 ≤ 500 行，非 Windows 目标编译零告警
+- [x] `windows/tests.rs` 基于 `FakeWin32Backend` 全平台离线通过：DPI 换算与 `ScaleFactorChanged` 重排、UTF-16（中文/emoji/内部 `\0`/非法代理）编解码、`SetWindowTextW` 同步 `EN_CHANGE` 抑制、焦点归还父窗口、正常 `Drop` 与父先毁 `WM_NCDESTROY` 零泄漏及零重复回收
+- [x] `cargo clippy --workspace --all-targets --locked --target x86_64-pc-windows-msvc -- -D warnings` 0 告警通过
+- [x] 本机 `cargo test -p ironside-platform --locked` 全绿，所有 `unsafe` 均附清晰 `// SAFETY:` 不变式注释
 
 ## 实现与验证步骤
 

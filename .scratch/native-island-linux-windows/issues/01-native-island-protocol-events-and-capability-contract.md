@@ -4,7 +4,7 @@
 
 **Blocked by:** None
 
-**Status:** ready-for-agent
+**Status:** done
 
 ## 模块与接口设计
 
@@ -29,11 +29,11 @@
 
 ## 验收清单
 
-- [ ] `native_island/mod.rs` 目录重组完成，单文件 ≤ 500 行，无 `#[path = "..."]` 属性
-- [ ] `NativeViewHost` 默认方法与 `NativeIslandEvent` / `Capability` / `Error` / `FallbackNativeViewHost` 定义完整并完成 `Display`/`Error` 实现
-- [ ] `NativeIslandManager::process_host_events`、`destroy_all` 与 `Drop` 确定性销毁单测通过（覆盖焦点清理、`FallbackNativeViewHost` 永不持焦与 `MockNativeViewHost` 向后兼容）
-- [ ] `MacOsNativeViewHost` 补齐 `update_viewport`、`drain_events` 与 `Drop` 清理，`native-island-macos` 示例零告警编译通过
-- [ ] `cargo test --workspace --locked` 与三目标 `cargo clippy --workspace --all-targets --locked -- -D warnings` 全绿
+- [x] `native_island/mod.rs` 目录重组完成，单文件 ≤ 500 行，无 `#[path = "..."]` 属性
+- [x] `NativeViewHost` 默认方法与 `NativeIslandEvent` / `Capability` / `Error` / `FallbackNativeViewHost` 定义完整并完成 `Display`/`Error` 实现
+- [x] `NativeIslandManager::process_host_events`、`destroy_all` 与 `Drop` 确定性销毁单测通过（覆盖焦点清理、`FallbackNativeViewHost` 永不持焦与 `MockNativeViewHost` 向后兼容）
+- [x] `MacOsNativeViewHost` 补齐 `update_viewport`、`drain_events` 与 `Drop` 清理，`native-island-macos` 示例零告警编译通过
+- [x] `cargo test --workspace --locked` 与三目标 `cargo clippy --workspace --all-targets --locked -- -D warnings` 全绿
 
 ## 实现与验证步骤
 

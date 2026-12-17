@@ -4,6 +4,7 @@
 mod diff;
 mod dto;
 mod projection;
+mod synthetic;
 #[cfg(test)]
 mod tests;
 
@@ -306,7 +307,7 @@ impl AccessibleNode {
             children: Vec::new(),
             child_ids: Vec::new(),
             bounds: Rect::zero(),
-            supported_actions: projection::derive_supported_actions(node),
+            supported_actions: synthetic::derive_supported_actions(node),
         }
     }
 }
