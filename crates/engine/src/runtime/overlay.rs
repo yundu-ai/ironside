@@ -8,7 +8,8 @@ use ironside_reactivity::Signal;
 
 use crate::layout::LayoutTree;
 
-use super::{Runtime, TimerId};
+use super::dirty::{cancel_in_active_runtime, schedule_in_active_runtime};
+use super::{Runtime, RuntimeDirtyFlags, TimerId};
 
 /// Runtime record for an active declarative `WidgetKind::Overlay` in open order (ADR-0017 §3).
 #[derive(Debug, Clone, PartialEq)]
@@ -52,26 +53,36 @@ impl Runtime {
     /// performing modal focus trapping and focus restoration (ADR-0017 §3, §6).
     pub(super) fn sync_overlay_stack(&mut self) {
         let Some(tree) = self.widget_tree() else {
-            self.overlay_stack.clear();
+            if !self.overlay_stack.is_empty() {
+                self.overlay_stack.clear();
+                self.mark_dirty(RuntimeDirtyFlags::OVERLAY);
+            }
             return;
         };
 
         let mut live = Vec::new();
         collect_live_overlays(tree, tree.root_id(), &mut live);
 
+        let mut changed = false;
         let mut closed_modal_restore: Option<(Option<WidgetId>, Option<WidgetId>)> = None;
         self.overlay_stack.retain(|entry| {
             let still_live = live.iter().any(|(id, _, _)| *id == entry.widget_id);
-            if !still_live && entry.spec.modal {
-                closed_modal_restore = Some((entry.saved_focus, entry.parent_id));
+            if !still_live {
+                changed = true;
+                if entry.spec.modal && closed_modal_restore.is_none() {
+                    closed_modal_restore = Some((entry.saved_focus, entry.parent_id));
+                }
             }
             still_live
         });
 
         for entry in &mut self.overlay_stack {
             if let Some((_, parent, spec)) = live.iter().find(|(id, _, _)| *id == entry.widget_id) {
-                entry.parent_id = *parent;
-                entry.spec = spec.clone();
+                if entry.parent_id != *parent || entry.spec != *spec {
+                    entry.parent_id = *parent;
+                    entry.spec = spec.clone();
+                    changed = true;
+                }
             }
         }
 
@@ -80,6 +91,7 @@ impl Runtime {
             if self.overlay_stack.iter().any(|e| e.widget_id == id) {
                 continue;
             }
+            changed = true;
             let saved_focus = if spec.modal {
                 newly_opened_modal = Some(id);
                 self.focused_widget()
@@ -94,15 +106,27 @@ impl Runtime {
             });
         }
 
+        if changed {
+            self.mark_dirty(RuntimeDirtyFlags::OVERLAY);
+        }
+
         if let Some(modal_id) = newly_opened_modal {
-            let mut modal_focusables = Vec::new();
-            if let Some(tree) = self.widget_tree() {
-                self.collect_focusable_node(tree, modal_id, &mut modal_focusables);
-            }
+            let modal_focusables = self.collect_focusable_in_subtree(modal_id);
             let target = modal_focusables.first().copied();
             let _ = self.set_focus(target);
         } else if let Some((saved_focus, parent_id)) = closed_modal_restore {
-            if self.top_modal_overlay().is_none() {
+            if let Some(outer_modal_id) = self.top_modal_overlay() {
+                let restore = saved_focus
+                    .filter(|&id| {
+                        self.is_focusable(id) && self.is_descendant_of(id, outer_modal_id)
+                    })
+                    .or_else(|| {
+                        self.collect_focusable_in_subtree(outer_modal_id)
+                            .into_iter()
+                            .next()
+                    });
+                let _ = self.set_focus(restore);
+            } else {
                 let restore = saved_focus
                     .filter(|&id| self.is_focusable(id))
                     .or_else(|| parent_id.and_then(|p| self.nearest_focusable(p)));
@@ -111,8 +135,8 @@ impl Runtime {
         }
     }
 
-    /// Top-down hit test across the overlay stack, respecting `pass_through` and modal backdrop
-    /// blocking, before falling back to the main widget tree (ADR-0017 §3).
+    /// Top-down hit test across the overlay stack, respecting `pass_through`, `inert` subtrees,
+    /// and modal backdrop blocking, before falling back to the main widget tree (ADR-0017 §3).
     pub fn hit_test_with_overlays(
         &self,
         layout: &LayoutTree,
@@ -123,12 +147,19 @@ impl Runtime {
             let off = self.scroll_offset(id);
             (off.x, off.y)
         };
+        let is_inert_node = |id| self.mounted.get(&id).is_some_and(|e| e.inert);
 
         for entry in self.overlay_stack.iter().rev() {
             if entry.spec.pass_through {
                 continue;
             }
-            if let Some(hit) = layout.hit_test_subtree(tree, entry.widget_id, point, scroll_for) {
+            if let Some(hit) = layout.hit_test_subtree_with_filter(
+                tree,
+                entry.widget_id,
+                point,
+                scroll_for,
+                is_inert_node,
+            ) {
                 return Some(hit);
             }
             if entry.spec.modal {
@@ -136,7 +167,7 @@ impl Runtime {
             }
         }
 
-        layout.hit_test_with_scroll(tree, point, scroll_for)
+        layout.hit_test_with_scroll_and_filter(tree, point, scroll_for, is_inert_node)
     }
 
     /// Dispatches `Event::Dismiss(Escape)` to the topmost overlay whose policy enables Escape.
@@ -220,15 +251,24 @@ pub struct TooltipDelay {
     delay: Duration,
     open: Signal<bool>,
     pending_timer: Option<TimerId>,
+    deferred_handle: Option<u64>,
 }
 
 impl TooltipDelay {
+    /// Standard desktop hover delay before displaying a tooltip.
+    pub const DEFAULT_DELAY: Duration = Duration::from_millis(500);
+
     pub fn new(delay: Duration, open: Signal<bool>) -> Self {
         Self {
             delay,
             open,
             pending_timer: None,
+            deferred_handle: None,
         }
+    }
+
+    pub const fn delay(&self) -> Duration {
+        self.delay
     }
 
     pub fn is_open(&self) -> bool {
@@ -240,7 +280,11 @@ impl TooltipDelay {
         if let Some(prev) = self.pending_timer.take() {
             runtime.cancel_timer(prev);
         }
-        let open = self.open.clone();
+        if self.delay.is_zero() {
+            self.open.set(true);
+            return;
+        }
+        let open = self.open;
         self.pending_timer = Some(runtime.schedule_timer(self.delay, move || {
             open.set(true);
         }));
@@ -251,6 +295,33 @@ impl TooltipDelay {
         if let Some(prev) = self.pending_timer.take() {
             runtime.cancel_timer(prev);
         }
+        self.open.set(false);
+    }
+
+    /// Schedules the hover delay timer on the currently dispatching [`Runtime`] (used by
+    /// declarative `Component` event handlers that do not hold `&mut Runtime`).
+    pub fn on_hover_enter_deferred(&mut self) {
+        self.cancel_pending_deferred();
+        if self.delay.is_zero() {
+            self.open.set(true);
+            return;
+        }
+        let open = self.open;
+        self.deferred_handle = schedule_in_active_runtime(self.delay, move || {
+            open.set(true);
+        });
+    }
+
+    /// Cancels any pending deferred timer on the currently dispatching [`Runtime`].
+    pub fn cancel_pending_deferred(&mut self) {
+        if let Some(prev) = self.deferred_handle.take() {
+            cancel_in_active_runtime(prev);
+        }
+    }
+
+    /// Cancels any pending deferred timer and immediately hides the tooltip.
+    pub fn on_hover_leave_deferred(&mut self) {
+        self.cancel_pending_deferred();
         self.open.set(false);
     }
 }

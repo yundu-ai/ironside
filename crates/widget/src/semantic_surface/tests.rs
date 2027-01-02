@@ -188,3 +188,98 @@ fn sync_pending_approvals_and_decide_approval_drive_kernel_revision() {
     assert!(sync.pending_approvals().is_empty());
     assert_eq!(sync.kernel().snapshot().wait().revision, Revision::new(1));
 }
+
+#[test]
+fn terminal_semantic_surface_uses_cell_metrics_for_progress_and_dialog() {
+    use ironside_core::geometry::Insets;
+    use ironside_core::style::BorderStyle;
+    use ironside_core::widget::WidgetKind;
+    use ironside_engine::runtime::Runtime;
+
+    struct TermMetricsApp;
+    impl KernelApp for TermMetricsApp {
+        fn metadata(&self) -> KernelAppMetadata {
+            KernelAppMetadata::new("test.term", "Term", "0.1.0")
+        }
+        fn actions(&self) -> Vec<ActionDescriptor> {
+            vec![]
+        }
+        fn execute(&mut self, request: &ActionRequest) -> Result<Value, ActionError> {
+            Err(ActionError::UnknownAction {
+                action: request.action.clone(),
+            })
+        }
+        fn project_semantic_tree(&self) -> Result<SemanticTree, SemanticTreeError> {
+            let mut b = SemanticTreeBuilder::new();
+            let root = b.set_root(SemanticNodeDraft::new(
+                SemanticKey::new("root")?,
+                SemanticRole::Document,
+            ))?;
+            b.add_child(
+                root,
+                SemanticNodeDraft::new(SemanticKey::new("root/prog")?, SemanticRole::Progress)
+                    .with_label("Sync")
+                    .with_value("50%"),
+            )?;
+            let dlg = b.add_child(
+                root,
+                SemanticNodeDraft::new(SemanticKey::new("root/dlg")?, SemanticRole::Dialog)
+                    .with_label("Confirm"),
+            )?;
+            b.add_child(
+                dlg,
+                SemanticNodeDraft::new(SemanticKey::new("root/dlg/body")?, SemanticRole::Text)
+                    .with_label("Proceed?"),
+            )?;
+            b.build()
+        }
+    }
+
+    let kernel = AgentKernel::mount(TermMetricsApp).expect("mount TermMetricsApp");
+    let handle = KernelHandle::local(kernel);
+    let (surface, _sync) = KernelSurface::attach(
+        handle,
+        Actor::human("alice").with_session("term"),
+        SemanticRenderMetrics::terminal(),
+        ViewOverrideRegistry::new(),
+    );
+
+    let mut rt = Runtime::new();
+    rt.mount(surface);
+    let tree = rt.widget_tree().expect("mounted tree");
+
+    // Progress bar renders as a single-row Unicode bar (`height == 1.0`) in terminal mode.
+    let mut found_prog = false;
+    let mut found_dlg_panel = false;
+    let mut stack = vec![tree.root_id()];
+    while let Some(id) = stack.pop() {
+        let Some(widget) = tree.get(id) else {
+            continue;
+        };
+        if let WidgetKind::RichText(spans) = widget.kind() {
+            let joined: String = spans.iter().map(|s| s.text.as_str()).collect();
+            if joined.contains("Sync") && joined.contains("50%") {
+                assert_eq!(widget.style().and_then(|s| s.height), Some(1.0));
+                found_prog = true;
+            }
+        }
+        if matches!(widget.kind(), WidgetKind::Container)
+            && let Some(style) = widget.style()
+            && style
+                .border
+                .is_some_and(|b| b.style == BorderStyle::Rounded)
+            && style.padding == Some(Insets::all(1.0))
+        {
+            found_dlg_panel = true;
+        }
+        stack.extend_from_slice(widget.children());
+    }
+    assert!(
+        found_prog,
+        "expected 1-row Unicode progress bar in terminal mode"
+    );
+    assert!(
+        found_dlg_panel,
+        "expected rounded 1-cell padded dialog container in terminal mode"
+    );
+}

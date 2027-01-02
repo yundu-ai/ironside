@@ -1,3 +1,4 @@
+#[cfg(feature = "async-handle")]
 use std::sync::{
     Arc,
     atomic::{AtomicUsize, Ordering},

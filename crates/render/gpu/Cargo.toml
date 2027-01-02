@@ -1,0 +1,41 @@
+[package]
+name = "ironside-render-gpu"
+description = "Hardware-accelerated GPU rendering backend for Ironside powered by wgpu and cosmic-text"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+readme = "README.md"
+keywords = ["wgpu", "gpu", "rendering", "gui", "ironside"]
+categories = ["rendering", "rendering::graphics-api", "gui"]
+
+[features]
+default = ["vector", "svg"]
+debug = ["dep:ironside-debug", "ironside-debug/debug", "ironside-engine/debug"]
+vector = ["dep:tiny-skia", "dep:svgtypes"]
+svg = ["ironside-engine/svg"]
+
+[dependencies]
+ironside-core.workspace = true
+ironside-debug = { workspace = true, optional = true }
+ironside-engine.workspace = true
+wgpu = "26"
+bytemuck = { version = "1", features = ["derive"] }
+cosmic-text = "0.17"
+tiny-skia = { version = "0.11", optional = true }
+svgtypes = { version = "0.15", optional = true }
+
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+pollster = "1.0"
+
+[target.'cfg(any(target_os = "macos", target_os = "ios"))'.dependencies]
+metal = "0.32"
+objc = "0.2"
+wgpu-hal = "26"
+
+[target.'cfg(all(target_arch = "wasm32", target_os = "unknown"))'.dependencies]
+wgpu = { version = "26", features = ["webgpu", "webgl"] }
+
+[lints]
+workspace = true

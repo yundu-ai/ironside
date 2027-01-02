@@ -43,6 +43,10 @@ pub enum ManifestValidationError {
         extension_point: String,
         reason: String,
     },
+    InvalidActivationEvent {
+        event: String,
+        reason: String,
+    },
     InvalidTarget {
         target: String,
         reason: String,
@@ -101,6 +105,9 @@ impl fmt::Display for ManifestValidationError {
                 f,
                 "invalid contribution extension point `{extension_point}`: {reason}"
             ),
+            Self::InvalidActivationEvent { event, reason } => {
+                write!(f, "invalid activation event `{event}`: {reason}")
+            }
             Self::InvalidTarget { target, reason } => {
                 write!(f, "invalid target platform `{target}`: {reason}")
             }

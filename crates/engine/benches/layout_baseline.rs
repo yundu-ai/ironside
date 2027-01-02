@@ -58,7 +58,7 @@ impl Component for ThousandNodeRoot {
             for col_idx in 0..count {
                 if row_idx == TARGET_ROW && col_idx == TARGET_COL {
                     items.push(WidgetNode::component(ReactiveCell {
-                        label: self.target_label.clone(),
+                        label: self.target_label,
                     }));
                 } else {
                     items.push(
@@ -104,7 +104,7 @@ impl BenchFixture {
         let label = signal(initial_label.to_string());
         let mut rt = Runtime::new();
         let root_id = rt.mount(ThousandNodeRoot {
-            target_label: label.clone(),
+            target_label: label,
         });
         let tree = rt.widget_tree().expect("mounted tree");
         assert_eq!(tree.len(), TOTAL_NODES);

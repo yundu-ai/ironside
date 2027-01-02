@@ -1,3 +1,4 @@
+use crate::native_control::NativeControlDescriptor;
 use crate::semantic::{ActionBinding, SemanticKey, SemanticRole, SemanticState};
 
 /// Optional semantic annotation attached to a [`super::WidgetNode`] so pure-component UIs
@@ -10,6 +11,8 @@ pub struct WidgetSemantics {
     pub value: Option<String>,
     pub state: SemanticState,
     pub actions: Vec<ActionBinding>,
+    /// Present when the widget explicitly opted into OS-native rendering via `.native()` (ADR-0041).
+    pub native_control: Option<NativeControlDescriptor>,
 }
 
 impl WidgetSemantics {
@@ -21,6 +24,7 @@ impl WidgetSemantics {
             value: None,
             state: SemanticState::default(),
             actions: Vec::new(),
+            native_control: None,
         }
     }
 
@@ -41,6 +45,11 @@ impl WidgetSemantics {
 
     pub fn with_action(mut self, binding: ActionBinding) -> Self {
         self.actions.push(binding);
+        self
+    }
+
+    pub fn with_native_control(mut self, descriptor: NativeControlDescriptor) -> Self {
+        self.native_control = Some(descriptor);
         self
     }
 }

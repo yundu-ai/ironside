@@ -1,0 +1,6 @@
+{
+  "name": "libironside_napi.so",
+  "types": "./index.d.ts",
+  "version": "0.6.0",
+  "description": "Ironside HarmonyOS N-API native bridge types"
+}

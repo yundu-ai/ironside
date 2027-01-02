@@ -4,7 +4,7 @@
 
 [Ironside](https://github.com/yundu-ai/ironside) 框架的零依赖响应式状态原语（`Signal`、`ReadSignal`、`WriteSignal`、`Observer` 与 `Subscription`）。
 
-`ironside-reactivity` 位于 Ironside 工作区架构的**第 1 层**，零外部运行期依赖、零内部 crate 依赖，既可服务于 Ironside UI Runtime，也可作为独立的 Rust 响应式内核分发使用。
+`ironside-reactivity` 位于 Ironside 工作区架构的**第 1 层**，默认零依赖（零外部运行期依赖、零内部 crate 依赖；仅在显式启用可选 `debug` feature 时引入 `ironside-debug` 以输出零残留信号调试探针），既可服务于 Ironside UI Runtime，也可作为独立的 Rust 响应式内核分发使用。
 
 ## 核心能力
 

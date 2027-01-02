@@ -189,8 +189,8 @@ impl Component for StyledParentComponent {
 
         WidgetNode::container(vec![
             WidgetNode::component(StyledCard {
-                title: self.card_title.clone(),
-                own_bg: self.card_bg.clone(),
+                title: self.card_title,
+                own_bg: self.card_bg,
             })
             .with_style(outer_style),
             WidgetNode::component(UnstyledLeaf {
@@ -209,9 +209,9 @@ fn component_outer_style_merges_with_child_style_and_survives_child_rebuild() {
 
     let mut rt = Runtime::new();
     let root_id = rt.mount(StyledParentComponent {
-        card_title: title.clone(),
-        card_bg: bg.clone(),
-        outer_grow: grow.clone(),
+        card_title: title,
+        card_bg: bg,
+        outer_grow: grow,
     });
 
     let children = rt.get_widget(root_id).expect("root").children().to_vec();
@@ -316,9 +316,7 @@ impl Component for DirectWrapperRoot {
 fn direct_wrapper_component_stays_transparent_and_forwards_outer_style_to_inner_widget() {
     let width = signal(120.0_f32);
     let mut rt = Runtime::new();
-    let root_id = rt.mount(DirectWrapperRoot {
-        width: width.clone(),
-    });
+    let root_id = rt.mount(DirectWrapperRoot { width });
     let tree = rt.widget_tree().expect("tree");
 
     let wrapper_id = tree.get(root_id).expect("root").children()[0];
@@ -403,8 +401,8 @@ fn inline_style_change_updates_snapshot_and_reports_only_changed_nodes_rebuilt()
 
     let mut rt = Runtime::new();
     let root_id = rt.mount(DynamicInlineStyleComponent {
-        active: active.clone(),
-        show_placeholder_style: show_placeholder_style.clone(),
+        active,
+        show_placeholder_style,
     });
 
     let children = rt.get_widget(root_id).expect("root").children().to_vec();

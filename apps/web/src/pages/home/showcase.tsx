@@ -72,7 +72,7 @@ function GpuStudioVisual() {
         />
       </svg>
       <div className="absolute right-6 bottom-5 font-mono text-xs tracking-wider text-foreground/65">
-        WGSL · SLANG · SPIR-V · NAGA
+        WGSL · WGPU · NAGA · COSMIC-TEXT
       </div>
     </div>
   )

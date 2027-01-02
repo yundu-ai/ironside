@@ -1,6 +1,5 @@
 use std::cmp::Reverse;
 
-use ironside_core::rich_text::rich_text_plain;
 use ironside_core::types::WidgetId;
 use ironside_core::widget::{Widget, WidgetChanges, WidgetKind, WidgetTree};
 
@@ -147,11 +146,7 @@ impl LayoutTree {
                             self.upsert_leaf(id, widget.style().cloned(), Some(content.clone()));
                         }
                         WidgetKind::RichText(spans) => {
-                            self.upsert_leaf(
-                                id,
-                                widget.style().cloned(),
-                                Some(rich_text_plain(spans)),
-                            );
+                            self.upsert_rich_text_leaf(id, widget.style().cloned(), spans.clone());
                         }
                         WidgetKind::Placeholder { .. }
                         | WidgetKind::Image { .. }
@@ -220,7 +215,7 @@ impl LayoutTree {
                 self.upsert_leaf(id, style, Some(content.clone()));
             }
             WidgetKind::RichText(spans) => {
-                self.upsert_leaf(id, style, Some(rich_text_plain(spans)));
+                self.upsert_rich_text_leaf(id, style, spans.clone());
             }
             WidgetKind::Placeholder { .. }
             | WidgetKind::Image { .. }

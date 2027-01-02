@@ -41,8 +41,8 @@ struct OverlayApp {
 impl Component for OverlayApp {
     fn build(&self, ctx: &mut BuildContext) -> WidgetNode {
         let log = Rc::clone(&self.dismiss_log);
-        let show_modal = self.show_modal.clone();
-        let show_popover = self.show_popover.clone();
+        let show_modal = self.show_modal;
+        let show_popover = self.show_popover;
         ctx.on_event(move |event| {
             if let Event::Dismiss(d) = event {
                 log.borrow_mut().push(d.reason);
@@ -148,9 +148,9 @@ fn overlay_stack_open_order_hit_test_focus_trap_dismiss_and_scene_order() {
 
     let mut rt = Runtime::new();
     let root = rt.mount(OverlayApp {
-        show_modal: show_modal.clone(),
-        show_popover: show_popover.clone(),
-        show_tooltip: show_tooltip.clone(),
+        show_modal,
+        show_popover,
+        show_tooltip,
         dismiss_log: Rc::clone(&dismiss_log),
     });
 
@@ -252,7 +252,7 @@ fn overlay_stack_open_order_hit_test_focus_trap_dismiss_and_scene_order() {
     );
 
     // Tooltip with pass_through does not block hit test on underlying main button.
-    let mut tip = TooltipDelay::new(Duration::from_millis(500), show_tooltip.clone());
+    let mut tip = TooltipDelay::new(Duration::from_millis(500), show_tooltip);
     tip.on_hover_enter(&mut rt);
     rt.advance_time(Duration::from_millis(200));
     assert!(!tip.is_open());

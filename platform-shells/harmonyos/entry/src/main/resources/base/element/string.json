@@ -1,0 +1,16 @@
+{
+  "string": [
+    {
+      "name": "module_desc",
+      "value": "Ironside HarmonyOS native demo HAP"
+    },
+    {
+      "name": "EntryAbility_desc",
+      "value": "Ironside Daypulse native entry"
+    },
+    {
+      "name": "EntryAbility_label",
+      "value": "Ironside"
+    }
+  ]
+}

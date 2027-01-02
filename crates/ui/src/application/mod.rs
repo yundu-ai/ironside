@@ -1,6 +1,10 @@
 //! High-level `Application` facade driving `PlatformHost` events through `Runtime`,
 //! `LayoutTree`, `SceneBuilder`, and optional `Renderer` frames.
 
+mod run_window;
+
+pub use run_window::{is_headless_environment, run_window};
+
 use std::cell::Cell;
 use std::rc::Rc;
 use std::time::Duration;
@@ -171,7 +175,8 @@ impl Application {
                         };
                     }
                     PointerKind::Up(button) => {
-                        let _ = self.runtime.dispatch_pointer(
+                        let _ = self.runtime.dispatch_pointer_with_layout(
+                            &self.layout,
                             hit,
                             PointerEvent {
                                 kind: PointerEventKind::Up,
@@ -184,7 +189,8 @@ impl Application {
                         );
                     }
                     PointerKind::Move | PointerKind::Entered => {
-                        let _ = self.runtime.dispatch_pointer(
+                        let _ = self.runtime.dispatch_pointer_with_layout(
+                            &self.layout,
                             hit,
                             PointerEvent {
                                 kind: PointerEventKind::Move,
@@ -194,7 +200,8 @@ impl Application {
                         );
                     }
                     PointerKind::Left => {
-                        let _ = self.runtime.dispatch_pointer(
+                        let _ = self.runtime.dispatch_pointer_with_layout(
+                            &self.layout,
                             None,
                             PointerEvent {
                                 kind: PointerEventKind::Move,
@@ -418,6 +425,7 @@ impl Application {
         };
         self.layout.sync_widget_tree(tree);
         self.layout.compute(self.viewport, self.measurer.as_ref());
+        self.runtime.clamp_scroll_offsets(&self.layout);
         self.layout_synced = true;
     }
 }

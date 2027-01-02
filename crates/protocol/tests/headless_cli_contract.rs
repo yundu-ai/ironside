@@ -282,4 +282,22 @@ fn cli_enforces_schema_stdout_stderr_separation_exit_codes_and_ndjson_replay() {
     let replayed: Value = serde_json::from_str(out.trim()).unwrap();
     validate_instance(&envelope_schema, &replayed).expect("replay envelope matches schema");
     assert_eq!(replayed["data"]["revision"], json!(2));
+
+    // Doctor command succeeds offline and matches CliJsonEnvelope schema.
+    let (doc_code, doc_out, doc_err) =
+        run_cli_cmd(&handle, &["ironside-headless", "--json", "doctor"]);
+    assert_eq!(doc_code, EXIT_OK);
+    assert!(doc_err.is_empty());
+    let doc_env: Value = serde_json::from_str(doc_out.trim()).unwrap();
+    validate_instance(&envelope_schema, &doc_env).expect("doctor envelope matches schema");
+    assert_eq!(doc_env["data"]["status"].as_str(), Some("ok"));
+    assert!(doc_env["data"]["core_schema_count"].as_u64().unwrap() >= 15);
+
+    // Errors emit actionable hints to stderr per clig.dev.
+    let (bad_code, _bad_out, bad_err) = run_cli_cmd(
+        &handle,
+        &["ironside-headless", "invoke", "nonexistent.action"],
+    );
+    assert_eq!(bad_code, EXIT_USAGE_OR_CONTRACT);
+    assert!(bad_err.contains("hint:"));
 }

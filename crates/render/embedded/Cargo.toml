@@ -1,0 +1,23 @@
+[package]
+name = "ironside-render-embedded"
+description = "Pure-Rust #![no_std] embedded display renderer, MIPI DBI/SSD1306 pixel encoder, RLE codec, and COBS+CRC-32 Hardware Preview Bridge wire protocol for Ironside (ADR-0044)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+readme = "README.md"
+keywords = ["embedded", "no-std", "esp32", "display", "ironside"]
+categories = ["embedded", "no-std", "rendering"]
+
+[features]
+default = ["alloc"]
+alloc = []
+std = ["alloc"]
+scene = ["alloc", "std", "dep:ironside-core"]
+
+[dependencies]
+ironside-core = { workspace = true, optional = true }
+
+[lints]
+workspace = true

@@ -3,6 +3,8 @@
 
 mod diff;
 mod dto;
+mod patch;
+mod preferences;
 mod projection;
 mod synthetic;
 #[cfg(test)]
@@ -22,6 +24,11 @@ use crate::types::WidgetId;
 pub use diff::{AccessibilityTreeUpdate, LiveAnnouncement};
 pub use dto::{
     A11yActionPayload, A11yActionRequestDto, A11yNodeDto, A11ySnapshotDto, A11yTreeUpdateDto,
+};
+pub use patch::{IncrementalA11yTracker, apply_a11y_update};
+pub use preferences::{
+    AccessibilityPreferences, FONT_SCALE_MAX, FONT_SCALE_MIN, ForcedColorPalette,
+    HIGH_CONTRAST_FOCUS_RING_LP,
 };
 pub use projection::{
     A11yProjectionInput, APPROVALS_ROOT_KEY, NOTICE_KEY, approval_action_key, approval_item_key,

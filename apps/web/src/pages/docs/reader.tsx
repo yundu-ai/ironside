@@ -73,6 +73,51 @@ export function Reader({ slug }: { slug: string }) {
     document.title = computedTitle
   }, [computedTitle])
 
+  const sectionIds = page?.sections.map((s) => s.id) ?? []
+  const sectionKey = sectionIds.join("\u001f")
+  const [activeSectionId, setActiveSectionId] = useState<string>("")
+  const currentSectionId = sectionIds.includes(activeSectionId) ? activeSectionId : (sectionIds[0] ?? "")
+
+  useEffect(() => {
+    const ids = sectionKey ? sectionKey.split("\u001f") : []
+    if (ids.length === 0) return
+
+    let rafId = 0
+    const updateActive = () => {
+      rafId = 0
+      const nearBottom = window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 24
+      if (nearBottom) {
+        setActiveSectionId(ids[ids.length - 1] ?? "")
+        return
+      }
+      let current = ids[0] ?? ""
+      for (const id of ids) {
+        const el = document.getElementById(id)
+        if (!el) continue
+        if (el.getBoundingClientRect().top <= 136) {
+          current = id
+        } else {
+          break
+        }
+      }
+      setActiveSectionId(current)
+    }
+
+    const onScroll = () => {
+      if (rafId !== 0) return
+      rafId = window.requestAnimationFrame(updateActive)
+    }
+
+    onScroll()
+    window.addEventListener("scroll", onScroll, { passive: true })
+    window.addEventListener("resize", onScroll, { passive: true })
+    return () => {
+      if (rafId !== 0) window.cancelAnimationFrame(rafId)
+      window.removeEventListener("scroll", onScroll)
+      window.removeEventListener("resize", onScroll)
+    }
+  }, [sectionKey])
+
   if (!page) {
     return (
       <>
@@ -128,10 +173,10 @@ export function Reader({ slug }: { slug: string }) {
                         params={{ slug: item.slug }}
                         aria-current={isCurrent ? "page" : undefined}
                         className={cn(
-                          "flex min-h-10 items-center rounded-sm border-s-2 px-3 py-1.5 text-[15px] no-underline transition-colors",
+                          "flex min-h-9 items-center rounded-lg px-3 py-1.5 text-[14px] leading-snug no-underline transition-colors",
                           isCurrent
-                            ? "border-primary bg-surface font-medium text-foreground"
-                            : "border-transparent text-muted-foreground hover:bg-surface/60 hover:text-foreground",
+                            ? "bg-primary/12 font-medium text-primary ring-1 ring-inset ring-primary/25"
+                            : "text-muted-foreground hover:bg-surface/70 hover:text-foreground",
                         )}
                       >
                         {item.title}
@@ -147,7 +192,7 @@ export function Reader({ slug }: { slug: string }) {
             <div className="flex flex-col gap-3">
               <div className="flex items-center gap-2">
                 <Badge variant="accent">{page.tag}</Badge>
-                <Badge variant="secondary">v0.4.0</Badge>
+                <Badge variant="secondary">v0.6.0</Badge>
               </div>
               <h1 className="text-[clamp(30px,2.2vw+22px,44px)] leading-[1.1] font-medium tracking-tight">
                 {page.title}
@@ -249,19 +294,38 @@ export function Reader({ slug }: { slug: string }) {
           </article>
 
           <aside
-            className="hidden flex-col gap-2 xl:sticky xl:inset-bs-[calc(var(--nav-h)+28px)] xl:flex"
+            className="hidden flex-col gap-1.5 xl:sticky xl:inset-bs-[calc(var(--nav-h)+28px)] xl:flex"
             aria-label={t("onThisPage")}
           >
-            <p className="mbe-1 font-mono text-[13px] font-medium text-muted-foreground">{t("onThisPage")}</p>
-            {page.sections.map((sec) => (
-              <a
-                key={sec.id}
-                href={`#${sec.id}`}
-                className="py-1 text-sm text-muted-foreground no-underline transition-colors hover:text-foreground"
-              >
-                {sec.heading}
-              </a>
-            ))}
+            <p className="mbe-1.5 font-mono text-[13px] font-medium text-muted-foreground">{t("onThisPage")}</p>
+            <div className="flex flex-col gap-0.5">
+              {page.sections.map((sec) => {
+                const isActive = currentSectionId === sec.id
+                return (
+                  <a
+                    key={sec.id}
+                    href={`#${sec.id}`}
+                    aria-current={isActive ? "location" : undefined}
+                    onClick={() => setActiveSectionId(sec.id)}
+                    className={cn(
+                      "flex items-center gap-2 rounded-md px-2.5 py-1.5 text-sm leading-snug no-underline transition-colors",
+                      isActive
+                        ? "bg-primary/10 font-medium text-primary"
+                        : "text-muted-foreground hover:bg-surface/60 hover:text-foreground",
+                    )}
+                  >
+                    <span
+                      aria-hidden="true"
+                      className={cn(
+                        "size-1.5 shrink-0 rounded-full transition-colors",
+                        isActive ? "bg-primary" : "bg-transparent",
+                      )}
+                    />
+                    <span className="min-w-0 truncate">{sec.heading}</span>
+                  </a>
+                )
+              })}
+            </div>
           </aside>
         </div>
       </main>

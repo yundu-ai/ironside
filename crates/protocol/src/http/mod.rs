@@ -5,6 +5,8 @@ pub mod config;
 pub mod dto;
 mod handlers;
 pub mod hooks;
+#[cfg(feature = "mcp")]
+mod mcp_session;
 pub mod openapi;
 pub mod problem;
 pub mod trace;
@@ -28,14 +30,19 @@ pub use auth::{
     StaticTokenAuthenticator, require_capability,
 };
 pub use config::{
-    DEFAULT_MAX_BODY_BYTES, DEFAULT_SSE_BROADCAST_CAPACITY, DEFAULT_SSE_KEEP_ALIVE_INTERVAL,
-    DEFAULT_SSE_RETRY_MS, HttpGatewayConfig, HttpServerError,
+    DEFAULT_MAX_BODY_BYTES, DEFAULT_MCP_MAX_SESSIONS, DEFAULT_MCP_SESSION_IDLE_TTL,
+    DEFAULT_SSE_BROADCAST_CAPACITY, DEFAULT_SSE_KEEP_ALIVE_INTERVAL, DEFAULT_SSE_RETRY_MS,
+    HttpGatewayConfig, HttpServerError,
 };
 pub use dto::{
     AcquireLeaseBody, ApprovalResolutionDto, ApproveDecisionBody, HEADER_REVISION, HealthResponse,
     IfMatchCondition, InvokeActionBody, ReasonDecisionBody, SseApprovalUpdateEvent,
     SseConnectedEvent, SseResyncEvent, decode_semantic_key_path, format_revision_etag,
     if_none_match_matches, parse_if_match,
+};
+#[cfg(feature = "mcp")]
+pub use handlers::{
+    HEADER_MCP_METHOD, HEADER_MCP_NAME, HEADER_MCP_PROTOCOL_VERSION, HEADER_MCP_SESSION_ID,
 };
 #[cfg(feature = "otel")]
 pub use hooks::OtelHttpHookAdapter;
@@ -61,6 +68,8 @@ pub(crate) struct GatewayState {
     pub(crate) events_tx: broadcast::Sender<KernelChangeEvent>,
     pub(crate) _kernel_sub: Arc<KernelSubscription>,
     pub(crate) shutdown_tx: watch::Sender<bool>,
+    #[cfg(feature = "mcp")]
+    pub(crate) mcp_sessions: Arc<mcp_session::McpSessionStore>,
 }
 
 impl GatewayState {
@@ -74,6 +83,12 @@ impl GatewayState {
             let _ = tx_clone.send(event.clone());
         });
         let (shutdown_tx, _) = watch::channel(false);
+        #[cfg(feature = "mcp")]
+        let mcp_sessions = Arc::new(mcp_session::McpSessionStore::new(
+            kernel.clone(),
+            config.mcp_max_sessions,
+            config.mcp_session_idle_ttl,
+        ));
         Self {
             kernel,
             config: Arc::new(config),
@@ -81,6 +96,8 @@ impl GatewayState {
             events_tx,
             _kernel_sub: Arc::new(kernel_sub),
             shutdown_tx,
+            #[cfg(feature = "mcp")]
+            mcp_sessions,
         }
     }
 }

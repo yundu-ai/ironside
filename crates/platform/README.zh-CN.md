@@ -4,7 +4,20 @@
 
 [Ironside](https://github.com/yundu-ai/ironside) 框架的平台窗口宿主抽象、统一输入/生命周期事件、`winit` 映射器以及跨平台 Native View Island 绑定层。
 
-`ironside-platform` 位于 Ironside 工作区架构的**第 4 层**，与渲染后端、插件与协议层之间零横向依赖。仅依赖 `ironside-core`、`raw-window-handle`、`winit` 及纯 Rust 平台门控绑定（macOS 为 `objc2-app-kit`，Windows 为最小特性集 `windows-sys`，Linux 为纯 Rust `x11rb`）。
+`ironside-platform` 位于 Ironside 工作区架构的**第 4 层**，与渲染后端、插件与协议层之间零横向依赖。其核心仅依赖 `ironside-core`、`raw-window-handle` 及纯 Rust 平台门控绑定（macOS 为 `objc2-app-kit`，Windows 为最小特性集 `windows-sys`，Linux 为纯 Rust `x11rb`）。桌面窗口库 `winit` 由默认启用的 `winit-host` feature 控制，移动端、嵌入式或无头目标可通过 `--no-default-features` 实现零 `winit` 编译。
+
+## Feature Flags
+
+| Feature             | 默认启用 | 引入依赖                                                        | 说明                                                                               |
+| ------------------- | -------- | --------------------------------------------------------------- | ---------------------------------------------------------------------------------- |
+| `winit-host`        | 是       | `winit`                                                         | 启用桌面 `winit` 窗口宿主与输入映射（`--no-default-features` 可无 `winit` 编译）   |
+| `wasm-debug-host`   | 否       | `js-sys`, `wasm-bindgen`, `wasm-bindgen-futures`, `web-sys`     | 在 `wasm32-unknown-unknown` 上启用浏览器调试宿主垫片（仅用于本地调试宿主）         |
+| `a11y-accesskit`    | 否       | `accesskit`, `accesskit_winit`, `winit-host`                    | 通过 AccessKit 接入操作系统无障碍读屏树                                            |
+| `desktop-clipboard` | 否       | `arboard`                                                       | 通过 `arboard` 启用桌面原生剪贴板读写                                              |
+| `desktop-dialogs`   | 否       | `rfd`, `tokio`                                                  | 通过 `rfd` 启用桌面原生文件/目录/消息对话框                                        |
+| `desktop-menus`     | 否       | `muda`                                                          | 通过 `muda` 在 macOS/Windows 上启用桌面原生菜单栏与上下文菜单                      |
+| `desktop-tray`      | 否       | `tray-icon`                                                     | 通过 `tray-icon` 在 macOS/Windows 上启用桌面原生系统托盘图标                       |
+| `desktop-services`  | 否       | `desktop-clipboard`, `desktop-dialogs`                          | 便捷组合 feature，同时启用 `desktop-clipboard` 与 `desktop-dialogs`                |
 
 ## 核心能力
 
@@ -36,6 +49,7 @@ manager.sync(&[NativeTextInputState {
     frame: Rect::new(16.0, 48.0, 240.0, 32.0),
     value: "Hello".into(),
     placeholder: "Enter text...".into(),
+    visible: true,
 }]);
 
 assert!(manager.should_route_keyboard_to_runtime());

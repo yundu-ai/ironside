@@ -1,14 +1,120 @@
+use std::sync::Arc;
+
 use ironside_core::geometry::Size;
+use ironside_core::rich_text::{TextSpan, rich_text_plain};
 use ironside_core::style::Style;
+pub use ironside_core::text::{
+    FallbackTextLayoutEngine, FixedCellTextLayoutEngine, ParagraphLayout, ParagraphSpec,
+    RichSpanSpec, ShapedParagraph, TextLayoutAffinity, TextLayoutEngine, TextLayoutProvider,
+    WrapMode, active_text_layout_engine, reset_active_text_layout_engine,
+    set_active_text_layout_engine, with_scoped_text_layout_engine,
+};
 
 /// Measures text in logical coordinates, decoupling layout from concrete font or terminal backends.
 pub trait TextMeasurer {
     fn measure(&self, text: &str, style: Option<&Style>, max_width: Option<f32>) -> Size<f32>;
 
+    /// Measures a multi-style inline rich text paragraph with per-span bold/italic/monospace/size
+    /// attributes so Taffy layout matches multi-span shaping & line-wrapping height 1:1.
+    fn measure_rich_text(
+        &self,
+        spans: &[TextSpan],
+        style: Option<&Style>,
+        max_width: Option<f32>,
+    ) -> Size<f32> {
+        self.measure(&rich_text_plain(spans), style, max_width)
+    }
+
     /// Optional metrics fingerprint used by `LayoutTree` to retain or invalidate cached text
     /// measurements across computes. Defaults to `None` (remeasure every pass).
     fn metrics_fingerprint(&self) -> Option<u64> {
         None
+    }
+
+    /// Optionally exposes an underlying glyph-accurate [`TextLayoutEngine`] sharing the same
+    /// font or terminal cell metrics.
+    fn as_text_layout_engine(&self) -> Option<&dyn TextLayoutEngine> {
+        None
+    }
+}
+
+/// Shapes `spec` using the currently active [`TextLayoutEngine`] (thread-local scoped override,
+/// then process-wide registered backend such as GPU or Terminal, else [`FallbackTextLayoutEngine`]).
+pub fn shape_paragraph(spec: &ParagraphSpec) -> Arc<ShapedParagraph> {
+    active_text_layout_engine().layout_paragraph(spec)
+}
+
+/// Shapes `spec` preferring any registered/scoped [`TextLayoutEngine`], then an explicit
+/// `measurer`'s [`TextMeasurer::as_text_layout_engine`], and finally [`FallbackTextLayoutEngine`].
+pub fn shape_paragraph_for_measurer(
+    spec: &ParagraphSpec,
+    measurer: Option<&dyn TextMeasurer>,
+) -> Arc<ShapedParagraph> {
+    let active = active_text_layout_engine();
+    let fallback_fp = TextLayoutEngine::metrics_fingerprint(&FallbackTextLayoutEngine::new());
+    if TextLayoutEngine::metrics_fingerprint(active.as_ref()) != fallback_fp {
+        return active.layout_paragraph(spec);
+    }
+    if let Some(engine) = measurer.and_then(TextMeasurer::as_text_layout_engine) {
+        return engine.layout_paragraph(spec);
+    }
+    active.layout_paragraph(spec)
+}
+
+/// Adapts any [`TextLayoutEngine`] (or the dynamically active global/scoped engine) to
+/// [`TextMeasurer`] so `LayoutTree`, `SceneBuilder`, and interactive widgets share identical
+/// glyph geometry.
+#[derive(Clone, Default)]
+pub struct TextLayoutMeasurer {
+    engine: Option<Arc<dyn TextLayoutEngine>>,
+}
+
+impl TextLayoutMeasurer {
+    /// Creates a measurer backed by an explicit [`TextLayoutEngine`].
+    pub fn new(engine: Arc<dyn TextLayoutEngine>) -> Self {
+        Self {
+            engine: Some(engine),
+        }
+    }
+
+    /// Creates a measurer that dynamically resolves [`active_text_layout_engine`] on each call.
+    pub fn active() -> Self {
+        Self { engine: None }
+    }
+
+    fn resolve_engine(&self) -> Arc<dyn TextLayoutEngine> {
+        self.engine
+            .as_ref()
+            .map(Arc::clone)
+            .unwrap_or_else(active_text_layout_engine)
+    }
+}
+
+impl TextLayoutEngine for TextLayoutMeasurer {
+    fn metrics_fingerprint(&self) -> Option<u64> {
+        TextLayoutEngine::metrics_fingerprint(self.resolve_engine().as_ref())
+    }
+
+    fn layout_paragraph(&self, spec: &ParagraphSpec) -> Arc<ParagraphLayout> {
+        self.resolve_engine().layout_paragraph(spec)
+    }
+}
+
+impl TextMeasurer for TextLayoutMeasurer {
+    fn metrics_fingerprint(&self) -> Option<u64> {
+        TextLayoutEngine::metrics_fingerprint(self.resolve_engine().as_ref())
+    }
+
+    fn measure(&self, text: &str, style: Option<&Style>, max_width: Option<f32>) -> Size<f32> {
+        if text.is_empty() {
+            return Size::zero();
+        }
+        let spec = ParagraphSpec::from_style(text, style, max_width);
+        self.resolve_engine().layout_paragraph(&spec).size()
+    }
+
+    fn as_text_layout_engine(&self) -> Option<&dyn TextLayoutEngine> {
+        self.engine.as_deref()
     }
 }
 
@@ -50,29 +156,87 @@ pub fn truncate_with_ellipsis(
     if width_of(ellipsis) > max_width {
         return String::new();
     }
-    let mut best = String::new();
-    let mut candidate = String::new();
-    for ch in single_line.chars() {
-        candidate.push(ch);
-        let mut with_ellipsis = candidate.clone();
-        with_ellipsis.push('…');
-        if width_of(&with_ellipsis) <= max_width {
-            best = with_ellipsis;
+    // Binary search over UTF-8 char boundary offsets to avoid O(N^2) measurement calls.
+    let mut boundaries: Vec<usize> = single_line.char_indices().map(|(i, _)| i).collect();
+    boundaries.push(single_line.len());
+    let mut lo = 0usize;
+    let mut hi = boundaries.len() - 1;
+    let mut best_end = 0usize;
+    let mut probe = String::with_capacity(single_line.len() + ellipsis.len());
+    while lo <= hi {
+        let mid = lo + (hi - lo) / 2;
+        let end = boundaries[mid];
+        probe.clear();
+        probe.push_str(&single_line[..end]);
+        probe.push_str(ellipsis);
+        if width_of(&probe) <= max_width {
+            best_end = end;
+            lo = mid + 1;
         } else {
-            break;
+            if mid == 0 {
+                break;
+            }
+            hi = mid - 1;
         }
     }
-    if best.is_empty() {
-        ellipsis.to_string()
-    } else {
-        best
-    }
+    let mut out = String::with_capacity(best_end + ellipsis.len());
+    out.push_str(&single_line[..best_end]);
+    out.push_str(ellipsis);
+    out
 }
 
 #[derive(Debug, Clone, Copy, PartialEq)]
 enum MetricsMode {
     Proportional,
     Fixed { char_width: f32, line_height: f32 },
+}
+
+/// Decorator scaling measured text font sizes by an [`AccessibilityPreferences`] `font_scale`
+/// (`0.8x..=2.0x`) so elastic layouts grow cleanly under Dynamic Type without clipping (ADR-0040).
+pub struct ScaledTextMeasurer<'a> {
+    inner: &'a dyn TextMeasurer,
+    font_scale: f32,
+}
+
+impl<'a> ScaledTextMeasurer<'a> {
+    pub fn new(inner: &'a dyn TextMeasurer, font_scale: f32) -> Self {
+        let clamped = if font_scale.is_finite() {
+            font_scale.clamp(
+                ironside_core::a11y::FONT_SCALE_MIN,
+                ironside_core::a11y::FONT_SCALE_MAX,
+            )
+        } else {
+            1.0
+        };
+        Self {
+            inner,
+            font_scale: clamped,
+        }
+    }
+
+    pub const fn font_scale(&self) -> f32 {
+        self.font_scale
+    }
+}
+
+impl TextMeasurer for ScaledTextMeasurer<'_> {
+    fn measure(&self, text: &str, style: Option<&Style>, max_width: Option<f32>) -> Size<f32> {
+        if (self.font_scale - 1.0).abs() <= 1e-4 {
+            return self.inner.measure(text, style, max_width);
+        }
+        let mut scaled = style.cloned().unwrap_or_else(Style::empty);
+        let base = scaled
+            .font_size
+            .filter(|v| v.is_finite() && *v > 0.0)
+            .unwrap_or(14.0);
+        scaled.font_size = Some(base * self.font_scale);
+        self.inner.measure(text, Some(&scaled), max_width)
+    }
+
+    fn metrics_fingerprint(&self) -> Option<u64> {
+        let base = self.inner.metrics_fingerprint()?;
+        Some(base ^ u64::from(self.font_scale.to_bits()).wrapping_mul(0x9e37_79b9_7f4a_7c15))
+    }
 }
 
 /// Deterministic monospace `TextMeasurer` for offline tests and benchmarks.
@@ -125,6 +289,24 @@ impl Default for MonospaceTextMeasurer {
     }
 }
 
+impl TextLayoutEngine for MonospaceTextMeasurer {
+    fn metrics_fingerprint(&self) -> Option<u64> {
+        TextMeasurer::metrics_fingerprint(self)
+    }
+
+    fn layout_paragraph(&self, spec: &ParagraphSpec) -> Arc<ParagraphLayout> {
+        match self.mode {
+            MetricsMode::Proportional => FallbackTextLayoutEngine::new().layout_paragraph(spec),
+            MetricsMode::Fixed {
+                char_width,
+                line_height,
+            } => {
+                FixedCellTextLayoutEngine::new(char_width, Some(line_height)).layout_paragraph(spec)
+            }
+        }
+    }
+}
+
 impl TextMeasurer for MonospaceTextMeasurer {
     fn metrics_fingerprint(&self) -> Option<u64> {
         Some(match self.mode {
@@ -140,6 +322,10 @@ impl TextMeasurer for MonospaceTextMeasurer {
         })
     }
 
+    fn as_text_layout_engine(&self) -> Option<&dyn TextLayoutEngine> {
+        Some(self)
+    }
+
     fn measure(&self, text: &str, style: Option<&Style>, max_width: Option<f32>) -> Size<f32> {
         if text.is_empty() {
             return Size::zero();
@@ -149,7 +335,7 @@ impl TextMeasurer for MonospaceTextMeasurer {
         let max_chars = max_width
             .filter(|w| w.is_finite())
             .filter(|_| char_width > 0.0)
-            .map(|w| ((w.max(0.0) / char_width).floor() as usize).max(1));
+            .map(|w| ((w.max(0.0) / char_width + 1e-4).floor() as usize).max(1));
 
         let mut total_lines: usize = 0;
         let mut max_line_chars: usize = 0;
@@ -242,74 +428,5 @@ fn place_word(
         *lines += full_lines;
         *max_line_chars = (*max_line_chars).max(max_chars);
         *current_len = word_len - full_lines * max_chars;
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn test_fixed_measurer_single_line_and_newlines() {
-        let measurer = MonospaceTextMeasurer::fixed(10.0, 20.0);
-        assert_eq!(measurer.measure("", None, None), Size::zero());
-        assert_eq!(measurer.measure("hello", None, None), Size::new(50.0, 20.0));
-        assert_eq!(
-            measurer.measure("hi\nworld", None, None),
-            Size::new(50.0, 40.0)
-        );
-        assert_eq!(
-            measurer.measure("a\n\nb", None, None),
-            Size::new(10.0, 60.0)
-        );
-    }
-
-    #[test]
-    fn test_fixed_measurer_wrapping_and_edge_widths() {
-        let measurer = MonospaceTextMeasurer::fixed(10.0, 20.0);
-
-        assert_eq!(
-            measurer.measure("hello world", None, Some(60.0)),
-            Size::new(50.0, 40.0)
-        );
-
-        assert_eq!(
-            measurer.measure("abcdefghij", None, Some(40.0)),
-            Size::new(40.0, 60.0)
-        );
-
-        assert_eq!(
-            measurer.measure("abcdefgh", None, Some(40.0)),
-            Size::new(40.0, 40.0)
-        );
-
-        assert_eq!(
-            measurer.measure("abc", None, Some(0.0)),
-            Size::new(10.0, 60.0)
-        );
-        assert_eq!(
-            measurer.measure("abc", None, Some(-5.0)),
-            Size::new(10.0, 60.0)
-        );
-        assert_eq!(
-            measurer.measure("abc", None, Some(5.0)),
-            Size::new(10.0, 60.0)
-        );
-    }
-
-    #[test]
-    fn test_default_proportional_measurer_uses_font_size() {
-        let measurer = MonospaceTextMeasurer::default();
-        let default_size = measurer.measure("abcd", None, None);
-        assert!((default_size.width - 4.0 * 14.0 * 0.6).abs() < 1e-4);
-        assert!((default_size.height - 14.0 * 1.5).abs() < 1e-4);
-
-        let custom_style = Style {
-            font_size: Some(20.0),
-            ..Style::default()
-        };
-        let custom_size = measurer.measure("abcd", Some(&custom_style), None);
-        assert!((custom_size.width - 4.0 * 20.0 * 0.6).abs() < 1e-4);
-        assert!((custom_size.height - 20.0 * 1.5).abs() < 1e-4);
     }
 }

@@ -74,13 +74,32 @@ impl UiTestHarness {
         SceneBuilder::build_for_runtime(&self.runtime, &self.layout).unwrap_or_default()
     }
 
-    /// Collects all visible text draw calls in painter's order.
+    /// Collects all visible text draw calls in painter's order (expanding `RichText` spans).
     pub fn rendered_texts(&self) -> Vec<String> {
+        let mut out = Vec::new();
+        for dc in self.scene().draw_calls {
+            match dc {
+                DrawCall::Text { text, .. } => out.push(text),
+                DrawCall::RichText { spans, .. } => {
+                    for span in spans {
+                        out.push(span.text);
+                    }
+                }
+                _ => {}
+            }
+        }
+        out
+    }
+
+    /// Collects all visible image draw calls (`image_id`, `alt_text`) in painter's order.
+    pub fn rendered_images(&self) -> Vec<(ironside_core::scene::ImageId, Option<String>)> {
         self.scene()
             .draw_calls
             .into_iter()
             .filter_map(|dc| match dc {
-                DrawCall::Text { text, .. } => Some(text),
+                DrawCall::Image {
+                    image_id, alt_text, ..
+                } => Some((image_id, alt_text)),
                 _ => None,
             })
             .collect()
@@ -103,15 +122,15 @@ impl UiTestHarness {
             let _ = self
                 .runtime
                 .set_focus(self.runtime.nearest_focusable(target));
-            self.runtime
-                .dispatch_event(Event::Pointer(PointerEvent::down(
-                    target,
-                    (point.x, point.y),
-                    PointerButton::Left,
-                )))?;
+            self.runtime.dispatch_pointer_with_layout(
+                &self.layout,
+                Some(target),
+                PointerEvent::down(target, (point.x, point.y), PointerButton::Left),
+            )?;
             let mut up = PointerEvent::down(target, (point.x, point.y), PointerButton::Left);
             up.kind = PointerEventKind::Up;
-            self.runtime.dispatch_event(Event::Pointer(up))?;
+            self.runtime
+                .dispatch_pointer_with_layout(&self.layout, Some(target), up)?;
         }
         self.update();
         Ok(hit)

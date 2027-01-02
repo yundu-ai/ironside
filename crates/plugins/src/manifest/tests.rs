@@ -3,8 +3,9 @@ use serde_json::json;
 use crate::error::ManifestValidationError;
 
 use super::{
-    Contribution, Dependency, HostManifestContext, PluginInfo, PluginManifest,
-    PluginManifestTomlExt, RuntimeType, validate_manifest,
+    ActivationEvent, Contribution, Dependency, HostManifestContext, LazyPluginManifest, PluginInfo,
+    PluginManifest, PluginManifestTomlExt, RuntimeType, validate_activation_events,
+    validate_lazy_manifest, validate_manifest,
 };
 
 fn base_manifest() -> PluginManifest {
@@ -184,6 +185,89 @@ unknown_field = "boom"
 "#;
     assert!(matches!(
         PluginManifest::from_toml(raw),
+        Err(ManifestValidationError::TomlParse { .. })
+    ));
+}
+
+#[test]
+fn lazy_manifest_activation_events_toml_and_json_roundtrip_backward_compatible() {
+    // Omitting `activation_events` deserializes cleanly with empty list (eager compatibility).
+    let legacy_toml = base_manifest().to_toml().expect("serialize base TOML");
+    let legacy_lazy =
+        LazyPluginManifest::from_toml(&legacy_toml).expect("parse legacy TOML into lazy manifest");
+    assert!(legacy_lazy.activation_events.is_empty());
+    assert!(legacy_lazy.should_activate_eagerly());
+
+    let lazy = LazyPluginManifest::new(base_manifest()).with_activation_events(vec![
+        ActivationEvent::OnExtensionPoint("app.sidebar".into()),
+        ActivationEvent::OnAction("todo.add".into()),
+        ActivationEvent::OnCommand("export.pdf".into()),
+    ]);
+    assert!(!lazy.should_activate_eagerly());
+    assert!(lazy.matches_event(&ActivationEvent::OnAction("todo.add".into())));
+    assert!(!lazy.matches_event(&ActivationEvent::OnStartup));
+
+    let toml_text = lazy.to_toml().expect("serialize lazy manifest to TOML");
+    let from_toml =
+        LazyPluginManifest::from_toml(&toml_text).expect("roundtrip lazy manifest from TOML");
+    assert_eq!(from_toml, lazy);
+
+    let json_val = serde_json::to_value(&lazy).expect("serialize JSON");
+    let from_json: LazyPluginManifest = serde_json::from_value(json_val).expect("parse JSON");
+    assert_eq!(from_json, lazy);
+
+    assert!(validate_lazy_manifest(&from_toml, &HostManifestContext::default()).is_ok());
+
+    let with_startup = LazyPluginManifest::new(base_manifest())
+        .with_activation_event(ActivationEvent::OnStartup)
+        .with_activation_event(ActivationEvent::OnCommand("pdf.export".into()));
+    assert!(with_startup.should_activate_eagerly());
+    assert_eq!(
+        ActivationEvent::parse_spec("on_startup"),
+        Some(ActivationEvent::OnStartup)
+    );
+    assert_eq!(
+        ActivationEvent::parse_spec("on_extension_point:app.sidebar"),
+        Some(ActivationEvent::OnExtensionPoint("app.sidebar".into()))
+    );
+    assert_eq!(
+        ActivationEvent::parse_spec("on_action:todo.add"),
+        Some(ActivationEvent::OnAction("todo.add".into()))
+    );
+    assert_eq!(
+        ActivationEvent::parse_spec("on_command:export.pdf"),
+        Some(ActivationEvent::OnCommand("export.pdf".into()))
+    );
+    assert_eq!(ActivationEvent::parse_spec("unknown:foo"), None);
+}
+
+#[test]
+fn rejects_invalid_activation_event_targets_and_unknown_lazy_fields() {
+    for bad in [
+        ActivationEvent::OnExtensionPoint("Bad/Point".into()),
+        ActivationEvent::OnAction("".into()),
+        ActivationEvent::OnCommand("UpperCommand".into()),
+    ] {
+        let err = validate_activation_events(&[bad]).expect_err("invalid target must fail");
+        assert!(matches!(
+            err,
+            ManifestValidationError::InvalidActivationEvent { .. }
+        ));
+    }
+
+    let raw_unknown = r#"
+[plugin]
+id = "org.example.bad"
+name = "Bad"
+version = "1.0.0"
+api = "^0.1"
+license = "MIT"
+entry = "plugin.wasm"
+runtime = "wasm"
+unexpected_top_level = 123
+"#;
+    assert!(matches!(
+        LazyPluginManifest::from_toml(raw_unknown),
         Err(ManifestValidationError::TomlParse { .. })
     ));
 }

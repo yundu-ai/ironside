@@ -15,7 +15,7 @@ use opentelemetry_sdk::trace::{SdkTracerProvider, SimpleSpanProcessor, SpanData,
 
 use super::http_bridge::OtelHttpBridge;
 use super::kernel::OtelKernelTraceObserver;
-use super::protocol::OtelProtocolTelemetry;
+use super::wire::OtelProtocolTelemetry;
 use super::{OtelInitError, OtelResourceConfig, OtelTelemetryBundle};
 
 /// Pure-Rust in-memory [`SpanExporter`] paired with [`SimpleSpanProcessor`] for deterministic tests.

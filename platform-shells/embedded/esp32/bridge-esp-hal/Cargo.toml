@@ -1,0 +1,38 @@
+[workspace]
+
+[package]
+name = "ironside-esp32-preview-bridge"
+version = "0.6.0"
+edition = "2024"
+license = "Apache-2.0"
+publish = false
+
+# Reference bare-metal #![no_std] Hardware Preview Bridge firmware for ESP32-S3 / ESP32-C3 (ADR-0044).
+# Aligned with official Rust Embedded WG & Espressif crates:
+#   - esp-hal 1.3.0 (#![no_std])
+#   - embedded-hal 1.0.0 & embedded-io 0.7.1
+#   - embedded-graphics-core 0.4.1 / mipidsi 0.10.0 / ssd1306 0.10.0
+#   - ironside-render-embedded (default-features = false -> zero heap allocation, COBS + CRC-32)
+#
+# Flash once with `is hardware flash-bridge` (or `espflash flash --release --monitor`),
+# then iterate UI code in sub-second cycles via `is dev --target esp32` without reflashing.
+
+[features]
+default = ["esp32s3", "st7789-rgb565"]
+esp32s3 = []
+esp32c3 = []
+st7789-rgb565 = []
+ili9341-rgb565 = []
+ssd1306-mono1 = []
+wifi-tcp = []
+esp32-firmware = []
+
+[dependencies]
+ironside-render-embedded = { path = "../../../../crates/render/embedded", default-features = false }
+# Uncomment the matching Espressif & display drivers when compiling with `--features esp32-firmware`
+# for physical Xtensa/RISC-V ESP32 hardware (`xtensa-esp32s3-none-elf` / `riscv32imc-unknown-none-elf`):
+# esp-hal = { version = "1.3", features = ["esp32s3"], optional = true }
+# embedded-hal = { version = "1.0", optional = true }
+# embedded-io = { version = "0.7", optional = true }
+# mipidsi = { version = "0.10", optional = true }
+# ssd1306 = { version = "0.10", optional = true }

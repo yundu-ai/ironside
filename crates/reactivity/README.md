@@ -4,7 +4,7 @@
 
 Zero-dependency reactive state primitives (`Signal`, `ReadSignal`, `WriteSignal`, `Observer`, and `Subscription`) for the [Ironside](https://github.com/yundu-ai/ironside) framework.
 
-`ironside-reactivity` sits at **Layer 1** of the Ironside workspace architecture with zero external runtime dependencies and zero internal crate dependencies, making it usable either inside Ironside or as a standalone Rust reactivity kernel.
+`ironside-reactivity` sits at **Layer 1** of the Ironside workspace architecture with zero dependencies by default (zero external runtime dependencies and zero internal crate dependencies; enabling the optional `debug` feature pulls in `ironside-debug` for zero-residue signal telemetry), making it usable either inside Ironside or as a standalone Rust reactivity kernel.
 
 ## Key Capabilities
 

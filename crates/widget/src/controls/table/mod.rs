@@ -1,9 +1,15 @@
 //! Virtualized [`DataTable`] built on [`super::VirtualList`] and [`OverlaySpec`] (issue 24).
 
 mod parts;
+pub mod pinned;
 mod state;
 
-pub use state::{ContextMenuItem, SortDirection, TableColumn, TableRowData, TableState};
+pub use pinned::{
+    ColumnPin, DualAxisTableWindow, PinnedColumnDef, PinnedVirtualTable, compute_dual_axis_window,
+};
+pub use state::{
+    ColumnSortMode, ContextMenuItem, SortDirection, TableColumn, TableRowData, TableState,
+};
 
 use std::rc::Rc;
 
@@ -14,26 +20,21 @@ use ironside_core::component::{
 use ironside_core::geometry::{Insets, Point};
 use ironside_core::semantic::{SemanticKey, SemanticRole, SemanticState};
 use ironside_core::style::{
-    Border, BorderStyle, Color, FlexAlign, FlexDirection, FlexLayout, LayoutMode, Overflow, Style,
+    Border, BorderStyle, FlexAlign, FlexDirection, FlexLayout, LayoutMode, Overflow, Style,
     TextOverflow,
 };
 use ironside_reactivity::Signal;
 
-use super::virtual_list::{VirtualList, VirtualListSource};
-use parts::{ColumnHeaderCell, ColumnToggleItem, ContextActionCallback, ContextMenuButton};
+use crate::theme::current_theme_tokens;
 
-const BG_HEADER: Color = Color::rgb(30, 41, 59);
-const BG_ROW_EVEN: Color = Color::rgb(15, 23, 42);
-const BG_ROW_ODD: Color = Color::rgb(20, 30, 50);
-const BG_ROW_SELECTED: Color = Color::rgb(37, 99, 235);
-const BG_POPUP: Color = Color::rgb(15, 23, 42);
-const BORDER_COLOR: Color = Color::rgb(71, 85, 105);
+use crate::controls::data::virtual_list::{VirtualList, VirtualListSource};
+use parts::{ColumnHeaderCell, ColumnToggleItem, ContextActionCallback, ContextMenuButton};
 
 /// Virtualized data table mapped to `Table` / `ColumnHeader` / `Row` / `Cell`.
 pub struct DataTable {
     rows: Rc<Vec<TableRowData>>,
     state: Signal<TableState>,
-    scroll_y: Signal<f32>,
+    scroll_y: Option<Signal<f32>>,
     row_height: f32,
     viewport_height: f32,
     context_menu_items: Vec<ContextMenuItem>,
@@ -51,7 +52,7 @@ impl DataTable {
         Self {
             rows: Rc::new(rows),
             state,
-            scroll_y: Signal::new(0.0),
+            scroll_y: None,
             row_height: row_height.max(20.0),
             viewport_height: viewport_height.max(40.0),
             context_menu_items: Vec::new(),
@@ -61,7 +62,7 @@ impl DataTable {
     }
 
     pub fn scroll_y(mut self, scroll_y: Signal<f32>) -> Self {
-        self.scroll_y = scroll_y;
+        self.scroll_y = Some(scroll_y);
         self
     }
 
@@ -96,7 +97,7 @@ impl Component for TableRowWidget {
         let row_id = self.row.id.clone();
         let idx = self.sorted_index;
         let ordered_ids = Rc::clone(&self.ordered_ids);
-        let state_sig = self.state.clone();
+        let state_sig = self.state;
 
         ctx.on_event(move |event| {
             let Event::Pointer(p) = event else {
@@ -126,12 +127,18 @@ impl Component for TableRowWidget {
             }
         });
 
+        let tokens = current_theme_tokens();
+        let text_color = if self.is_selected {
+            tokens.text_on_accent
+        } else {
+            tokens.text_primary
+        };
         let mut cells = Vec::with_capacity(self.visible_columns.len());
         for (col_idx, col) in self.visible_columns.iter() {
             let text = self.row.cells.get(*col_idx).cloned().unwrap_or_default();
             let mut cell_node =
                 WidgetNode::container(vec![WidgetNode::text(text.clone()).with_style(Style {
-                    color: Some(Color::white()),
+                    color: Some(text_color),
                     text_overflow: Some(TextOverflow::Ellipsis),
                     ..Style::empty()
                 })])
@@ -152,11 +159,11 @@ impl Component for TableRowWidget {
         }
 
         let bg = if self.is_selected {
-            BG_ROW_SELECTED
+            tokens.accent_primary
         } else if self.sorted_index % 2 == 0 {
-            BG_ROW_EVEN
+            tokens.surface_canvas
         } else {
-            BG_ROW_ODD
+            tokens.surface_panel
         };
         let mut node = WidgetNode::container(cells).with_style(Style {
             layout: Some(LayoutMode::Flex(FlexLayout {
@@ -214,7 +221,7 @@ impl VirtualListSource for TableVirtualSource {
             ordered_ids: Rc::clone(&self.ordered_ids),
             visible_columns: Rc::clone(&self.visible_columns),
             is_selected,
-            state: self.state.clone(),
+            state: self.state,
             semantic_key: row_key,
         })
     }
@@ -233,8 +240,15 @@ impl Component for DataTable {
                 .collect(),
         );
 
+        let scroll_y = self
+            .scroll_y
+            .unwrap_or_else(|| ctx.use_state("scroll_y", || Signal::new(0.0f32)));
+
         let ids_ev = Rc::clone(&ordered_ids);
-        let state_ev = self.state.clone();
+        let state_ev = self.state;
+        let scroll_y_ev = scroll_y;
+        let row_h = self.row_height;
+        let vp_h = self.viewport_height;
         ctx.on_event(move |event| match event {
             Event::Dismiss(_) => {
                 let mut st = state_ev.get();
@@ -253,6 +267,21 @@ impl Component for DataTable {
                     Key::ArrowDown => st.move_focus(&ids_ev, 1, k.modifiers.shift),
                     Key::ArrowUp => st.move_focus(&ids_ev, -1, k.modifiers.shift),
                     _ => return EventPropagation::Continue,
+                }
+                if let Some(focused_idx) = st.focused_row {
+                    let row_top = (focused_idx as f32) * row_h;
+                    let row_bottom = row_top + row_h;
+                    let cur_scroll = scroll_y_ev.get();
+                    let next_scroll = if row_top < cur_scroll {
+                        row_top
+                    } else if row_bottom > cur_scroll + vp_h {
+                        (row_bottom - vp_h).max(0.0)
+                    } else {
+                        cur_scroll
+                    };
+                    if (next_scroll - cur_scroll).abs() > 1e-4 {
+                        scroll_y_ev.set(next_scroll);
+                    }
                 }
                 state_ev.set(st);
                 EventPropagation::Stop
@@ -275,6 +304,7 @@ impl Component for DataTable {
             .sum::<f32>()
             .max(80.0);
 
+        let tokens = current_theme_tokens();
         let mut header_cells = Vec::with_capacity(visible_columns.len());
         for (idx, (_, col)) in visible_columns.iter().enumerate() {
             let hdr_key = self
@@ -286,8 +316,7 @@ impl Component for DataTable {
                 ColumnHeaderCell {
                     column: col.clone(),
                     sort: snapshot.sort_for(&col.id),
-                    state: self.state.clone(),
-                    resizing: Signal::new(None),
+                    state: self.state,
                     semantic_key: hdr_key,
                 },
             ));
@@ -300,10 +329,10 @@ impl Component for DataTable {
                 cross_align: FlexAlign::Center,
                 gap: 0.0,
             })),
-            background_color: Some(BG_HEADER),
+            background_color: Some(tokens.surface_control),
             border: Some(Border {
                 width: 1.0,
-                color: BORDER_COLOR,
+                color: tokens.border_normal,
                 style: BorderStyle::Solid,
             }),
             ..Style::default()
@@ -314,18 +343,13 @@ impl Component for DataTable {
             sorted_indices,
             ordered_ids,
             visible_columns,
-            state: self.state.clone(),
+            state: self.state,
             base_key: self.semantic_key.clone(),
         });
 
         let body = WidgetNode::component(
-            VirtualList::new(
-                source,
-                self.row_height,
-                self.viewport_height,
-                self.scroll_y.clone(),
-            )
-            .width(total_width),
+            VirtualList::new(source, self.row_height, self.viewport_height, scroll_y)
+                .width(total_width),
         );
 
         let mut children = vec![header_row, body];
@@ -341,7 +365,7 @@ impl Component for DataTable {
                             col_id: c.id.clone(),
                             title: c.title.clone(),
                             visible: c.visible,
-                            state: self.state.clone(),
+                            state: self.state,
                         },
                     )
                 })
@@ -352,10 +376,10 @@ impl Component for DataTable {
                     gap: 2.0,
                     ..FlexLayout::default()
                 })),
-                background_color: Some(BG_POPUP),
+                background_color: Some(tokens.surface_popup),
                 border: Some(Border {
                     width: 1.0,
-                    color: BORDER_COLOR,
+                    color: tokens.border_normal,
                     style: BorderStyle::Solid,
                 }),
                 corner_radius: Some(6.0),
@@ -375,7 +399,7 @@ impl Component for DataTable {
                             action_id: item.id.clone(),
                             label: item.label.clone(),
                             row_id: row_id.clone(),
-                            state: self.state.clone(),
+                            state: self.state,
                             on_action: self.on_context_action.clone(),
                         },
                     )
@@ -387,10 +411,10 @@ impl Component for DataTable {
                     gap: 2.0,
                     ..FlexLayout::default()
                 })),
-                background_color: Some(BG_POPUP),
+                background_color: Some(tokens.surface_popup),
                 border: Some(Border {
                     width: 1.0,
-                    color: BORDER_COLOR,
+                    color: tokens.border_normal,
                     style: BorderStyle::Solid,
                 }),
                 corner_radius: Some(6.0),

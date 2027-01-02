@@ -26,7 +26,7 @@
     "closeMenu": "Close"
   },
   "footer": {
-    "eyebrow": "IRONSIDE · v0.4.0",
+    "eyebrow": "IRONSIDE · v0.8.1",
     "headlineLine1": "Build Agent-First Rust apps",
     "versionMeta": "Apache License 2.0 · Rust 1.85 · Edition 2024",
     "readDocs": "Read the docs",

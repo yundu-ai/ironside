@@ -110,6 +110,7 @@ export function WorkspaceIndex() {
 
   const layerFilters = t("crates.layerFilters", { returnObjects: true })
   const crates = t("crates.items", { returnObjects: true })
+  const visibleCrates = layer === 0 ? crates : crates.filter((crate) => crate.layer === layer)
   const examples = t("platforms.examples", { returnObjects: true })
   const platforms = t("platforms.list", { returnObjects: true })
   const faqItems = t("faq.items", { returnObjects: true })
@@ -130,6 +131,7 @@ export function WorkspaceIndex() {
               stagger: 0.05,
               ease: "power3.out",
               overwrite: true,
+              clearProps: "opacity,visibility,transform",
             })
           },
         })
@@ -180,32 +182,26 @@ export function WorkspaceIndex() {
             </div>
           </div>
 
-          <ul className="m-0 flex list-none flex-col divide-y divide-border border-y border-border p-0">
-            {crates.map((crate) => {
-              const muted = layer !== 0 && crate.layer !== layer
-              return (
-                <li
-                  key={crate.name}
-                  className={cn(
-                    "ws-reveal grid grid-cols-12 items-baseline gap-4 py-5 transition-opacity duration-200",
-                    muted && "opacity-25",
-                  )}
-                >
-                  <span className="col-span-2 font-mono text-xs text-primary sm:col-span-1">L{crate.layer}</span>
-                  <span className="col-span-10 font-mono text-base font-medium text-foreground sm:col-span-4">
-                    {crate.name}
-                  </span>
-                  <span className="col-span-12 text-sm leading-relaxed text-muted-foreground sm:col-span-5">
-                    {crate.summary}
-                  </span>
-                  <span className="col-span-12 flex sm:col-span-2 sm:justify-end">
-                    <Badge variant={crate.published ? "accent" : "secondary"}>
-                      {crate.published ? t("crates.badgePublished") : t("crates.badgeWorkspace")}
-                    </Badge>
-                  </span>
-                </li>
-              )
-            })}
+          <ul className="ws-reveal m-0 flex list-none flex-col divide-y divide-border border-y border-border p-0">
+            {visibleCrates.map((crate) => (
+              <li
+                key={crate.name}
+                className="grid grid-cols-12 items-baseline gap-4 py-5 transition-colors duration-150"
+              >
+                <span className="col-span-2 font-mono text-xs text-primary sm:col-span-1">L{crate.layer}</span>
+                <span className="col-span-10 font-mono text-base font-medium text-foreground sm:col-span-4">
+                  {crate.name}
+                </span>
+                <span className="col-span-12 text-sm leading-relaxed text-muted-foreground sm:col-span-5">
+                  {crate.summary}
+                </span>
+                <span className="col-span-12 flex sm:col-span-2 sm:justify-end">
+                  <Badge variant={crate.published ? "accent" : "secondary"}>
+                    {crate.published ? t("crates.badgePublished") : t("crates.badgeWorkspace")}
+                  </Badge>
+                </span>
+              </li>
+            ))}
           </ul>
         </div>
 
@@ -236,7 +232,7 @@ export function WorkspaceIndex() {
               <ShineBorder duration={14} />
               <div className="flex items-center justify-between border-b border-border px-4 py-2.5 font-mono text-xs text-muted-foreground">
                 <span>{t("platforms.runExamplesHeader")}</span>
-                <span>v0.4.0 · Apache-2.0</span>
+                <span>v0.6.0 · Apache-2.0</span>
               </div>
               <div className="flex flex-col divide-y divide-border/70">
                 {examples.map((item) => {

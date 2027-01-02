@@ -6,12 +6,14 @@ use ironside_core::types::WidgetId;
 use raw_window_handle::{RawWindowHandle, WaylandWindowHandle, XcbWindowHandle, XlibWindowHandle};
 
 use super::super::{
-    NativeIslandCapability, NativeIslandError, NativeIslandEvent, NativeIslandManager,
-    NativeIslandUnsupportedReason, NativeTextInputState, NativeViewHost,
+    NativeCustomViewState, NativeIslandCapability, NativeIslandError, NativeIslandEvent,
+    NativeIslandManager, NativeIslandUnsupportedReason, NativeTextInputState, NativeViewHost,
+    NativeViewKind,
 };
 use super::{
     FakeX11Backend, FakeX11Op, LinuxDisplayServer, WaylandFallbackHost, X11HostCore, X11KeyInput,
-    detect_display_server, extract_x11_parent_window, logical_to_x11_rect, map_keysym_to_input,
+    detect_display_server, encode_x11_char2b_pairs, extract_x11_parent_window, logical_to_x11_rect,
+    map_keysym_to_input,
 };
 
 #[test]
@@ -187,12 +189,14 @@ fn x11_drop_and_destroy_notify_leave_zero_orphan_windows() {
 #[test]
 fn wayland_fallback_host_never_claims_focus_and_is_idempotent() {
     let mut manager = NativeIslandManager::new(WaylandFallbackHost::new());
+    let cap = manager.capability();
     assert_eq!(
-        manager.capability(),
+        cap,
         NativeIslandCapability::unsupported(
             NativeIslandUnsupportedReason::WaylandNoForeignChildEmbed
         )
     );
+    assert!(!cap.custom_views);
     let id = WidgetId::new(1);
     manager.update_viewport(Size::new(800.0, 600.0), 2.0);
     manager.sync(&[NativeTextInputState {
@@ -202,9 +206,130 @@ fn wayland_fallback_host_never_claims_focus_and_is_idempotent() {
         placeholder: String::new(),
         visible: true,
     }]);
+    let custom_err = manager.sync_custom_views(
+        &[NativeCustomViewState::new(
+            WidgetId::new(2),
+            NativeViewKind::Custom {
+                view_type: "wayland-unsupported".into(),
+            },
+            Rect::new(0.0, 40.0, 120.0, 80.0),
+        )],
+        false,
+        &[],
+    );
+    assert!(matches!(
+        custom_err,
+        Err(NativeIslandError::UnsupportedOnWayland { .. })
+    ));
+    assert_eq!(manager.live_custom_count(), 0);
     assert!(manager.process_host_events().is_empty());
     assert!(manager.should_route_keyboard_to_runtime());
     manager.on_gpu_pointer_down(None);
     manager.destroy_all();
     assert!(manager.should_route_keyboard_to_runtime());
+}
+
+#[test]
+fn x11_custom_view_lifecycle_clamp_hidpi_focus_visibility_and_dual_teardown() {
+    let backend = FakeX11Backend::new();
+    let state = backend.state();
+    {
+        let mut core = X11HostCore::new(backend.clone(), 1.0);
+        assert!(core.capability().custom_views);
+        assert!(!core.capability().native_ime);
+
+        let id = WidgetId::new(50);
+        let spec = NativeCustomViewState::new(
+            id,
+            NativeViewKind::Custom {
+                view_type: "xembed-host".into(),
+            },
+            Rect::new(4.0, 8.0, 0.0, 0.0),
+        );
+        core.create_custom_view(&spec)
+            .expect("x11 custom child window creation succeeds");
+        assert_eq!(core.custom_view_count(), 1);
+        let win = core.custom_view_window(id).expect("custom window xid");
+        // Zero-extent custom view still clamps to >= 1x1 so X server never raises BadValue.
+        assert_eq!(state.borrow().windows[&win].rect, (4, 8, 1, 1));
+        assert!(state.borrow().windows[&win].visible);
+
+        // Generic update_frame + HiDPI scale factor update reconfigure child window.
+        core.update_frame(id, Rect::new(10.0, 20.0, 100.0, 50.0));
+        core.update_viewport(Size::new(800.0, 600.0), 2.0);
+        assert_eq!(state.borrow().windows[&win].rect, (20, 40, 200, 100));
+
+        // ButtonPress focuses custom child window; hiding blurs parent first.
+        backend.simulate_button_press(win);
+        assert_eq!(core.drain_events(), vec![NativeIslandEvent::Focused { id }]);
+        assert_eq!(state.borrow().focused_window, Some(win));
+
+        core.set_visible(id, false);
+        assert!(!state.borrow().windows[&win].visible);
+        assert_eq!(state.borrow().focused_window, None);
+        assert_eq!(state.borrow().parent_focus_calls, 1);
+
+        core.update_custom_view(id, Rect::new(12.0, 24.0, 120.0, 60.0), true);
+        assert!(state.borrow().windows[&win].visible);
+        assert_eq!(state.borrow().windows[&win].rect, (24, 48, 240, 120));
+
+        backend.simulate_button_press(win);
+        let _ = core.drain_events();
+        core.blur(id);
+        assert_eq!(state.borrow().parent_focus_calls, 2);
+
+        // DestroyNotify emits Blurred if focused and leaves zero orphan windows.
+        backend.simulate_button_press(win);
+        let _ = core.drain_events();
+        backend.simulate_destroy_notify(win);
+        assert_eq!(core.drain_events(), vec![NativeIslandEvent::Blurred { id }]);
+        assert_eq!(core.custom_view_count(), 0);
+
+        // Recreate hidden, then let Drop destroy deterministically.
+        core.create_custom_view(&spec.with_visible(false))
+            .expect("create hidden x11 custom child window");
+        let win2 = core.custom_view_window(id).unwrap();
+        assert!(!state.borrow().windows[&win2].visible);
+        state.borrow_mut().ops.clear();
+    }
+    assert!(state.borrow().windows.is_empty());
+    assert!(state.borrow().ops.contains(&FakeX11Op::DestroyWindow(101)));
+
+    // ParentDestroyed path issues zero duplicate destroys.
+    let backend2 = FakeX11Backend::new();
+    let state2 = backend2.state();
+    {
+        let mut core2 = X11HostCore::new(backend2.clone(), 1.0);
+        core2
+            .create_custom_view(&NativeCustomViewState::new(
+                WidgetId::new(51),
+                NativeViewKind::VideoSurface {
+                    stream_id: "x11-video".into(),
+                },
+                Rect::new(0.0, 0.0, 80.0, 60.0),
+            ))
+            .unwrap();
+        state2.borrow_mut().ops.clear();
+        backend2.simulate_parent_destroyed();
+    }
+    assert!(state2.borrow().windows.is_empty());
+    assert!(state2.borrow().ops.is_empty());
+}
+
+#[test]
+fn x11_char2b_encoding_preserves_unicode_bmp_without_ascii_question_mark_corruption() {
+    // ASCII 'A' (U+0041), Latin accent 'é' (U+00E9), CJK '中' (U+4E2D), Euro '€' (U+20AC),
+    // control '\n' skipped, astral '🚀' (U+1F680) mapped to U+FFFD rather than ASCII '?'.
+    let pairs = encode_x11_char2b_pairs("Aé\n中€🚀");
+    assert_eq!(
+        pairs,
+        vec![
+            [0x00, 0x41],
+            [0x00, 0xE9],
+            [0x4E, 0x2D],
+            [0x20, 0xAC],
+            [0xFF, 0xFD],
+        ]
+    );
+    assert!(!pairs.contains(&[0x00, b'?']));
 }

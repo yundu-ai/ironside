@@ -1,3 +1,4 @@
+use ironside_core::text::TextEditor;
 use ironside_reactivity::{Signal, signal};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -19,6 +20,7 @@ pub struct TodoState {
     pub(super) items: Signal<Vec<TodoItem>>,
     next_id: Signal<u64>,
     pub(super) draft: Signal<String>,
+    pub(super) editor: Signal<TextEditor>,
     pub(super) filter: Signal<TodoFilter>,
     pub(super) input_focused: Signal<bool>,
 }
@@ -29,6 +31,7 @@ impl TodoState {
             items: signal(Vec::new()),
             next_id: signal(1),
             draft: signal(String::new()),
+            editor: signal(TextEditor::new()),
             filter: signal(TodoFilter::All),
             input_focused: signal(false),
         }
@@ -53,16 +56,24 @@ impl TodoState {
     }
 
     pub fn push_str(&self, text: &str) {
-        let mut next = self.draft.get();
-        next.push_str(text);
-        self.draft.set(next);
+        self.edit_draft(|ed| ed.insert(text));
     }
 
     pub fn pop_char(&self) {
-        let mut next = self.draft.get();
-        if next.pop().is_some() {
-            self.draft.set(next);
-        }
+        self.edit_draft(|ed| ed.delete_backward());
+    }
+
+    pub fn edit_draft(&self, edit: impl FnOnce(&mut TextEditor)) {
+        let mut ed = self.editor.get();
+        edit(&mut ed);
+        let text = ed.text.clone();
+        self.editor.set(ed);
+        self.draft.set(text);
+    }
+
+    pub fn clear_draft(&self) {
+        self.editor.set(TextEditor::new());
+        self.draft.set(String::new());
     }
 
     /// Trims the current draft and appends a new todo item, ignoring blank input.
@@ -82,7 +93,7 @@ impl TodoState {
             completed: false,
         });
         self.items.set(items);
-        self.draft.set(String::new());
+        self.clear_draft();
     }
 
     pub fn toggle(&self, id: u64) {
@@ -134,6 +145,10 @@ pub struct TodoMetrics {
 }
 
 impl TodoMetrics {
+    pub const fn is_terminal(&self) -> bool {
+        self.row_height <= 2.0
+    }
+
     pub const fn terminal() -> Self {
         Self {
             padding: 1.0,

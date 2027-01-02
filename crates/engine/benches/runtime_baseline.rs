@@ -39,10 +39,7 @@ impl Component for HundredWidgetRoot {
             .map(|(index, sig)| {
                 WidgetNode::keyed_component(
                     format!("item-{index}"),
-                    ReactiveLeaf {
-                        index,
-                        value: sig.clone(),
-                    },
+                    ReactiveLeaf { index, value: *sig },
                 )
             })
             .collect();
@@ -210,7 +207,7 @@ fn bench_single_signal_update_100_widgets() -> Stats {
     assert_eq!(rt.widget_tree().unwrap().len(), TOTAL_WIDGETS);
 
     let target_child_id = rt.get_widget(root_id).unwrap().children()[TARGET_INDEX];
-    let target_signal = signals[TARGET_INDEX].clone();
+    let target_signal = signals[TARGET_INDEX];
     let mut tick = 1usize;
 
     let stats = measure_batched(10, 100, 500, || {

@@ -1,5 +1,9 @@
+use std::path::PathBuf;
+use std::time::Duration;
+
 use ironside_core::component::{
-    BuildContext, Component, Event, EventPropagation, PointerEventKind, WidgetNode,
+    BuildContext, Component, DropPayload, DroppedFile, Event, EventPropagation, ExternalDropKind,
+    PointerEventKind, WidgetNode,
 };
 use ironside_core::style::Style;
 use ironside_ui::{
@@ -13,7 +17,7 @@ struct CounterWindow {
 impl Component for CounterWindow {
     fn build(&self, ctx: &mut BuildContext) -> WidgetNode {
         ctx.set_focusable(true);
-        let count = self.count.clone();
+        let count = self.count;
         ctx.on_event(move |ev| {
             if let Event::Pointer(p) = ev
                 && p.kind == PointerEventKind::Down
@@ -39,25 +43,15 @@ fn window_registry_routes_events_per_window_and_supports_close_to_hide() {
     let mut reg = WindowRegistry::new(true);
     let w1 = reg
         .create_window(
-            WindowConfig {
-                title: "Main".into(),
-                width: 400,
-                height: 300,
-                resizable: true,
-            },
-            CounterWindow { count: c1.clone() },
+            WindowConfig::new("Main", 400, 300),
+            CounterWindow { count: c1 },
             1.0,
         )
         .unwrap();
     let w2 = reg
         .create_window(
-            WindowConfig {
-                title: "Progress".into(),
-                width: 300,
-                height: 120,
-                resizable: false,
-            },
-            CounterWindow { count: c2.clone() },
+            WindowConfig::new("Progress", 300, 120).with_resizable(false),
+            CounterWindow { count: c2 },
             1.0,
         )
         .unwrap();
@@ -118,4 +112,99 @@ fn single_window_host_rejects_second_window_with_unsupported_error() {
         )
         .unwrap_err();
     assert_eq!(err, WindowRegistryError::MultiWindowUnsupported);
+}
+
+struct DropCollector {
+    dropped: Signal<Vec<String>>,
+}
+
+impl Component for DropCollector {
+    fn build(&self, ctx: &mut BuildContext) -> WidgetNode {
+        let dropped = self.dropped;
+        ctx.on_event(move |ev| {
+            if let Event::ExternalDrop(drop) = ev
+                && let ExternalDropKind::Drop {
+                    payload: DropPayload::Files(files),
+                    ..
+                } = &drop.kind
+            {
+                let mut next = dropped.get();
+                next.extend(files.iter().map(|f| f.name.clone()));
+                dropped.set(next);
+                return EventPropagation::Stop;
+            }
+            EventPropagation::Continue
+        });
+        WidgetNode::text(format!("Dropped: {}", self.dropped.get().len())).with_style(Style {
+            width: Some(200.0),
+            height: Some(120.0),
+            ..Style::default()
+        })
+    }
+}
+
+#[test]
+fn window_registry_isolates_external_drops_titles_flushes_and_deadlines() {
+    let main_drops = signal(Vec::<String>::new());
+    let target_drops = signal(Vec::<String>::new());
+
+    let mut reg = WindowRegistry::new(true);
+    let main_win = reg
+        .create_window(
+            WindowConfig::new("Main", 800, 600),
+            DropCollector {
+                dropped: main_drops,
+            },
+            1.0,
+        )
+        .unwrap();
+    let drop_win = reg
+        .create_window(
+            WindowConfig::new("Drop Target", 220, 156)
+                .with_always_on_top(true)
+                .with_decorations(false)
+                .with_resizable(false),
+            DropCollector {
+                dropped: target_drops,
+            },
+            1.0,
+        )
+        .unwrap();
+
+    let drop_kind = ExternalDropKind::Drop {
+        payload: DropPayload::Files(vec![DroppedFile {
+            name: "archive.zip".into(),
+            path: Some(PathBuf::from("/tmp/archive.zip")),
+            size: None,
+            handle: 1,
+        }]),
+        position: (40.0, 40.0),
+    };
+    assert!(
+        reg.route_external_drop(drop_win, 40.0, 40.0, drop_kind)
+            .unwrap()
+    );
+    assert!(main_drops.get().is_empty());
+    assert_eq!(target_drops.get(), vec!["archive.zip".to_string()]);
+
+    reg.set_window_title(drop_win, "Drop Target (1)").unwrap();
+    assert_eq!(reg.get(drop_win).unwrap().config.title, "Drop Target (1)");
+
+    // Earliest timer deadline across all open windows is reported.
+    reg.get_mut(main_win)
+        .unwrap()
+        .app
+        .runtime_mut()
+        .schedule_timer(Duration::from_millis(500), || {});
+    reg.get_mut(drop_win)
+        .unwrap()
+        .app
+        .runtime_mut()
+        .schedule_timer(Duration::from_millis(120), || {});
+    assert_eq!(reg.next_deadline(), Some(Duration::from_millis(120)));
+
+    // Shared external signal updates flush across all affected windows.
+    main_drops.set(vec!["manual.iso".into()]);
+    let redrawn = reg.flush_all();
+    assert_eq!(redrawn, vec![main_win]);
 }

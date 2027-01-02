@@ -6,7 +6,6 @@ use ironside_core::component::{
 use ironside_core::geometry::Size;
 use ironside_core::scene::DrawCall;
 use ironside_core::semantic::{SemanticKey, SemanticRole};
-use ironside_core::style::Color;
 use ironside_core::text::TextEditor;
 use ironside_engine::layout::{LayoutTree, MonospaceTextMeasurer, SceneBuilder};
 use ironside_engine::runtime::{Keymap, MemoryClipboard, Runtime};
@@ -30,7 +29,7 @@ fn text_input_supports_navigation_selection_clipboard_undo_redo_and_ime() {
 
     let mut rt = Runtime::new();
     let root_id = rt.mount(
-        TextInput::new(editor.clone())
+        TextInput::new(editor)
             .keymap(Keymap::for_platform(false))
             .clipboard(clip.clone())
             .semantic_key(SemanticKey::new("form/url").unwrap())
@@ -83,11 +82,19 @@ fn text_input_supports_navigation_selection_clipboard_undo_redo_and_ime() {
     layout.sync_widget_tree(rt.widget_tree().unwrap());
     layout.compute(Size::new(300.0, 100.0), &MonospaceTextMeasurer::default());
     let scene = SceneBuilder::build_for_runtime(&rt, &layout).unwrap();
-    assert!(scene.draw_calls.iter().any(|dc| matches!(
-        dc,
-        DrawCall::Rectangle { rect, color, .. }
-            if *color == Color::rgb(96, 165, 250) && rect.height == 2.0
-    )));
+    assert!(
+        scene
+            .draw_calls
+            .iter()
+            .enumerate()
+            .any(|(idx, dc)| match dc {
+                DrawCall::Text { text, .. } =>
+                    text == "ni" && scene.text_modifiers_for(idx).underline,
+                DrawCall::RichText { spans, .. } =>
+                    spans.iter().any(|s| s.text == "ni" && s.style.underline),
+                _ => false,
+            })
+    );
 
     rt.dispatch_event(Event::Ime(ImeEvent {
         widget_id: root_id,
@@ -105,7 +112,7 @@ fn password_mode_masks_display_and_blocks_copy_while_multiline_supports_newlines
     let clip = Arc::new(MemoryClipboard::new());
     let mut rt = Runtime::new();
     let pw_id = rt.mount(
-        TextInput::new(pw_editor.clone())
+        TextInput::new(pw_editor)
             .mode(TextInputMode::Password)
             .keymap(Keymap::for_platform(false))
             .clipboard(clip.clone())
@@ -124,7 +131,7 @@ fn password_mode_masks_display_and_blocks_copy_while_multiline_supports_newlines
     let ml_editor = signal(TextEditor::with_text("line1"));
     let mut rt2 = Runtime::new();
     let ml_id = rt2.mount(
-        TextInput::new(ml_editor.clone())
+        TextInput::new(ml_editor)
             .mode(TextInputMode::MultiLine)
             .keymap(Keymap::for_platform(false))
             .semantic_key(SemanticKey::new("form/notes").unwrap()),

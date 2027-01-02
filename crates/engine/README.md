@@ -2,18 +2,30 @@
 
 **English** | [简体中文](README.zh-CN.md)
 
-Reactive UI runtime, Taffy layout engine, hit testing, shared `SceneBuilder`, `Semantic Tree` surface mapping, and `MemoryRenderer` for the [Ironside](https://github.com/yundu-ai/ironside) framework.
+Reactive UI runtime, Taffy layout engine, hit testing, shared `SceneBuilder`, dirty-region scene diffing, asset/bitmap/media/vector subsystems, and `MemoryRenderer` for the [Ironside](https://github.com/yundu-ai/ironside) framework.
 
 `ironside-engine` sits at **Layer 3** of the Ironside workspace architecture alongside `ironside-kernel`, depending unidirectionally on `ironside-core`, `ironside-reactivity`, `ironside-kernel` (`async-handle`), `serde_json`, and `taffy`. It stays fully decoupled from concrete OS window hosts, GPU drivers, and terminal TTYs.
 
 ## Modules
 
-| Module             | Responsibilities                                                                                                                                                                                                                          |
-| ------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `runtime`          | `Runtime` lifecycle, component mounting, signal-driven incremental rebuilds, reconciliation, focus management, change subscriptions (`ChangeSubscription`, `WidgetChanges`), and bubbling event dispatch                                  |
-| `layout`           | Taffy-backed `LayoutTree` (Flex & Stack layout), incremental widget-tree sync, injectable `TextMeasurer` (`MonospaceTextMeasurer`), half-open interval hit testing, `ComputedGeometry`, and shared `SceneBuilder` producing `RenderScene` |
-| `semantic_surface` | `KernelSurface`, `KernelSurfaceSync`, `SemanticRenderMetrics` (`terminal()` / `desktop()`), and `ViewOverrideRegistry` for projecting any `KernelHandle` `SemanticTree` into UI widgets with per-`SemanticKey` custom view overrides      |
-| `memory_renderer`  | Pure in-memory RGBA8 `MemoryRenderer` implementing `ironside_core::render::Renderer` for deterministic headless verification                                                                                                              |
+| Module            | Responsibilities                                                                                                                                                                                                                          |
+| ----------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `runtime`         | `Runtime` lifecycle, component mounting, signal-driven incremental rebuilds, reconciliation, focus management, change subscriptions (`ChangeSubscription`, `WidgetChanges`), and bubbling event dispatch                                  |
+| `layout`          | Taffy-backed `LayoutTree` (Flex & Stack layout), incremental widget-tree sync, injectable `TextMeasurer` (`MonospaceTextMeasurer`), half-open interval hit testing, `ComputedGeometry`, and shared `SceneBuilder` producing `RenderScene` |
+| `dirty_diff`      | Frame-to-frame `RenderScene` diffing (`diff_render_scenes`, `DirtyRegions`, `DEFAULT_MAX_DIRTY_RECTS`) for incremental partial redraws across render backends                                                                             |
+| `assets`          | Lazy asset & on-demand asset-pack manager (`LazyAssetManager`, `AssetBudgetConfig`, `AssetCacheMetrics`, `OnDemandAssetPackProvider`, `MemoryAssetPackProvider`) with LRU eviction budgets                                                |
+| `bitmap`          | RGBA8 bitmap representation, thread-safe `BitmapTextureRegistry`, and resource-bounded PNG/JPEG decoding (`decode_bitmap` when the `bitmap` feature is enabled)                                                                           |
+| `media`           | Deterministic `MediaPlaybackMachine`, `MediaTextureRegistry`, `SyntheticMediaProvider`, `NoopMediaProvider`, and `MEDIA_PROVIDER_EXTENSION_POINT` backend registry                                                                        |
+| `vector`          | (`svg` feature) Safe SVG subset parser (`parse_svg`, `svg_to_vector_graphic`, `SvgParseOptions`, `SvgUnsupportedPolicy`) producing `VectorGraphicData` with resource limits                                                               |
+| `memory_renderer` | Pure in-memory RGBA8 `MemoryRenderer` implementing `ironside_core::render::Renderer` for deterministic headless verification                                                                                                              |
+
+## Feature Flags
+
+| Feature  | Default | Dependencies                                                               | Description                                                                                                       |
+| -------- | ------- | -------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| `bitmap` | No      | `image` (PNG / JPEG)                                                       | Enables bounded PNG/JPEG decoding (`decode_bitmap`, `decode_bitmap_with_options`) in `bitmap`                     |
+| `debug`  | No      | `ironside-debug`, `ironside-reactivity/debug`, `ironside-kernel/debug`     | Emits zero-residue debug telemetry probes across runtime, layout, reactivity, and kernel boundaries               |
+| `svg`    | No      | `roxmltree`, `svgtypes`                                                    | Enables the `vector` module for parsing a safe SVG subset into `VectorGraphicData`                                |
 
 ## Usage
 

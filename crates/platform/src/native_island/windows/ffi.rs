@@ -1,85 +1,32 @@
-//! Real Win32 `HWND` / `EDIT` child-window FFI implementation isolated behind [`Win32Backend`].
+//! Real Win32 `HWND` child-window FFI implementation isolated behind [`Win32Backend`].
 
-use std::cell::{Cell, RefCell};
 use std::ffi::c_void;
 use std::ptr;
 use std::rc::Rc;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
 use raw_window_handle::RawWindowHandle;
-use windows_sys::Win32::Foundation::{HWND, LPARAM, LRESULT, WPARAM};
-use windows_sys::Win32::Graphics::Gdi::{DEFAULT_GUI_FONT, GetStockObject, InvalidateRect};
+use windows_sys::Win32::Foundation::{HWND, LPARAM, WPARAM};
+use windows_sys::Win32::Graphics::Gdi::{DEFAULT_GUI_FONT, GetStockObject};
 use windows_sys::Win32::UI::Controls::EM_SETCUEBANNER;
 use windows_sys::Win32::UI::Input::KeyboardAndMouse::{GetFocus, SetFocus};
-use windows_sys::Win32::UI::Shell::{DefSubclassProc, RemoveWindowSubclass, SetWindowSubclass};
+use windows_sys::Win32::UI::Shell::{RemoveWindowSubclass, SetWindowSubclass};
 use windows_sys::Win32::UI::WindowsAndMessaging::{
-    CreateWindowExW, DestroyWindow, EN_CHANGE, EN_KILLFOCUS, EN_SETFOCUS, ES_AUTOHSCROLL, ES_LEFT,
-    GWL_STYLE, GetWindowTextLengthW, GetWindowTextW, HMENU, SW_HIDE, SW_SHOW, SWP_NOACTIVATE,
-    SWP_NOZORDER, SendMessageW, SetWindowPos, SetWindowTextW, ShowWindow, WM_COMMAND, WM_NCDESTROY,
-    WM_SETFONT, WS_BORDER, WS_CHILD, WS_CLIPCHILDREN, WS_TABSTOP, WS_VISIBLE,
+    CreateWindowExW, DestroyWindow, ES_AUTOHSCROLL, ES_LEFT, GWL_STYLE, GetWindowTextLengthW,
+    GetWindowTextW, HMENU, IsChild, IsWindow, SW_HIDE, SW_SHOW, SWP_NOACTIVATE, SWP_NOZORDER,
+    SendMessageW, SetWindowPos, SetWindowTextW, ShowWindow, WM_SETFONT, WS_BORDER, WS_CHILD,
+    WS_CLIPCHILDREN, WS_CLIPSIBLINGS, WS_TABSTOP, WS_VISIBLE,
 };
 
-use super::super::NativeIslandError;
-use super::model::{Win32Backend, Win32RawEvent, encode_utf16_null};
+use super::super::{NativeIslandError, NativeViewKind};
+use super::codec::{Win32Backend, Win32ControlClass, Win32RawEvent, encode_utf16_null};
+use super::controls::ffi as ctrl_ffi;
+pub use super::subclass::Win32Hwnd;
+use super::subclass::{Win32SharedState, parent_subclass_proc};
 
 static NEXT_SUBCLASS_ID: AtomicUsize = AtomicUsize::new(0x4952_4F4E_0001);
 
-/// Opaque numeric wrapper around a Win32 `HWND`.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-pub struct Win32Hwnd(usize);
-
-impl Win32Hwnd {
-    fn from_raw(hwnd: HWND) -> Self {
-        Self(hwnd as usize)
-    }
-
-    fn as_raw(self) -> HWND {
-        self.0 as HWND
-    }
-}
-
-struct Win32SharedState {
-    parent_alive: Cell<bool>,
-    subclass_installed: Cell<bool>,
-    suppress_echo: Cell<bool>,
-    events: RefCell<Vec<Win32RawEvent<Win32Hwnd>>>,
-    on_wake: RefCell<Option<Box<dyn Fn()>>>,
-}
-
-impl Win32SharedState {
-    fn new() -> Self {
-        Self {
-            parent_alive: Cell::new(true),
-            subclass_installed: Cell::new(false),
-            suppress_echo: Cell::new(false),
-            events: RefCell::new(Vec::new()),
-            on_wake: RefCell::new(None),
-        }
-    }
-
-    fn push_event(&self, event: Win32RawEvent<Win32Hwnd>) {
-        if let Ok(mut queue) = self.events.try_borrow_mut() {
-            queue.push(event);
-        }
-    }
-
-    fn notify_wake(&self, parent_hwnd: HWND) {
-        if let Ok(cb) = self.on_wake.try_borrow() {
-            if let Some(wake) = cb.as_ref() {
-                wake();
-                return;
-            }
-        }
-        // SAFETY: `parent_hwnd` is the live parent HWND currently dispatching a window message
-        // on the UI thread; `InvalidateRect(hwnd, null, 0)` schedules a redraw without erasing.
-        #[allow(unsafe_code)]
-        unsafe {
-            InvalidateRect(parent_hwnd, ptr::null(), 0);
-        }
-    }
-}
-
-/// Real Windows backend backed by Win32 `EDIT` child windows and a single parent window subclass.
+/// Real Windows backend backed by Win32 child windows and a single parent window subclass.
 pub struct RealWin32Backend {
     parent_hwnd: HWND,
     subclass_id: usize,
@@ -109,74 +56,8 @@ impl RealWin32Backend {
     }
 
     pub fn set_wake_callback(&mut self, callback: impl Fn() + 'static) {
-        *self.shared.on_wake.borrow_mut() = Some(Box::new(callback));
+        *self.shared.on_wake.borrow_mut() = Some(Rc::new(callback));
     }
-}
-
-#[allow(unsafe_code)]
-unsafe extern "system" fn parent_subclass_proc(
-    hwnd: HWND,
-    umsg: u32,
-    wparam: WPARAM,
-    lparam: LPARAM,
-    uidsubclass: usize,
-    dwrefdata: usize,
-) -> LRESULT {
-    if dwrefdata != 0 {
-        // SAFETY: `dwrefdata` originates from `Rc::into_raw` in `install_subclass` and remains
-        // valid on the parent window's UI thread until reclaimed exactly once either here on
-        // `WM_NCDESTROY` or in `RealWin32Backend::remove_subclass`.
-        let state_ptr = dwrefdata as *const Win32SharedState;
-        if umsg == WM_NCDESTROY {
-            let was_installed = unsafe {
-                let state = &*state_ptr;
-                state.parent_alive.set(false);
-                state.push_event(Win32RawEvent::ParentDestroyed);
-                state.subclass_installed.replace(false)
-            };
-            if was_installed {
-                // SAFETY: Removing this exact subclass before parent destruction finishes ensures
-                // `dwrefdata` cannot be observed again; `Rc::from_raw` reclaims the single handed-off ref.
-                unsafe {
-                    RemoveWindowSubclass(hwnd, Some(parent_subclass_proc), uidsubclass);
-                    drop(Rc::from_raw(state_ptr));
-                }
-            }
-            // SAFETY: Always chain to `DefSubclassProc` so winit receives `WM_NCDESTROY`.
-            return unsafe { DefSubclassProc(hwnd, umsg, wparam, lparam) };
-        }
-
-        if umsg == WM_COMMAND {
-            let notify_code = ((wparam >> 16) & 0xffff) as u32;
-            let child_raw = lparam as usize;
-            if child_raw != 0 {
-                let state = unsafe { &*state_ptr };
-                if state.parent_alive.get() {
-                    let handle = Win32Hwnd(child_raw);
-                    match notify_code {
-                        EN_CHANGE => {
-                            if !state.suppress_echo.get() {
-                                state.push_event(Win32RawEvent::TextChanged { handle });
-                                state.notify_wake(hwnd);
-                            }
-                        }
-                        EN_SETFOCUS => {
-                            state.push_event(Win32RawEvent::Focused { handle });
-                            state.notify_wake(hwnd);
-                        }
-                        EN_KILLFOCUS => {
-                            state.push_event(Win32RawEvent::Blurred { handle });
-                            state.notify_wake(hwnd);
-                        }
-                        _ => {}
-                    }
-                }
-            }
-        }
-    }
-
-    // SAFETY: Forwarding all messages to `DefSubclassProc` preserves winit's original WNDPROC.
-    unsafe { DefSubclassProc(hwnd, umsg, wparam, lparam) }
 }
 
 #[cfg(target_pointer_width = "64")]
@@ -245,7 +126,6 @@ impl Win32Backend for RealWin32Backend {
             )
         };
         if ok == 0 {
-            // SAFETY: Subclass registration failed, so `raw_ptr` was never stored by Win32.
             unsafe {
                 drop(Rc::from_raw(raw_ptr));
             }
@@ -261,12 +141,10 @@ impl Win32Backend for RealWin32Backend {
 
     #[allow(unsafe_code)]
     fn remove_subclass(&mut self) {
-        if !self.shared.subclass_installed.replace(false) {
+        if !self.shared.subclass_installed.get() {
             self.ref_data_ptr = None;
             return;
         }
-        // SAFETY: `self.parent_hwnd` is still alive (guarded by `subclass_installed` cleared in
-        // `WM_NCDESTROY`), and `self.subclass_id` matches the installed subclass.
         let removed = unsafe {
             RemoveWindowSubclass(
                 self.parent_hwnd,
@@ -275,9 +153,17 @@ impl Win32Backend for RealWin32Backend {
             )
         };
         if removed != 0 {
+            self.shared.subclass_installed.set(false);
             if let Some(raw_ptr) = self.ref_data_ptr.take() {
-                // SAFETY: Subclass removal succeeded so Win32 will no longer invoke
-                // `parent_subclass_proc`; reclaim the single strong `Rc` handed off at install.
+                unsafe {
+                    drop(Rc::from_raw(raw_ptr));
+                }
+            }
+        } else if unsafe { IsWindow(self.parent_hwnd) } == 0
+            && self.shared.subclass_installed.replace(false)
+        {
+            self.shared.parent_alive.set(false);
+            if let Some(raw_ptr) = self.ref_data_ptr.take() {
                 unsafe {
                     drop(Rc::from_raw(raw_ptr));
                 }
@@ -300,8 +186,6 @@ impl Win32Backend for RealWin32Backend {
             | WS_BORDER
             | (ES_AUTOHSCROLL as u32)
             | (ES_LEFT as u32);
-        // SAFETY: All UTF-16 buffers are NUL-terminated and live for the duration of the Win32
-        // calls; `self.parent_hwnd` is a valid UI-thread parent window.
         let hwnd = unsafe {
             CreateWindowExW(
                 0,
@@ -324,8 +208,6 @@ impl Win32Backend for RealWin32Backend {
                 detail: "failed to create Win32 EDIT child window".into(),
             });
         }
-        // SAFETY: `hwnd` was just created on the UI thread; stock `DEFAULT_GUI_FONT` is owned by
-        // GDI and `placeholder_utf16` is NUL-terminated for the synchronous `EM_SETCUEBANNER`.
         unsafe {
             let font = GetStockObject(DEFAULT_GUI_FONT);
             if !font.is_null() {
@@ -344,8 +226,93 @@ impl Win32Backend for RealWin32Backend {
     }
 
     #[allow(unsafe_code)]
+    fn create_custom_container(
+        &mut self,
+        control_id: u16,
+        rect: (i32, i32, i32, i32),
+        visible: bool,
+        _kind: &NativeViewKind,
+    ) -> Result<Self::Handle, NativeIslandError> {
+        let class_name = encode_utf16_null("STATIC");
+        let empty_title = encode_utf16_null("");
+        let mut style = WS_CHILD | WS_CLIPCHILDREN | WS_CLIPSIBLINGS;
+        if visible {
+            style |= WS_VISIBLE;
+        }
+        let hwnd = unsafe {
+            CreateWindowExW(
+                0,
+                class_name.as_ptr(),
+                empty_title.as_ptr(),
+                style,
+                rect.0,
+                rect.1,
+                rect.2,
+                rect.3,
+                self.parent_hwnd,
+                usize::from(control_id) as HMENU,
+                ptr::null_mut(),
+                ptr::null::<c_void>(),
+            )
+        };
+        if hwnd.is_null() {
+            return Err(NativeIslandError::PlatformCallFailed {
+                op: "CreateWindowExW",
+                detail: "failed to create Win32 custom container child window".into(),
+            });
+        }
+        Ok(Win32Hwnd::from_raw(hwnd))
+    }
+
+    fn create_control(
+        &mut self,
+        control_id: u16,
+        rect: (i32, i32, i32, i32),
+        visible: bool,
+        class: Win32ControlClass,
+    ) -> Result<Self::Handle, NativeIslandError> {
+        ctrl_ffi::create_win32_control(self.parent_hwnd, control_id, rect, visible, class)
+    }
+
+    fn set_control_enabled(&mut self, handle: Self::Handle, enabled: bool) {
+        ctrl_ffi::set_enabled(handle, enabled);
+    }
+
+    fn set_control_placeholder(&mut self, handle: Self::Handle, placeholder_utf16: &[u16]) {
+        ctrl_ffi::set_placeholder(handle, placeholder_utf16);
+    }
+
+    fn set_combo_items(
+        &mut self,
+        handle: Self::Handle,
+        items_utf16: &[Vec<u16>],
+        selected_index: Option<usize>,
+    ) {
+        ctrl_ffi::set_combo_items(handle, items_utf16, selected_index);
+    }
+
+    fn get_combo_selection(&self, handle: Self::Handle) -> Option<usize> {
+        ctrl_ffi::get_combo_selection(handle)
+    }
+
+    fn set_checkbox_checked(&mut self, handle: Self::Handle, checked: bool) {
+        ctrl_ffi::set_checkbox_checked(handle, checked);
+    }
+
+    fn get_checkbox_checked(&self, handle: Self::Handle) -> bool {
+        ctrl_ffi::get_checkbox_checked(handle)
+    }
+
+    fn set_date_time(&mut self, handle: Self::Handle, year: i32, month: u8, day: u8) {
+        ctrl_ffi::set_date_time(handle, year, month, day);
+    }
+
+    fn get_date_time(&self, handle: Self::Handle) -> Option<(i32, u8, u8)> {
+        ctrl_ffi::get_date_time(handle)
+    }
+
+    #[allow(unsafe_code)]
     fn move_edit(&mut self, handle: Self::Handle, rect: (i32, i32, i32, i32)) {
-        // SAFETY: `handle` belongs to a live child EDIT window managed by `Win32HostCore`.
         unsafe {
             SetWindowPos(
                 handle.as_raw(),
@@ -361,7 +328,6 @@ impl Win32Backend for RealWin32Backend {
 
     #[allow(unsafe_code)]
     fn set_edit_text(&mut self, handle: Self::Handle, value_utf16: &[u16]) {
-        // SAFETY: `handle` is a live EDIT HWND and `value_utf16` is NUL-terminated.
         unsafe {
             SetWindowTextW(handle.as_raw(), value_utf16.as_ptr());
         }
@@ -369,7 +335,6 @@ impl Win32Backend for RealWin32Backend {
 
     #[allow(unsafe_code)]
     fn get_edit_text(&self, handle: Self::Handle) -> Vec<u16> {
-        // SAFETY: `handle` is a live EDIT HWND; buffer length includes space for NUL terminator.
         unsafe {
             let len = GetWindowTextLengthW(handle.as_raw());
             if len <= 0 {
@@ -386,8 +351,11 @@ impl Win32Backend for RealWin32Backend {
 
     #[allow(unsafe_code)]
     fn is_focused(&self, handle: Self::Handle) -> bool {
-        // SAFETY: `GetFocus` queries the current thread's focused HWND.
-        unsafe { GetFocus() == handle.as_raw() }
+        unsafe {
+            let focused = GetFocus();
+            !focused.is_null()
+                && (focused == handle.as_raw() || IsChild(handle.as_raw(), focused) != 0)
+        }
     }
 
     #[allow(unsafe_code)]
@@ -395,8 +363,6 @@ impl Win32Backend for RealWin32Backend {
         if !self.shared.parent_alive.get() {
             return;
         }
-        // SAFETY: `self.parent_hwnd` is alive on the UI thread; restoring focus returns keyboard
-        // events from the child EDIT control to winit and the Rust runtime.
         unsafe {
             SetFocus(self.parent_hwnd);
         }
@@ -407,7 +373,6 @@ impl Win32Backend for RealWin32Backend {
         if !self.shared.parent_alive.get() {
             return;
         }
-        // SAFETY: `handle` is a live child EDIT window created by `create_edit`.
         unsafe {
             ShowWindow(handle.as_raw(), if visible { SW_SHOW } else { SW_HIDE });
         }
@@ -418,7 +383,6 @@ impl Win32Backend for RealWin32Backend {
         if !self.shared.parent_alive.get() {
             return;
         }
-        // SAFETY: `handle` is a live child EDIT window created by `create_edit`.
         unsafe {
             DestroyWindow(handle.as_raw());
         }

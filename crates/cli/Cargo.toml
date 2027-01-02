@@ -1,0 +1,39 @@
+[package]
+name = "ironside-cli"
+description = "Unified human- and AI-Agent-first CLI (`is`) and MCP 2026-07-28 developer server for Ironside"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+readme = "README.md"
+keywords = ["cli", "mcp", "agent", "devtools", "ironside"]
+categories = ["command-line-utilities", "development-tools"]
+
+[[bin]]
+name = "is"
+path = "src/main.rs"
+
+[features]
+default = ["http"]
+http = ["ironside-protocol/http", "dep:axum", "dep:http", "dep:tokio"]
+
+[dependencies]
+axum = { version = "0.8", default-features = false, features = ["http1", "json", "tokio"], optional = true }
+clap.workspace = true
+http = { version = "1", optional = true }
+ironside-core.workspace = true
+ironside-devtools.workspace = true
+ironside-kernel.workspace = true
+ironside-protocol.workspace = true
+ironside-render-embedded = { workspace = true, features = ["scene"] }
+serde.workspace = true
+serde_json.workspace = true
+tokio = { version = "1", default-features = false, features = ["rt", "rt-multi-thread", "net", "macros"], optional = true }
+
+[dev-dependencies]
+tower = { version = "0.5", default-features = false, features = ["util"] }
+http-body-util = "0.1"
+
+[lints]
+workspace = true

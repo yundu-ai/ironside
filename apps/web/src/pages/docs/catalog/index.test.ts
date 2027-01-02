@@ -25,20 +25,52 @@ describe("bilingual docs catalog", () => {
     expect(getDocBySlug("missing", "zh-CN")).toBeUndefined()
   })
 
-  it("includes ADR-013 through ADR-018 in both languages", () => {
+  it("includes ADR-013 through ADR-027 and Native Atom glossary term in both languages", () => {
     const enAdrRows = getDocBySlug("adrs", "en")?.sections[0]?.table?.rows ?? []
     const zhAdrRows = getDocBySlug("adrs", "zh-CN")?.sections[0]?.table?.rows ?? []
-    for (const id of ["ADR-013", "ADR-014", "ADR-015", "ADR-016", "ADR-017", "ADR-018"]) {
+    for (const id of [
+      "ADR-013",
+      "ADR-014",
+      "ADR-015",
+      "ADR-016",
+      "ADR-017",
+      "ADR-018",
+      "ADR-019",
+      "ADR-020",
+      "ADR-021",
+      "ADR-022",
+      "ADR-023",
+      "ADR-024",
+      "ADR-025",
+      "ADR-026",
+      "ADR-027",
+    ]) {
       expect(enAdrRows.some((row) => row[0] === id)).toBe(true)
       expect(zhAdrRows.some((row) => row[0] === id)).toBe(true)
     }
+
+    const enAdr18 = enAdrRows.find((row) => row[0] === "ADR-018")?.[1] ?? ""
+    const zhAdr18 = zhAdrRows.find((row) => row[0] === "ADR-018")?.[1] ?? ""
+    expect(enAdr18).toContain("headless WASI")
+    expect(zhAdr18).toContain("仅无头 WASI 与开发调试")
+
+    for (const locale of ["en", "zh-CN"] as const) {
+      const glossaryCoreRows = getDocBySlug("glossary", locale)?.sections[1]?.table?.rows ?? []
+      expect(glossaryCoreRows.some((row) => row[0] === "Native Atom")).toBe(true)
+    }
   })
 
-  it("omits internal ironside-xtask tooling from public docs", () => {
+  it("stays synchronized with the 22-crate five-layer workspace topology", () => {
     for (const locale of ["en", "zh-CN"] as const) {
-      const serialized = JSON.stringify(getDocPages(locale))
-      expect(serialized).not.toContain("ironside-xtask")
-      expect(serialized).not.toContain("crates/xtask")
+      const arch = JSON.stringify(getDocBySlug("architecture", locale))
+      const release = JSON.stringify(getDocBySlug("release", locale))
+      expect(arch).toContain("ironside-debug")
+      expect(arch).toContain("ironside-devtools")
+      expect(arch).toContain("ironside-cli")
+      expect(arch).toContain("ironside-xtask")
+      expect(release).toContain("ironside-updater")
+      expect(release).toContain("ironside-plugins")
+      expect(release).toContain("19")
     }
   })
 })

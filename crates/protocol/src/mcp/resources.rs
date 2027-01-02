@@ -158,7 +158,7 @@ pub(super) fn read_resource(kernel: &KernelHandle, id: Value, params: &Value) ->
     }
 }
 
-pub(super) fn notifications_for_change(
+pub(crate) fn notifications_for_change(
     subscribed_uris: &HashSet<String>,
     event: &KernelChangeEvent,
 ) -> Vec<JsonRpcNotification> {

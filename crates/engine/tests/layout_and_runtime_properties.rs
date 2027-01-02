@@ -301,9 +301,9 @@ proptest! {
         let _sub = rt.subscribe_changes(move |c| *sink.borrow_mut() = c.clone());
 
         rt.mount(DynamicListApp {
-            items: items_sig.clone(),
-            clip_parent: clip_sig.clone(),
-            use_stack: stack_sig.clone(),
+            items: items_sig,
+            clip_parent: clip_sig,
+            use_stack: stack_sig,
         });
 
         let measurer = MonospaceTextMeasurer::fixed(8.0, 14.0);
@@ -417,8 +417,8 @@ fn runtime_update_converges_cascading_signal_writes_within_single_update() {
         fn build(&self, _ctx: &mut BuildContext) -> WidgetNode {
             if self.trigger.get() {
                 WidgetNode::container(vec![WidgetNode::component(CascadeChild {
-                    trigger: self.trigger.clone(),
-                    derived: self.derived.clone(),
+                    trigger: self.trigger,
+                    derived: self.derived,
                 })])
             } else {
                 WidgetNode::container(vec![WidgetNode::text("idle")])
@@ -429,10 +429,7 @@ fn runtime_update_converges_cascading_signal_writes_within_single_update() {
     let trigger = signal(false);
     let derived = signal(0);
     let mut rt = Runtime::new();
-    let root_id = rt.mount(CascadeRoot {
-        trigger: trigger.clone(),
-        derived: derived.clone(),
-    });
+    let root_id = rt.mount(CascadeRoot { trigger, derived });
 
     trigger.set(true);
     rt.update();

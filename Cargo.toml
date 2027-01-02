@@ -1,10 +1,29 @@
 [workspace]
 resolver = "3"
-members = ["crates/*"]
+members = [
+    "crates/cli",
+    "crates/core",
+    "crates/debug",
+    "crates/devtools",
+    "crates/engine",
+    "crates/extras/*",
+    "crates/ironside",
+    "crates/kernel",
+    "crates/platform",
+    "crates/plugins",
+    "crates/protocol",
+    "crates/reactivity",
+    "crates/render/*",
+    "crates/testing",
+    "crates/ui",
+    "crates/widget",
+    "crates/widget-macros",
+    "crates/xtask",
+]
 exclude = ["crates-publish/*"]
 
 [workspace.package]
-version = "0.5.0"
+version = "0.8.1"
 edition = "2024"
 license = "Apache-2.0"
 repository = "https://github.com/yundu-ai/ironside"
@@ -14,24 +33,31 @@ rust-version = "1.85"
 unsafe_code = "warn"
 
 [workspace.dependencies]
-# Layer 1: Independent reactivity kernel
-ironside-reactivity = { path = "crates/reactivity", version = "0.5.0" }
+# Layer 1: Independent reactivity kernel & zero-dependency debug primitives
+ironside-reactivity = { path = "crates/reactivity", version = "0.8.1" }
+ironside-debug = { path = "crates/debug", version = "0.8.1" }
 
 # Layer 2: Shared core types, style, semantic/agent protocols, widget/component, scene & render protocols
-ironside-core = { path = "crates/core", version = "0.5.0" }
+ironside-core = { path = "crates/core", version = "0.8.1" }
 
 # Layer 3: Headless Agent Kernel & UI runtime/layout engine
-ironside-kernel = { path = "crates/kernel", version = "0.5.0" }
-ironside-engine = { path = "crates/engine", version = "0.5.0" }
+ironside-kernel = { path = "crates/kernel", version = "0.8.1" }
+ironside-engine = { path = "crates/engine", version = "0.8.1" }
 
-# Layer 4: Platform host, rendering backends, widget library, plugins & external protocol adapters (zero lateral dependencies)
-ironside-platform = { path = "crates/platform", version = "0.5.0" }
-ironside-render-gpu = { path = "crates/render-gpu", version = "0.5.0" }
-ironside-render-terminal = { path = "crates/render-terminal", version = "0.5.0" }
-ironside-widget = { path = "crates/widget", version = "0.5.0" }
-ironside-widget-macros = { path = "crates/widget-macros", version = "0.5.0" }
-ironside-plugins = { path = "crates/plugins", version = "0.5.0" }
-ironside-protocol = { path = "crates/protocol", version = "0.5.0" }
+# Layer 4: Platform host, rendering backends, widget library, plugins & external protocol adapters (zero lateral dependencies; ADR-0015 exempts widget -> widget-macros)
+ironside-platform = { path = "crates/platform", version = "0.8.1" }
+ironside-render-gpu = { path = "crates/render/gpu", version = "0.8.1" }
+ironside-render-embedded = { path = "crates/render/embedded", version = "0.8.1" }
+ironside-render-software = { path = "crates/render/software", version = "0.8.1" }
+ironside-render-terminal = { path = "crates/render/terminal", version = "0.8.1" }
+ironside-widget = { path = "crates/widget", version = "0.8.1" }
+ironside-widget-macros = { path = "crates/widget-macros", version = "0.8.1" }
+ironside-plugins = { path = "crates/plugins", version = "0.8.1" }
+ironside-protocol = { path = "crates/protocol", version = "0.8.1" }
+ironside-updater = { path = "crates/extras/updater", version = "0.8.1" }
+
+# Layer 5: Application facade, devtools & developer tooling
+ironside-devtools = { path = "crates/devtools", version = "0.8.1" }
 
 # Shared external dependencies
 clap = { version = "4.6", features = ["derive"] }

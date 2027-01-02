@@ -1,0 +1,24 @@
+[workspace]
+
+[package]
+name = "ironside-esp32-standalone"
+version = "0.6.0"
+edition = "2024"
+license = "Apache-2.0"
+publish = false
+
+# Standalone ESP32 production firmware template (Seventh Native Production Target, ADR-0044).
+# Runs Ironside UI completely offline on ESP32-S3 / ESP32-P4 via ESP-IDF `std` (`esp-idf-svc 0.54.2`)
+# and `ironside-render-embedded` (`features = ["scene"]`) with bounded 2 KB streaming tile SRAM.
+
+[features]
+default = []
+esp-idf-firmware = []
+
+[dependencies]
+ironside-core = { path = "../../../../crates/core" }
+ironside-render-embedded = { path = "../../../../crates/render/embedded", features = ["scene"] }
+# Uncomment when building with the ESP-IDF toolchain (`xtensa-esp32s3-espidf` / `riscv32imc-esp-espidf`):
+# esp-idf-svc = { version = "0.54", default-features = false, features = ["std"] }
+# embedded-hal = "1.0"
+# mipidsi = "0.10"

@@ -34,9 +34,7 @@ impl Component for PureButtonApp {
 fn headless_cli_json_observe_and_mcp_work_on_pure_component_widget_surface_app() {
     let clicks = signal(0u64);
     let mut rt = Runtime::new();
-    rt.mount(PureButtonApp {
-        clicks: clicks.clone(),
-    });
+    rt.mount(PureButtonApp { clicks });
 
     let queue = WidgetSurfaceQueue::new();
     let root_key = SemanticKey::new("demo").unwrap();

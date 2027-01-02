@@ -5,9 +5,9 @@ use ironside_core::geometry::{Rect, Size};
 use ironside_core::types::WidgetId;
 
 use super::{
-    FallbackNativeViewHost, MockNativeViewHost, NativeHostCall, NativeIslandCapability,
-    NativeIslandError, NativeIslandEvent, NativeIslandManager, NativeIslandUnsupportedReason,
-    NativeTextInputState, NativeViewHost,
+    FallbackNativeViewHost, MockNativeViewHost, NativeCustomViewState, NativeHostCall,
+    NativeIslandCapability, NativeIslandError, NativeIslandEvent, NativeIslandManager,
+    NativeIslandUnsupportedReason, NativeTextInputState, NativeViewHost, NativeViewKind,
 };
 
 struct RecordingDestroyHost {
@@ -196,4 +196,221 @@ fn error_display_and_viewport_forwarding() {
         detail: "failed".into(),
     };
     assert!(err2.to_string().contains("SetWindowSubclass"));
+}
+
+#[test]
+fn sync_custom_views_manages_lifecycle_overlays_kind_recreation_and_cleanup() {
+    let mut manager = NativeIslandManager::new(MockNativeViewHost::new());
+    let web_id = WidgetId::new(101);
+    let map_id = WidgetId::new(102);
+
+    let web = NativeCustomViewState::new(
+        web_id,
+        NativeViewKind::WebView {
+            url: "https://ironside.rs".into(),
+        },
+        Rect::new(10.0, 10.0, 300.0, 200.0),
+    );
+    let map = NativeCustomViewState::new(
+        map_id,
+        NativeViewKind::MapView {
+            lat: 37.7749,
+            lon: -122.4194,
+            zoom: 12.0,
+        },
+        Rect::new(320.0, 10.0, 200.0, 200.0),
+    );
+
+    manager
+        .sync_custom_views(&[web.clone(), map.clone()], false, &[])
+        .expect("create custom views");
+    assert_eq!(manager.live_custom_count(), 2);
+    assert!(manager.host().calls().iter().any(|c| matches!(
+        c,
+        NativeHostCall::CreateCustomView { id, visible: true, .. } if *id == web_id
+    )));
+
+    // Non-modal overlay intersects only `web`, hiding it while leaving `map` visible.
+    manager.host_mut().clear_calls();
+    manager
+        .sync_custom_views(
+            &[web.clone(), map.clone()],
+            false,
+            &[Rect::new(50.0, 50.0, 100.0, 80.0)],
+        )
+        .expect("sync intersecting non-modal overlay");
+    assert_eq!(
+        manager.host().calls(),
+        &[NativeHostCall::UpdateCustomView {
+            id: web_id,
+            frame: web.frame,
+            visible: false,
+        }]
+    );
+
+    // Modal overlay hides all live custom views.
+    manager.host_mut().clear_calls();
+    manager
+        .sync_custom_views(&[web.clone(), map.clone()], true, &[])
+        .expect("sync modal overlay");
+    assert_eq!(
+        manager.host().calls(),
+        &[NativeHostCall::UpdateCustomView {
+            id: map_id,
+            frame: map.frame,
+            visible: false,
+        }]
+    );
+
+    // Switching kind on the same WidgetId destroys and recreates the custom view.
+    manager.host_mut().clear_calls();
+    let video = NativeCustomViewState::new(
+        web_id,
+        NativeViewKind::VideoSurface {
+            stream_id: "cam-0".into(),
+        },
+        web.frame,
+    );
+    manager
+        .sync_custom_views(&[video], false, &[])
+        .expect("recreate changed kind and remove map");
+    assert_eq!(manager.live_custom_count(), 1);
+    assert_eq!(
+        manager.host().calls(),
+        &[
+            NativeHostCall::DestroyCustomView { id: map_id },
+            NativeHostCall::DestroyCustomView { id: web_id },
+            NativeHostCall::CreateCustomView {
+                id: web_id,
+                kind: NativeViewKind::VideoSurface {
+                    stream_id: "cam-0".into(),
+                },
+                frame: web.frame,
+                visible: true,
+            },
+        ]
+    );
+
+    // destroy_all tears down custom views too.
+    manager.host_mut().clear_calls();
+    manager.destroy_all();
+    assert_eq!(manager.live_custom_count(), 0);
+    assert_eq!(
+        manager.host().calls(),
+        &[NativeHostCall::DestroyCustomView { id: web_id }]
+    );
+
+    // Default trait implementation rejects unsupported custom views cleanly.
+    let mut basic_host = RecordingDestroyHost {
+        destroyed: Rc::new(RefCell::new(Vec::new())),
+    };
+    assert!(
+        basic_host
+            .create_custom_view(&NativeCustomViewState::new(
+                WidgetId::new(1),
+                NativeViewKind::Custom {
+                    view_type: "gl-canvas".into(),
+                },
+                Rect::new(0.0, 0.0, 100.0, 100.0),
+            ))
+            .is_err()
+    );
+}
+
+#[test]
+fn capability_declares_custom_views_support_accurately() {
+    let full = NativeIslandCapability::full_native();
+    assert!(full.supported);
+    assert!(full.native_ime);
+    assert!(full.custom_views);
+
+    let x11 = NativeIslandCapability::x11_child_window();
+    assert!(x11.supported);
+    assert!(!x11.native_ime);
+    assert!(x11.custom_views);
+
+    let wayland = NativeIslandCapability::unsupported(
+        NativeIslandUnsupportedReason::WaylandNoForeignChildEmbed,
+    );
+    assert!(!wayland.supported);
+    assert!(!wayland.custom_views);
+}
+
+#[test]
+fn custom_view_focus_exclusivity_blurs_before_overlay_hide_and_on_gpu_click() {
+    let mut manager = NativeIslandManager::new(MockNativeViewHost::new());
+    let custom_id = WidgetId::new(201);
+    let view = NativeCustomViewState::new(
+        custom_id,
+        NativeViewKind::Custom {
+            view_type: "native-video".into(),
+        },
+        Rect::new(20.0, 20.0, 240.0, 140.0),
+    );
+
+    manager
+        .sync_custom_views(std::slice::from_ref(&view), false, &[])
+        .expect("create custom view");
+    manager.host_mut().clear_calls();
+
+    // Custom view can claim native focus and shield Rust runtime keyboard routing.
+    manager.on_native_focus(custom_id);
+    assert_eq!(manager.native_focused(), Some(custom_id));
+    assert!(!manager.should_route_keyboard_to_runtime());
+
+    // Opening modal overlay must blur focused custom view before hiding it.
+    manager
+        .sync_custom_views(std::slice::from_ref(&view), true, &[])
+        .expect("hide under modal overlay");
+    assert_eq!(manager.native_focused(), None);
+    assert!(manager.should_route_keyboard_to_runtime());
+    assert_eq!(
+        manager.host().calls(),
+        &[
+            NativeHostCall::Blur { id: custom_id },
+            NativeHostCall::UpdateCustomView {
+                id: custom_id,
+                frame: view.frame,
+                visible: false,
+            },
+        ]
+    );
+
+    // Closing modal overlay restores visibility cleanly.
+    manager.host_mut().clear_calls();
+    manager
+        .sync_custom_views(std::slice::from_ref(&view), false, &[])
+        .expect("restore after modal overlay");
+    assert_eq!(
+        manager.host().calls(),
+        &[NativeHostCall::UpdateCustomView {
+            id: custom_id,
+            frame: view.frame,
+            visible: true,
+        }]
+    );
+
+    // GPU click outside focused custom view blurs it and returns keyboard routing to runtime.
+    manager.host_mut().clear_calls();
+    manager.on_native_focus(custom_id);
+    manager.on_gpu_pointer_down(Some(WidgetId::new(999)));
+    assert_eq!(manager.native_focused(), None);
+    assert!(manager.should_route_keyboard_to_runtime());
+    assert_eq!(
+        manager.host().calls(),
+        &[NativeHostCall::Blur { id: custom_id }]
+    );
+
+    // Removing focused custom view clears focus cleanly.
+    manager.host_mut().clear_calls();
+    manager.on_native_focus(custom_id);
+    manager
+        .sync_custom_views(&[], false, &[])
+        .expect("destroy custom view");
+    assert_eq!(manager.native_focused(), None);
+    assert!(manager.should_route_keyboard_to_runtime());
+    assert_eq!(
+        manager.host().calls(),
+        &[NativeHostCall::DestroyCustomView { id: custom_id }]
+    );
 }

@@ -35,7 +35,7 @@ fn data_table_handles_thousand_rows_sorting_multiselection_resize_visibility_and
 
     let mut rt = Runtime::new();
     let table_root = rt.mount(
-        DataTable::new(rows.clone(), state.clone(), 28.0, 280.0)
+        DataTable::new(rows.clone(), state, 28.0, 280.0)
             .context_menu_items(vec![
                 ContextMenuItem::new("pause", "Pause"),
                 ContextMenuItem::new("remove", "Remove"),

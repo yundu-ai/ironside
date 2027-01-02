@@ -1,0 +1,28 @@
+[package]
+name = "ironside-render-software"
+description = "Pure-Rust CPU software rendering backend for Ironside powered by tiny-skia and cosmic-text"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+readme = "README.md"
+keywords = ["software-rendering", "tiny-skia", "cpu", "gui", "ironside"]
+categories = ["rendering", "gui"]
+
+[features]
+default = ["vector", "svg"]
+debug = ["dep:ironside-debug", "ironside-debug/debug", "ironside-engine/debug"]
+vector = ["dep:svgtypes"]
+svg = ["ironside-engine/svg"]
+
+[dependencies]
+ironside-core.workspace = true
+ironside-debug = { workspace = true, optional = true }
+ironside-engine.workspace = true
+tiny-skia = "0.11"
+cosmic-text = "0.17"
+svgtypes = { version = "0.15", optional = true }
+
+[lints]
+workspace = true

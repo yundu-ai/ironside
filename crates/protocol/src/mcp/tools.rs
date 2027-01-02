@@ -1,5 +1,5 @@
 use std::collections::HashMap;
-use std::sync::Arc;
+use std::sync::{Arc, RwLock};
 
 use ironside_core::agent::{
     ActionError, ActionRequest, Actor, DispatchOutcome, Revision, TraceContext,
@@ -18,42 +18,81 @@ use crate::telemetry::{IncomingTraceResolution, McpToolCallFinish, ProtocolSpanT
 
 pub(super) struct CachedAction {
     pub(super) name: String,
+    raw_input_schema: Value,
+    raw_output_schema: Option<Value>,
     pub(super) input_validator: Result<Arc<jsonschema::Validator>, SchemaValidationError>,
     pub(super) output_validator: Option<Result<Arc<jsonschema::Validator>, SchemaValidationError>>,
 }
 
-pub(super) fn ensure_action_cached(
-    kernel: &KernelHandle,
-    action_cache: &mut HashMap<String, CachedAction>,
-    name: &str,
-) -> bool {
-    if action_cache.contains_key(name) {
-        return true;
+/// Thread-safe shared cache of compiled JSON Schema Draft 2020-12 validators for kernel actions.
+///
+/// Shared across stateless HTTP `/mcp` requests and persistent MCP sessions so action schemas are
+/// compiled once instead of per request.
+#[derive(Default)]
+pub struct McpActionCache {
+    entries: RwLock<HashMap<String, Arc<CachedAction>>>,
+}
+
+impl McpActionCache {
+    pub fn new() -> Self {
+        Self::default()
     }
-    action_cache.clear();
-    for desc in kernel.actions(None).wait() {
-        let input_validator = get_or_compile_action_validator(&desc.input_schema);
-        let output_validator = desc
-            .output_schema
-            .as_ref()
-            .map(get_or_compile_action_validator);
-        action_cache.insert(
-            desc.name.clone(),
-            CachedAction {
-                name: desc.name,
-                input_validator,
-                output_validator,
-            },
-        );
+
+    pub(super) fn get_or_load(
+        &self,
+        kernel: &KernelHandle,
+        name: &str,
+    ) -> Option<Arc<CachedAction>> {
+        if let Ok(guard) = self.entries.read()
+            && let Some(hit) = guard.get(name)
+        {
+            return Some(Arc::clone(hit));
+        }
+
+        // Fetch descriptors outside the write lock to avoid blocking concurrent cache readers.
+        let descriptors = kernel.actions(None).wait();
+        let mut guard = self.entries.write().ok()?;
+        if let Some(hit) = guard.get(name) {
+            return Some(Arc::clone(hit));
+        }
+
+        let mut refreshed = HashMap::with_capacity(descriptors.len());
+        for desc in descriptors {
+            let reusable = guard.get(&desc.name).and_then(|existing| {
+                if existing.raw_input_schema == desc.input_schema
+                    && existing.raw_output_schema == desc.output_schema
+                {
+                    Some(Arc::clone(existing))
+                } else {
+                    None
+                }
+            });
+            let entry = reusable.unwrap_or_else(|| {
+                let input_validator = get_or_compile_action_validator(&desc.input_schema);
+                let output_validator = desc
+                    .output_schema
+                    .as_ref()
+                    .map(get_or_compile_action_validator);
+                Arc::new(CachedAction {
+                    name: desc.name.clone(),
+                    raw_input_schema: desc.input_schema,
+                    raw_output_schema: desc.output_schema,
+                    input_validator,
+                    output_validator,
+                })
+            });
+            refreshed.insert(desc.name, entry);
+        }
+        *guard = refreshed;
+        guard.get(name).cloned()
     }
-    action_cache.contains_key(name)
 }
 
 #[allow(clippy::too_many_arguments)]
 pub(super) fn execute_tools_call(
     kernel: &KernelHandle,
     actor: &Actor,
-    action_cache: &mut HashMap<String, CachedAction>,
+    action_cache: &McpActionCache,
     id: Value,
     params: &Value,
     name: Option<&str>,
@@ -82,7 +121,7 @@ pub(super) fn execute_tools_call(
         .cloned()
         .unwrap_or_else(|| json!({}));
 
-    if !ensure_action_cached(kernel, action_cache, name) {
+    let Some(cached) = action_cache.get_or_load(kernel, name) else {
         return (
             map_action_error_response(
                 id,
@@ -98,9 +137,8 @@ pub(super) fn execute_tools_call(
                 is_internal_error: false,
             },
         );
-    }
-    let cached = &action_cache[name];
-    if let Some(failure) = validate_tool_arguments(id.clone(), cached, &arguments) {
+    };
+    if let Some(failure) = validate_tool_arguments(id.clone(), &cached, &arguments) {
         return failure;
     }
 

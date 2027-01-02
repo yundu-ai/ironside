@@ -4,7 +4,20 @@
 
 Platform window host traits, normalized input/lifecycle events, `winit` mappers, and cross-platform Native View Island bindings for the [Ironside](https://github.com/yundu-ai/ironside) framework.
 
-`ironside-platform` sits at **Layer 4** of the Ironside workspace architecture with zero lateral dependencies on rendering backends, plugins, or protocol adapters. It depends only on `ironside-core`, `raw-window-handle`, `winit`, and pure-Rust platform-gated bindings (`objc2-app-kit` on macOS, minimal `windows-sys` on Windows, pure-Rust `x11rb` on Linux).
+`ironside-platform` sits at **Layer 4** of the Ironside workspace architecture with zero lateral dependencies on rendering backends, plugins, or protocol adapters. Its core depends only on `ironside-core`, `raw-window-handle`, and pure-Rust platform-gated bindings (`objc2-app-kit` on macOS, minimal `windows-sys` on Windows, pure-Rust `x11rb` on Linux). The `winit` desktop windowing integration is controlled by the default `winit-host` feature, so mobile, embedded, and headless targets can compile with `--no-default-features` with zero `winit` dependency.
+
+## Feature Flags
+
+| Feature             | Default | Dependencies                                                    | Description                                                                                             |
+| ------------------- | ------- | --------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
+| `winit-host`        | Yes     | `winit`                                                         | Enables desktop `winit` windowing host and input mapping (`--no-default-features` compiles sans `winit`) |
+| `wasm-debug-host`   | No      | `js-sys`, `wasm-bindgen`, `wasm-bindgen-futures`, `web-sys`     | Enables the browser debug host shim on `wasm32-unknown-unknown` (development/debug use only)            |
+| `a11y-accesskit`    | No      | `accesskit`, `accesskit_winit`, `winit-host`                    | Enables OS screen-reader accessibility tree integration via AccessKit                                   |
+| `desktop-clipboard` | No      | `arboard`                                                       | Enables native desktop clipboard read/write via `arboard`                                               |
+| `desktop-dialogs`   | No      | `rfd`, `tokio`                                                  | Enables native desktop file/folder/message dialogs via `rfd`                                            |
+| `desktop-menus`     | No      | `muda`                                                          | Enables native desktop application & context menus on macOS/Windows via `muda`                          |
+| `desktop-tray`      | No      | `tray-icon`                                                     | Enables native desktop system tray icon integration on macOS/Windows via `tray-icon`                    |
+| `desktop-services`  | No      | `desktop-clipboard`, `desktop-dialogs`                          | Convenience umbrella feature enabling both `desktop-clipboard` and `desktop-dialogs`                    |
 
 ## Key Capabilities
 
@@ -36,6 +49,7 @@ manager.sync(&[NativeTextInputState {
     frame: Rect::new(16.0, 48.0, 240.0, 32.0),
     value: "Hello".into(),
     placeholder: "Enter text...".into(),
+    visible: true,
 }]);
 
 assert!(manager.should_route_keyboard_to_runtime());

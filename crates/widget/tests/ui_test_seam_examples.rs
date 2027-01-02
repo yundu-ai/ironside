@@ -14,7 +14,7 @@ use ironside_widget::{
 fn seam_example_text_input_typing_and_ime_commit() {
     let editor = Signal::new(TextEditor::new());
     let mut harness = UiTestHarness::mount(
-        TextInput::new(editor.clone())
+        TextInput::new(editor)
             .mode(TextInputMode::SingleLine)
             .width(240.0)
             .semantic_key(SemanticKey::new("form/url").unwrap()),
@@ -55,7 +55,7 @@ fn seam_example_table_multi_selection_assertions() {
     ]));
 
     let mut harness = UiTestHarness::mount(
-        DataTable::new(rows.clone(), state.clone(), 28.0, 140.0)
+        DataTable::new(rows.clone(), state, 28.0, 140.0)
             .semantic_key(SemanticKey::new("tasks/table").unwrap()),
         Size::new(300.0, 200.0),
     );
@@ -77,7 +77,7 @@ struct ModalDialogDemo {
 
 impl Component for ModalDialogDemo {
     fn build(&self, ctx: &mut BuildContext) -> WidgetNode {
-        let open_ev = self.open.clone();
+        let open_ev = self.open;
         ctx.on_event(move |event| {
             if matches!(event, Event::Dismiss(_)) {
                 open_ev.set(false);
@@ -111,10 +111,7 @@ impl Component for ModalDialogDemo {
 #[test]
 fn seam_example_modal_dialog_open_and_escape_dismiss() {
     let open = Signal::new(false);
-    let mut harness = UiTestHarness::mount(
-        ModalDialogDemo { open: open.clone() },
-        Size::new(400.0, 300.0),
-    );
+    let mut harness = UiTestHarness::mount(ModalDialogDemo { open }, Size::new(400.0, 300.0));
     assert!(
         !harness
             .rendered_texts()

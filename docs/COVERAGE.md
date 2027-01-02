@@ -1,6 +1,6 @@
 # 代码覆盖率采集与门禁指南（`cargo-llvm-cov`）
 
-Ironside 通过 [`cargo-llvm-cov`](https://github.com/taiki-e/cargo-llvm-cov) 在 CI（`.github/workflows/ci.yml` 的 `coverage` Job）与本机统一采集全工作区行覆盖率、函数覆盖率与区域覆盖率，覆盖包含无头 GPU 渲染器在内的全部 11 个 Crate。
+Ironside 通过 [`cargo-llvm-cov`](https://github.com/taiki-e/cargo-llvm-cov) 在 CI（`.github/workflows/nightly.yml` 的 `coverage` Job）与本机统一采集全工作区行覆盖率、函数覆盖率与区域覆盖率，覆盖包含无头 GPU 渲染器在内的全部 22 个 Crate。
 
 ## 一次性安装（本机）
 
@@ -34,7 +34,7 @@ cargo llvm-cov -p ironside-plugins --features wasm-sandbox --locked --summary-on
 
 ## CI 覆盖率门禁约定
 
-`.github/workflows/ci.yml` 中的 `coverage` Job 会：
+`.github/workflows/nightly.yml` 中的 `coverage` Job 会：
 
 1. 在安装 `llvm-tools-preview`、`cargo-llvm-cov` 与 Mesa Lavapipe 软件 Vulkan 驱动后采集全工作区测试覆盖率；
 2. 将总行覆盖率、函数覆盖率、区域覆盖率与明细表写入 **GitHub Actions Job Summary**；

@@ -4,21 +4,23 @@ use std::cell::RefCell;
 use std::collections::HashMap;
 use std::rc::Rc;
 
-use super::super::NativeIslandError;
+use super::super::{NativeIslandError, NativeViewKind};
 use super::model::{X11Backend, X11KeyInput, X11RawEvent};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum FakeX11Op {
     CreateWindow(u32, (i16, i16, u16, u16)),
+    CreateCustomWindow(u32, (i16, i16, u16, u16), bool),
     ConfigureWindow(u32, (i16, i16, u16, u16)),
     Redraw(u32, String, usize, bool),
+    SetVisible(u32, bool),
     FocusWindow(u32),
     FocusParent,
     DestroyWindow(u32),
     Flush,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct FakeX11Window {
     pub id: u32,
     pub rect: (i16, i16, u16, u16),
@@ -26,6 +28,8 @@ pub struct FakeX11Window {
     pub drawn_placeholder: String,
     pub caret: usize,
     pub focused: bool,
+    pub visible: bool,
+    pub custom_kind: Option<NativeViewKind>,
 }
 
 #[derive(Debug, Default)]
@@ -39,7 +43,7 @@ pub struct FakeX11State {
     pub raw_events: Vec<X11RawEvent<u32>>,
 }
 
-/// Offline test double simulating X11 child windows, focus routing, redraws, and destroy events.
+/// Offline test double simulating X11 child windows, custom containers, focus routing, redraws, and destroy events.
 #[derive(Debug, Clone)]
 pub struct FakeX11Backend {
     state: Rc<RefCell<FakeX11State>>,
@@ -113,9 +117,37 @@ impl X11Backend for FakeX11Backend {
                 drawn_placeholder: String::new(),
                 caret: 0,
                 focused: false,
+                visible: true,
+                custom_kind: None,
             },
         );
         s.ops.push(FakeX11Op::CreateWindow(id, rect));
+        Ok(id)
+    }
+
+    fn create_custom_child_window(
+        &mut self,
+        rect: (i16, i16, u16, u16),
+        visible: bool,
+        kind: &NativeViewKind,
+    ) -> Result<Self::WindowId, NativeIslandError> {
+        let mut s = self.state.borrow_mut();
+        let id = s.next_window_id;
+        s.next_window_id += 1;
+        s.windows.insert(
+            id,
+            FakeX11Window {
+                id,
+                rect,
+                drawn_text: String::new(),
+                drawn_placeholder: String::new(),
+                caret: 0,
+                focused: false,
+                visible,
+                custom_kind: Some(kind.clone()),
+            },
+        );
+        s.ops.push(FakeX11Op::CreateCustomWindow(id, rect, visible));
         Ok(id)
     }
 
@@ -157,6 +189,14 @@ impl X11Backend for FakeX11Backend {
         s.focused_window = None;
         s.parent_focus_calls += 1;
         s.ops.push(FakeX11Op::FocusParent);
+    }
+
+    fn set_window_visible(&mut self, window: Self::WindowId, visible: bool) {
+        let mut s = self.state.borrow_mut();
+        if let Some(win) = s.windows.get_mut(&window) {
+            win.visible = visible;
+        }
+        s.ops.push(FakeX11Op::SetVisible(window, visible));
     }
 
     fn destroy_window(&mut self, window: Self::WindowId) {

@@ -8,12 +8,12 @@ mod desktop {
     use std::sync::{Arc, Mutex};
 
     use ironside_core::component::{BuildContext, Clipboard, ClipboardText, Component, WidgetNode};
-    use ironside_core::style::{Color, FlexDirection, FlexLayout, LayoutMode, Style};
+    use ironside_core::style::Color;
     use ironside_core::text::TextEditor;
     use ironside_platform::{WindowConfig, WindowController};
     use ironside_reactivity::Signal;
     use ironside_ui::desktop_host::{DesktopEventProxy, HostExtensionHooks, WinitHost};
-    use ironside_widget::{Button, TextInput, TextInputMode};
+    use ironside_widget::{TextInput, TextInputMode, rsx};
 
     /// `arboard`-backed implementation of Ironside's [`Clipboard`] trait.
     pub struct ArboardClipboard {
@@ -68,57 +68,62 @@ mod desktop {
             let proxy_hide = Arc::clone(&self.proxy_slot);
             let proxy_show = Arc::clone(&self.proxy_slot);
             let proxy_menu = Arc::clone(&self.proxy_slot);
-            WidgetNode::container(vec![
-                WidgetNode::text(format!("Status: {}", self.status.get())).with_style(Style {
-                    color: Some(Color::white()),
-                    ..Style::empty()
-                }),
-                WidgetNode::component(
-                    TextInput::new(self.folder_editor.clone())
-                        .mode(TextInputMode::SingleLine)
-                        .clipboard(self.clipboard.clone())
-                        .width(340.0),
-                ),
-                WidgetNode::component(Button::new("Pick Output Folder (rfd)").on_click(
-                    move || {
-                        if let Ok(guard) = proxy_pick.lock()
-                            && let Some(proxy) = guard.as_ref()
-                        {
-                            let _ = proxy.send_custom(AppCommand::PickFolder);
-                        }
-                    },
-                )),
-                WidgetNode::component(Button::new("Hide Window to Tray").on_click(move || {
-                    if let Ok(guard) = proxy_hide.lock()
-                        && let Some(proxy) = guard.as_ref()
-                    {
-                        let _ = proxy.send_custom(AppCommand::HideToTray);
-                    }
-                })),
-                WidgetNode::component(Button::new("Show Window").on_click(move || {
-                    if let Ok(guard) = proxy_show.lock()
-                        && let Some(proxy) = guard.as_ref()
-                    {
-                        let _ = proxy.send_custom(AppCommand::ShowFromTray);
-                    }
-                })),
-                WidgetNode::component(Button::new("Trigger Menu Action").on_click(move || {
-                    if let Ok(guard) = proxy_menu.lock()
-                        && let Some(proxy) = guard.as_ref()
-                    {
-                        let _ = proxy.send_custom(AppCommand::NativeMenuPing("button-triggered"));
-                    }
-                })),
-            ])
-            .with_style(Style {
-                layout: Some(LayoutMode::Flex(FlexLayout {
-                    direction: FlexDirection::Column,
-                    gap: 10.0,
-                    ..FlexLayout::default()
-                })),
-                background_color: Some(Color::rgb(15, 23, 42)),
-                ..Style::default()
-            })
+            rsx! {
+                <Col gap={10} bg={Color::rgb(15, 23, 42)}>
+                    <Text color={Color::white()}>"Status: " {self.status.get()}</Text>
+                    <Component
+                        value={TextInput::new(self.folder_editor)
+                            .mode(TextInputMode::SingleLine)
+                            .clipboard(self.clipboard.clone())
+                            .width(340.0)}
+                    />
+                    <Button
+                        on_click={move || {
+                            if let Ok(guard) = proxy_pick.lock()
+                                && let Some(proxy) = guard.as_ref()
+                            {
+                                let _ = proxy.send_custom(AppCommand::PickFolder);
+                            }
+                        }}
+                    >
+                        "Pick Output Folder (rfd)"
+                    </Button>
+                    <Button
+                        on_click={move || {
+                            if let Ok(guard) = proxy_hide.lock()
+                                && let Some(proxy) = guard.as_ref()
+                            {
+                                let _ = proxy.send_custom(AppCommand::HideToTray);
+                            }
+                        }}
+                    >
+                        "Hide Window to Tray"
+                    </Button>
+                    <Button
+                        on_click={move || {
+                            if let Ok(guard) = proxy_show.lock()
+                                && let Some(proxy) = guard.as_ref()
+                            {
+                                let _ = proxy.send_custom(AppCommand::ShowFromTray);
+                            }
+                        }}
+                    >
+                        "Show Window"
+                    </Button>
+                    <Button
+                        on_click={move || {
+                            if let Ok(guard) = proxy_menu.lock()
+                                && let Some(proxy) = guard.as_ref()
+                            {
+                                let _ = proxy
+                                    .send_custom(AppCommand::NativeMenuPing("button-triggered"));
+                            }
+                        }}
+                    >
+                        "Trigger Menu Action"
+                    </Button>
+                </Col>
+            }
         }
     }
 
@@ -170,8 +175,8 @@ mod desktop {
         let clipboard = Arc::new(ArboardClipboard::new());
 
         let proxy_ready = Arc::clone(&proxy_slot);
-        let folder_for_cmd = folder_editor.clone();
-        let status_for_cmd = status.clone();
+        let folder_for_cmd = folder_editor;
+        let status_for_cmd = status;
         #[cfg(any(target_os = "macos", target_os = "windows"))]
         let mut _tray_holder: Option<tray_icon::TrayIcon> = None;
 
@@ -214,6 +219,7 @@ mod desktop {
                     app.flush_external_updates()
                 }
             })),
+            ..HostExtensionHooks::default()
         };
 
         let root = DesktopIntegrationApp {
@@ -222,12 +228,7 @@ mod desktop {
             proxy_slot,
             clipboard,
         };
-        let config = WindowConfig {
-            title: "Ironside Desktop Integrations".to_string(),
-            width: 480,
-            height: 260,
-            resizable: true,
-        };
+        let config = WindowConfig::new("Ironside Desktop Integrations", 480, 260);
         let _ = WinitHost::run_with_extensions(config, root, None, hooks);
     }
 }

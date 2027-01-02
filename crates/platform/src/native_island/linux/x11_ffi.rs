@@ -1,20 +1,22 @@
 //! Pure-Rust X11 (`x11rb`) child-window backend with dedicated connection and zero C toolchain dependencies.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 use x11rb::connection::Connection;
 use x11rb::protocol::Event;
 use x11rb::protocol::xproto::{
-    Atom, AtomEnum, ChangeWindowAttributesAux, ConfigureWindowAux, ConnectionExt, CreateGCAux,
-    CreateWindowAux, EventMask, Gcontext, InputFocus, KeyButMask, PropMode, Rectangle, Segment,
-    Window, WindowClass,
+    Atom, AtomEnum, ChangeWindowAttributesAux, Char2b, ConfigureWindowAux, ConnectionExt,
+    CreateGCAux, CreateWindowAux, EventMask, Gcontext, InputFocus, KeyButMask, PropMode, Rectangle,
+    Segment, Window, WindowClass,
 };
 use x11rb::rust_connection::RustConnection;
 use x11rb::wrapper::ConnectionExt as WrapperConnectionExt;
 use x11rb::{COPY_DEPTH_FROM_PARENT, COPY_FROM_PARENT, CURRENT_TIME};
 
-use super::super::NativeIslandError;
-use super::model::{X11Backend, X11KeyInput, X11RawEvent, map_keysym_to_input};
+use super::super::{NativeIslandError, NativeViewKind};
+use super::model::{
+    X11Backend, X11KeyInput, X11RawEvent, encode_x11_char2b_pairs, map_keysym_to_input,
+};
 
 const XEMBED_VERSION: u32 = 0;
 const XEMBED_MAPPED: u32 = 1;
@@ -85,6 +87,7 @@ pub struct RealX11Backend {
     xembed_info_atom: Option<Atom>,
     keymap: KeymapTable,
     children: HashMap<Window, ChildGcs>,
+    custom_children: HashSet<Window>,
 }
 
 impl RealX11Backend {
@@ -131,20 +134,37 @@ impl RealX11Backend {
             xembed_info_atom,
             keymap,
             children: HashMap::new(),
+            custom_children: HashSet::new(),
         })
+    }
+
+    fn rollback_child(&self, child: Window, bg_gc: Option<Gcontext>, fg_gc: Option<Gcontext>) {
+        if let Some(gc) = fg_gc {
+            let _ = self.conn.free_gc(gc);
+        }
+        if let Some(gc) = bg_gc {
+            let _ = self.conn.free_gc(gc);
+        }
+        let _ = self.conn.destroy_window(child);
+    }
+
+    fn free_child_gcs(&self, gcs: ChildGcs) {
+        let _ = self.conn.free_gc(gcs.bg_gc);
+        let _ = self.conn.free_gc(gcs.fg_gc);
     }
 }
 
-fn to_ascii_display_bytes(text: &str) -> Vec<u8> {
-    text.chars()
-        .take(200)
-        .map(|ch| {
-            if ch.is_ascii() && !ch.is_ascii_control() {
-                ch as u8
-            } else {
-                b'?'
-            }
-        })
+fn x11_err(op: &'static str, err: impl std::fmt::Display) -> NativeIslandError {
+    NativeIslandError::PlatformCallFailed {
+        op,
+        detail: err.to_string(),
+    }
+}
+
+fn to_x11_char2b_display(text: &str) -> Vec<Char2b> {
+    encode_x11_char2b_pairs(text)
+        .into_iter()
+        .map(|[byte1, byte2]| Char2b { byte1, byte2 })
         .collect()
 }
 
@@ -155,13 +175,10 @@ impl X11Backend for RealX11Backend {
         &mut self,
         rect: (i16, i16, u16, u16),
     ) -> Result<Self::WindowId, NativeIslandError> {
-        let child =
-            self.conn
-                .generate_id()
-                .map_err(|err| NativeIslandError::PlatformCallFailed {
-                    op: "x11_generate_id",
-                    detail: err.to_string(),
-                })?;
+        let child = self
+            .conn
+            .generate_id()
+            .map_err(|e| x11_err("x11_generate_id", e))?;
         let event_mask = EventMask::EXPOSURE
             | EventMask::BUTTON_PRESS
             | EventMask::KEY_PRESS
@@ -185,10 +202,7 @@ impl X11Backend for RealX11Backend {
                 COPY_FROM_PARENT,
                 &aux,
             )
-            .map_err(|err| NativeIslandError::PlatformCallFailed {
-                op: "x11_create_window",
-                detail: err.to_string(),
-            })?;
+            .map_err(|e| x11_err("x11_create_window", e))?;
 
         if let Some(atom) = self.xembed_info_atom {
             let _ = self.conn.change_property32(
@@ -200,36 +214,42 @@ impl X11Backend for RealX11Backend {
             );
         }
 
-        let bg_gc =
-            self.conn
-                .generate_id()
-                .map_err(|err| NativeIslandError::PlatformCallFailed {
-                    op: "x11_generate_gc",
-                    detail: err.to_string(),
-                })?;
-        let fg_gc =
-            self.conn
-                .generate_id()
-                .map_err(|err| NativeIslandError::PlatformCallFailed {
-                    op: "x11_generate_gc",
-                    detail: err.to_string(),
-                })?;
-        let _ = self.conn.create_gc(
-            bg_gc,
-            child,
-            &CreateGCAux::new()
-                .foreground(self.white_pixel)
-                .background(self.white_pixel),
-        );
-        let _ = self.conn.create_gc(
-            fg_gc,
-            child,
-            &CreateGCAux::new()
-                .foreground(self.black_pixel)
-                .background(self.white_pixel),
-        );
-
-        let _ = self.conn.map_window(child);
+        let bg_gc = self.conn.generate_id().map_err(|e| {
+            self.rollback_child(child, None, None);
+            x11_err("x11_generate_gc", e)
+        })?;
+        let fg_gc = self.conn.generate_id().map_err(|e| {
+            self.rollback_child(child, None, None);
+            x11_err("x11_generate_gc", e)
+        })?;
+        self.conn
+            .create_gc(
+                bg_gc,
+                child,
+                &CreateGCAux::new()
+                    .foreground(self.white_pixel)
+                    .background(self.white_pixel),
+            )
+            .map_err(|e| {
+                self.rollback_child(child, None, None);
+                x11_err("x11_create_gc", e)
+            })?;
+        self.conn
+            .create_gc(
+                fg_gc,
+                child,
+                &CreateGCAux::new()
+                    .foreground(self.black_pixel)
+                    .background(self.white_pixel),
+            )
+            .map_err(|e| {
+                self.rollback_child(child, Some(bg_gc), None);
+                x11_err("x11_create_gc", e)
+            })?;
+        self.conn.map_window(child).map_err(|e| {
+            self.rollback_child(child, Some(bg_gc), Some(fg_gc));
+            x11_err("x11_map_window", e)
+        })?;
         self.children.insert(
             child,
             ChildGcs {
@@ -238,6 +258,58 @@ impl X11Backend for RealX11Backend {
                 size: (rect.2.max(1), rect.3.max(1)),
             },
         );
+        Ok(child)
+    }
+
+    fn create_custom_child_window(
+        &mut self,
+        rect: (i16, i16, u16, u16),
+        visible: bool,
+        _kind: &NativeViewKind,
+    ) -> Result<Self::WindowId, NativeIslandError> {
+        let child = self
+            .conn
+            .generate_id()
+            .map_err(|e| x11_err("x11_generate_id", e))?;
+        let event_mask =
+            EventMask::BUTTON_PRESS | EventMask::FOCUS_CHANGE | EventMask::STRUCTURE_NOTIFY;
+        let aux = CreateWindowAux::new()
+            .background_pixel(self.black_pixel)
+            .event_mask(event_mask);
+        self.conn
+            .create_window(
+                COPY_DEPTH_FROM_PARENT,
+                child,
+                self.parent_window,
+                rect.0,
+                rect.1,
+                rect.2.max(1),
+                rect.3.max(1),
+                0,
+                WindowClass::INPUT_OUTPUT,
+                COPY_FROM_PARENT,
+                &aux,
+            )
+            .map_err(|e| x11_err("x11_create_window", e))?;
+
+        if let Some(atom) = self.xembed_info_atom {
+            let flags = if visible { XEMBED_MAPPED } else { 0 };
+            let _ = self.conn.change_property32(
+                PropMode::REPLACE,
+                child,
+                atom,
+                AtomEnum::CARDINAL,
+                &[XEMBED_VERSION, flags],
+            );
+        }
+
+        if visible {
+            self.conn.map_window(child).map_err(|e| {
+                self.rollback_child(child, None, None);
+                x11_err("x11_map_window", e)
+            })?;
+        }
+        self.custom_children.insert(child);
         Ok(child)
     }
 
@@ -297,12 +369,12 @@ impl X11Backend for RealX11Backend {
         }
 
         let display_source = if text.is_empty() { placeholder } else { text };
-        let display_bytes = to_ascii_display_bytes(display_source);
+        let display_chars = to_x11_char2b_display(display_source);
         let baseline_y = (i16::try_from(h).unwrap_or(24) / 2).saturating_add(4);
-        if !display_bytes.is_empty() {
+        if !display_chars.is_empty() {
             let _ = self
                 .conn
-                .image_text8(window, entry.fg_gc, 8, baseline_y, &display_bytes);
+                .image_text16(window, entry.fg_gc, 8, baseline_y, &display_chars);
         }
 
         if focused {
@@ -338,6 +410,16 @@ impl X11Backend for RealX11Backend {
     }
 
     fn set_window_visible(&mut self, window: Self::WindowId, visible: bool) {
+        if let Some(atom) = self.xembed_info_atom {
+            let flags = if visible { XEMBED_MAPPED } else { 0 };
+            let _ = self.conn.change_property32(
+                PropMode::REPLACE,
+                window,
+                atom,
+                AtomEnum::CARDINAL,
+                &[XEMBED_VERSION, flags],
+            );
+        }
         if visible {
             let _ = self.conn.map_window(window);
         } else {
@@ -347,9 +429,9 @@ impl X11Backend for RealX11Backend {
 
     fn destroy_window(&mut self, window: Self::WindowId) {
         if let Some(gcs) = self.children.remove(&window) {
-            let _ = self.conn.free_gc(gcs.bg_gc);
-            let _ = self.conn.free_gc(gcs.fg_gc);
+            self.free_child_gcs(gcs);
         }
+        self.custom_children.remove(&window);
         let _ = self.conn.destroy_window(window);
     }
 
@@ -383,9 +465,17 @@ impl X11Backend for RealX11Backend {
                 }
                 Event::DestroyNotify(e) => {
                     if e.window == self.parent_window {
+                        let drained: Vec<_> = self.children.drain().map(|(_, gcs)| gcs).collect();
+                        for gcs in drained {
+                            self.free_child_gcs(gcs);
+                        }
+                        self.custom_children.clear();
                         events.push(X11RawEvent::ParentDestroyed);
                     } else {
-                        self.children.remove(&e.window);
+                        if let Some(gcs) = self.children.remove(&e.window) {
+                            self.free_child_gcs(gcs);
+                        }
+                        self.custom_children.remove(&e.window);
                         events.push(X11RawEvent::DestroyNotify { window: e.window });
                     }
                 }

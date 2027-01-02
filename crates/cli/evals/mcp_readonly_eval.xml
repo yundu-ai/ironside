@@ -1,0 +1,42 @@
+<evaluation>
+  <qa_pair>
+    <question>Using the Ironside MCP server, what is the primary MCP protocol version reported by server/discover or ironside_doctor?</question>
+    <answer>2026-07-28</answer>
+  </qa_pair>
+  <qa_pair>
+    <question>How many core JSON Schema Draft 2020-12 contracts are exported by Ironside according to ironside_list_schemas?</question>
+    <answer>22</answer>
+  </qa_pair>
+  <qa_pair>
+    <question>How many standard Semantic Tree families are defined in ironside_list_semantic_families?</question>
+    <answer>8</answer>
+  </qa_pair>
+  <qa_pair>
+    <question>Which JSON Schema dialect URI is reported by ironside_doctor and ironside_list_schemas?</question>
+    <answer>https://json-schema.org/draft/2020-12/schema</answer>
+  </qa_pair>
+  <qa_pair>
+    <question>What is the name of the Semantic Tree family that includes the `vector_graphic` and `video` roles?</question>
+    <answer>MediaAndVector</answer>
+  </qa_pair>
+  <qa_pair>
+    <question>Which Ironside MCP tool has `destructiveHint` set to `true` in tools/list?</question>
+    <answer>ironside_invoke_action</answer>
+  </qa_pair>
+  <qa_pair>
+    <question>When calling server/discover on the Ironside MCP server, what is the value of `cacheScope`?</question>
+    <answer>public</answer>
+  </qa_pair>
+  <qa_pair>
+    <question>What binary name is reported by ironside_doctor for the unified Ironside CLI?</question>
+    <answer>is</answer>
+  </qa_pair>
+  <qa_pair>
+    <question>Which Semantic Tree family is specifically designated for domain-specific nodes validated by JSON Schema Draft 2020-12?</question>
+    <answer>Custom</answer>
+  </qa_pair>
+  <qa_pair>
+    <question>When calling ironside_list_schemas with limit=5 and offset=0, what is the value of next_offset?</question>
+    <answer>5</answer>
+  </qa_pair>
+</evaluation>

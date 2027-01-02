@@ -1,0 +1,54 @@
+{
+  "app": {
+    "signingConfigs": [
+      {
+        "name": "default",
+        "type": "HarmonyOS",
+        "material": {
+          "certpath": "/Users/cyrus/.ohos/config/default_harmonyos_e_Hp-xKSPnPHEJY6poc8p74ctOLN79OScx5dETZNhrk=.cer",
+          "keyAlias": "debugKey",
+          "keyPassword": "0000001B319826F7D34E4805A4F6F6DFA0E0A1DBB4C487F03C1BFA8FF86A1849229D6149CDAA316790C96B",
+          "profile": "/Users/cyrus/.ohos/config/default_harmonyos_e_Hp-xKSPnPHEJY6poc8p74ctOLN79OScx5dETZNhrk=.p7b",
+          "signAlg": "SHA256withECDSA",
+          "storeFile": "/Users/cyrus/.ohos/config/default_harmonyos_e_Hp-xKSPnPHEJY6poc8p74ctOLN79OScx5dETZNhrk=.p12",
+          "storePassword": "0000001B4F30C8F46B0229C12B3EFDE39E899D93925E21FDFC858422B41215376F7322B81678FFD5E9C5E2"
+        }
+      }
+    ],
+    "products": [
+      {
+        "name": "default",
+        "signingConfig": "default",
+        "compatibleSdkVersion": "5.0.0(12)",
+        "runtimeOS": "HarmonyOS",
+        "targetSdkVersion": ""
+      }
+    ],
+    "buildModeSet": [
+      {
+        "name": "debug"
+      },
+      {
+        "name": "release"
+      }
+    ]
+  },
+  "modules": [
+    {
+      "name": "entry",
+      "srcPath": "./entry",
+      "targets": [
+        {
+          "name": "default",
+          "applyToProducts": [
+            "default"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ironside",
+      "srcPath": "./ironside"
+    }
+  ]
+}

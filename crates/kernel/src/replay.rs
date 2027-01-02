@@ -5,8 +5,8 @@ use ironside_core::agent::{
 
 use crate::app::KernelApp;
 use crate::config::KernelConfig;
-use crate::kernel::AgentKernel;
 use crate::observe::compute_rfc6902_patch;
+use crate::pipeline::AgentKernel;
 use crate::store::{KernelStore, StoreError, parse_action_log_ndjson};
 
 /// Deterministically replays a standard NDJSON `ActionLog` into a fresh in-memory `AgentKernel`,

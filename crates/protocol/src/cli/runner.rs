@@ -11,7 +11,7 @@ use crate::telemetry::{
 
 use super::args::{ApprovalSubcommand, CliArgs, CliCommand, LogSubcommand};
 use super::commands::{
-    InvokeOptions, run_actions, run_approvals, run_invoke, run_log, run_observe,
+    InvokeOptions, run_actions, run_approvals, run_doctor, run_invoke, run_log, run_observe,
 };
 use super::output::{
     CliExitCode, CliReplaySummary, CliWriter, EXIT_INTERNAL, EXIT_OK, EXIT_USAGE_OR_CONTRACT,
@@ -115,6 +115,7 @@ where
     };
 
     let result = match parsed.command {
+        CliCommand::Doctor => run_doctor(&mut io, kernel),
         CliCommand::Observe {
             key,
             offset,
@@ -161,6 +162,7 @@ where
 
 fn command_meta(cmd: &CliCommand) -> (&'static str, Option<&str>, Option<ApprovalId>) {
     match cmd {
+        CliCommand::Doctor => ("doctor", None, None),
         CliCommand::Observe { .. } => ("observe", None, None),
         CliCommand::Actions => ("actions", None, None),
         CliCommand::Invoke { action, .. } => ("invoke", Some(action.as_str()), None),

@@ -1,19 +1,23 @@
-//! Browser WebAssembly GPU example driven by `WebHost` and dynamic OFL font loading (issue 44, ADR-0018).
+//! Debug-only browser WebAssembly GPU example driven by `WebHost` (`wasm-debug-host`, ADR-0026).
 //!
-//! Build for the browser using `examples/web-demo/build.sh` (`wasm-bindgen --target web`).
+//! Development debug aid only; production six-platform releases exclude browser DOM and WebHost.
 
-#[cfg(all(target_arch = "wasm32", target_os = "unknown"))]
+#[cfg(all(
+    feature = "wasm-debug-host",
+    target_arch = "wasm32",
+    target_os = "unknown"
+))]
 mod web_app {
     use ironside_core::component::{
         BuildContext, Component, DropPayload, Event, EventPropagation, ExternalDropKind, WidgetNode,
     };
-    use ironside_core::style::{Color, FlexDirection, FlexLayout, LayoutMode, Style};
+    use ironside_core::style::Color;
     use ironside_core::text::TextEditor;
     use ironside_platform::WindowConfig;
     use ironside_reactivity::Signal;
     use ironside_render_gpu::SharedFontRegistry;
     use ironside_ui::desktop_host::WebHost;
-    use ironside_widget::{Button, TextInput, TextInputMode};
+    use ironside_widget::{TextInput, TextInputMode, rsx};
     use wasm_bindgen::prelude::*;
 
     struct WebDemoRoot {
@@ -24,7 +28,7 @@ mod web_app {
 
     impl Component for WebDemoRoot {
         fn build(&self, ctx: &mut BuildContext) -> WidgetNode {
-            let drop_sig = self.drop_status.clone();
+            let drop_sig = self.drop_status;
             ctx.on_event(move |event| {
                 if let Event::ExternalDrop(drop_ev) = event {
                     match &drop_ev.kind {
@@ -66,39 +70,23 @@ mod web_app {
                 Color::rgb(15, 23, 42)
             };
 
-            let dark_toggle = self.dark_theme.clone();
-            WidgetNode::container(vec![
-                WidgetNode::text("Ironside WebAssembly Demo — 中文与跨端输入测试").with_style(
-                    Style {
-                        color: Some(fg),
-                        font_size: Some(18.0),
-                        ..Style::empty()
-                    },
-                ),
-                WidgetNode::component(
-                    TextInput::new(self.editor.clone())
-                        .mode(TextInputMode::SingleLine)
-                        .width(360.0),
-                ),
-                WidgetNode::component(Button::new("Toggle Light / Dark Theme").on_click(
-                    move || {
-                        dark_toggle.set(!dark_toggle.get());
-                    },
-                )),
-                WidgetNode::text(self.drop_status.get()).with_style(Style {
-                    color: Some(fg),
-                    ..Style::empty()
-                }),
-            ])
-            .with_style(Style {
-                layout: Some(LayoutMode::Flex(FlexLayout {
-                    direction: FlexDirection::Column,
-                    gap: 12.0,
-                    ..FlexLayout::default()
-                })),
-                background_color: Some(bg),
-                ..Style::default()
-            })
+            let dark_toggle = self.dark_theme;
+            rsx! {
+                <Col gap={12} bg={bg}>
+                    <Text color={fg} font-size={18}>
+                        "Ironside WebAssembly Demo — 中文与跨端输入测试"
+                    </Text>
+                    <Component
+                        value={TextInput::new(self.editor)
+                            .mode(TextInputMode::SingleLine)
+                            .width(360.0)}
+                    />
+                    <Button on_click={move || dark_toggle.set(!dark_toggle.get())}>
+                        "Toggle Light / Dark Theme"
+                    </Button>
+                    <Text color={fg}>{self.drop_status.get()}</Text>
+                </Col>
+            }
         }
     }
 
@@ -117,21 +105,20 @@ mod web_app {
             editor: Signal::new(TextEditor::with_text("输入中文或粘贴 URL...")),
             drop_status: Signal::new("Drag a file or URL onto the canvas".to_string()),
         };
-        let config = WindowConfig {
-            title: "Ironside Web Demo".to_string(),
-            width: 800,
-            height: 600,
-            resizable: true,
-        };
+        let config = WindowConfig::new("Ironside Web Demo", 800, 600);
         WebHost::run(canvas_id, config, root).map_err(|err| JsValue::from_str(&err.to_string()))
     }
 }
 
 fn main() {
-    #[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
+    #[cfg(not(all(
+        feature = "wasm-debug-host",
+        target_arch = "wasm32",
+        target_os = "unknown"
+    )))]
     {
         println!(
-            "web_demo targets wasm32-unknown-unknown. Run ./examples/web-demo/build.sh to build for the browser."
+            "web_demo is a debug-only wasm32-unknown-unknown example gated behind `--features wasm-debug-host` (ADR-0026)."
         );
     }
 }

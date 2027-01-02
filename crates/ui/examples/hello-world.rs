@@ -1,20 +1,25 @@
 use ironside_ui::*;
 
-struct HelloWorld {
-    count: Signal<usize>,
-}
+struct HelloWorld(Signal<usize>);
 
 impl Component for HelloWorld {
     fn build(&self, _ctx: &mut BuildContext) -> WidgetNode {
-        let count = self.count.get();
-        WidgetNode::container(vec![
-            WidgetNode::text(format!("Count: {}", count)),
-            WidgetNode::container(vec![WidgetNode::text("Hello, Ironside!")]),
-        ])
+        let count = self.0;
+        rsx! {
+            <Col surface p={20} gap={12}>
+                <Row items-center gap={12}>
+                    <Text title_md>"Count: " {count.get()}</Text>
+                    <Spacer />
+                    <PrimaryButton on_click={count.updater(|n| *n += 1)}>
+                        "Increment"
+                    </PrimaryButton>
+                </Row>
+                <Text muted>"Hello, Ironside! Pure-native light & dark UI."</Text>
+            </Col>
+        }
     }
 }
 
 fn main() {
-    let _app = Application::new().with_component(HelloWorld { count: signal(0) });
-    println!("Ironside Hello World!");
+    run_window("Ironside Hello World", 420, 180, HelloWorld(signal(0))).unwrap();
 }

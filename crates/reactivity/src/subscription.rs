@@ -143,6 +143,10 @@ impl SubscriberList {
         Some(removed.node)
     }
 
+    pub(crate) fn is_empty(&self) -> bool {
+        self.len == 0
+    }
+
     pub(crate) fn snapshot(&self) -> Vec<Callback> {
         let mut out = Vec::with_capacity(self.len);
         let mut cursor = self.head;
@@ -213,7 +217,10 @@ impl Subscription {
     pub(crate) fn from_entries(mut entries: Vec<SingleSubscription>) -> Self {
         match entries.len() {
             0 => Self::empty(),
-            1 => Self::single(entries.pop().unwrap()),
+            1 => match entries.pop() {
+                Some(only) => Self::single(only),
+                None => Self::empty(),
+            },
             _ => Self {
                 repr: SubscriptionRepr::Multi(entries),
             },

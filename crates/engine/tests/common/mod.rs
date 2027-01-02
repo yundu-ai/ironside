@@ -1,5 +1,3 @@
-#![allow(dead_code)]
-
 use ironside_core::geometry::Rect;
 use ironside_core::style::Style;
 use ironside_core::types::WidgetId;

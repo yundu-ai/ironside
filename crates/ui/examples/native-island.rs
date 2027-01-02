@@ -12,9 +12,8 @@ use ironside_platform::{
 };
 use ironside_ui::desktop_host::map_winit_key_event;
 use ironside_ui::{
-    Border, BorderStyle, BuildContext, Color, Component, DesktopApp, Event, EventPropagation,
-    FlexAlign, FlexLayout, GpuRenderer, Insets, Key, KeyModifiers, LayoutMode, PointerButton,
-    Signal, Size, Style, TextEditor, WidgetKind, WidgetNode, signal,
+    BuildContext, Color, Component, DesktopApp, Event, EventPropagation, GpuRenderer, Key,
+    KeyModifiers, PointerButton, Signal, Size, TextEditor, WidgetKind, WidgetNode, rsx, signal,
 };
 use winit::application::ApplicationHandler;
 use winit::dpi::LogicalSize;
@@ -37,7 +36,7 @@ struct HybridIslandApp {
 impl Component for HybridIslandApp {
     fn build(&self, ctx: &mut BuildContext) -> WidgetNode {
         ctx.set_focusable(true);
-        let shortcut_hits = self.shortcut_hits.clone();
+        let shortcut_hits = self.shortcut_hits;
         ctx.on_event(move |event| {
             if let Event::Keyboard(kb) = event {
                 if kb.key == Key::Backspace {
@@ -57,80 +56,50 @@ impl Component for HybridIslandApp {
         );
 
         let input_slot = if self.capability.supported {
-            WidgetNode::placeholder("native-input").with_style(Style {
-                height: Some(36.0),
-                border: Some(Border {
-                    width: 1.0,
-                    color: Color::rgb(96, 210, 255),
-                    style: BorderStyle::Solid,
-                }),
-                ..Style::empty()
-            })
+            rsx! {
+                <Placeholder
+                    label="native-input"
+                    h={36}
+                    border={(1, Color::rgb(96, 210, 255))}
+                />
+            }
         } else {
-            WidgetNode::component(FallbackGpuInput {
-                text: self.text.clone(),
-                editor: Rc::clone(&self.fallback_editor),
-            })
+            rsx! {
+                <FallbackGpuInput
+                    text={self.text}
+                    editor={Rc::clone(&self.fallback_editor)}
+                />
+            }
         };
 
-        let mut children = vec![
-            WidgetNode::text("Ironside Native View Island (macOS / Windows / Linux)").with_style(
-                Style {
-                    color: Some(Color::rgb(96, 210, 255)),
-                    font_size: Some(18.0),
-                    ..Style::empty()
-                },
-            ),
-            WidgetNode::text(cap_summary).with_style(Style {
-                color: Some(Color::rgb(170, 190, 215)),
-                font_size: Some(13.0),
-                ..Style::empty()
-            }),
-            WidgetNode::text(format!("GPU 实时同步预览: {}", self.text.get())).with_style(Style {
-                color: Some(Color::white()),
-                font_size: Some(16.0),
-                ..Style::empty()
-            }),
-            WidgetNode::text(format!(
-                "GPU Backspace 快捷键计数: {} (原生输入框聚焦时应保持不变)",
-                self.shortcut_hits.get()
-            ))
-            .with_style(Style {
-                color: Some(Color::rgb(255, 210, 120)),
-                font_size: Some(13.0),
-                ..Style::empty()
-            }),
-        ];
-
-        if !self.capability.supported {
-            children.push(
-                WidgetNode::text(
-                    "当前会话不支持原生子窗口嵌入（如 Wayland），已自动降级至 GPU 自绘输入框。",
-                )
-                .with_style(Style {
-                    color: Some(Color::rgb(255, 165, 90)),
-                    font_size: Some(13.0),
-                    ..Style::empty()
-                }),
-            );
+        rsx! {
+            <Col items-stretch gap={10} p={20} bg={Color::rgb(18, 22, 30)}>
+                <Text color={Color::rgb(96, 210, 255)} font-size={18}>
+                    "Ironside Native View Island (macOS / Windows / Linux)"
+                </Text>
+                <Text color={Color::rgb(170, 190, 215)} font-size={13}>
+                    {cap_summary}
+                </Text>
+                <Text color={Color::white()} font-size={16}>
+                    "GPU 实时同步预览: " {self.text.get()}
+                </Text>
+                <Text color={Color::rgb(255, 210, 120)} font-size={13}>
+                    "GPU Backspace 快捷键计数: "
+                    {self.shortcut_hits.get()}
+                    " (原生输入框聚焦时应保持不变)"
+                </Text>
+                {(!self.capability.supported).then(|| rsx! {
+                    <Text color={Color::rgb(255, 165, 90)} font-size={13}>
+                        "当前会话不支持原生子窗口嵌入（如 Wayland），已自动降级至 GPU 自绘输入框。"
+                    </Text>
+                })}
+                {input_slot}
+                <ClearButton
+                    text={self.text}
+                    editor={Rc::clone(&self.fallback_editor)}
+                />
+            </Col>
         }
-
-        children.push(input_slot);
-        children.push(WidgetNode::component(ClearButton {
-            text: self.text.clone(),
-            editor: Rc::clone(&self.fallback_editor),
-        }));
-
-        WidgetNode::container(children).with_style(Style {
-            layout: Some(LayoutMode::Flex(FlexLayout {
-                cross_align: FlexAlign::Stretch,
-                gap: 10.0,
-                ..FlexLayout::column()
-            })),
-            padding: Some(Insets::all(20.0)),
-            background_color: Some(Color::rgb(18, 22, 30)),
-            ..Style::empty()
-        })
     }
 }
 
@@ -142,7 +111,7 @@ struct FallbackGpuInput {
 impl Component for FallbackGpuInput {
     fn build(&self, ctx: &mut BuildContext) -> WidgetNode {
         ctx.set_focusable(true);
-        let text_sig = self.text.clone();
+        let text_sig = self.text;
         let editor = Rc::clone(&self.editor);
         ctx.on_event(move |event| match event {
             Event::Keyboard(kb) => {
@@ -181,19 +150,18 @@ impl Component for FallbackGpuInput {
         } else {
             format!("{current}|")
         };
-        WidgetNode::text(shown).with_style(Style {
-            height: Some(36.0),
-            padding: Some(Insets::all(8.0)),
-            background_color: Some(Color::rgb(30, 38, 52)),
-            color: Some(Color::white()),
-            border: Some(Border {
-                width: 1.0,
-                color: Color::rgb(255, 165, 90),
-                style: BorderStyle::Solid,
-            }),
-            corner_radius: Some(4.0),
-            ..Style::empty()
-        })
+        rsx! {
+            <Text
+                h={36}
+                p={8}
+                bg={Color::rgb(30, 38, 52)}
+                color={Color::white()}
+                border={(1, Color::rgb(255, 165, 90))}
+                rounded={4}
+            >
+                {shown}
+            </Text>
+        }
     }
 }
 
@@ -205,7 +173,7 @@ struct ClearButton {
 impl Component for ClearButton {
     fn build(&self, ctx: &mut BuildContext) -> WidgetNode {
         ctx.set_focusable(true);
-        let text = self.text.clone();
+        let text = self.text;
         let editor = Rc::clone(&self.editor);
         ctx.on_event(move |ev| {
             if matches!(ev, Event::Pointer(_)) {
@@ -220,14 +188,17 @@ impl Component for ClearButton {
                 EventPropagation::Continue
             }
         });
-        WidgetNode::text("[点击清空输入框并归还焦点至 GPU]").with_style(Style {
-            height: Some(34.0),
-            padding: Some(Insets::all(8.0)),
-            background_color: Some(Color::rgb(190, 60, 60)),
-            color: Some(Color::white()),
-            corner_radius: Some(6.0),
-            ..Style::empty()
-        })
+        rsx! {
+            <Text
+                h={34}
+                p={8}
+                bg={Color::rgb(190, 60, 60)}
+                color={Color::white()}
+                rounded={6}
+            >
+                "[点击清空输入框并归还焦点至 GPU]"
+            </Text>
+        }
     }
 }
 
@@ -337,8 +308,8 @@ impl ApplicationHandler<IslandWakeEvent> for Runner {
 
         let mut app = DesktopApp::new(
             HybridIslandApp {
-                text: self.text.clone(),
-                shortcut_hits: self.shortcut_hits.clone(),
+                text: self.text,
+                shortcut_hits: self.shortcut_hits,
                 capability,
                 fallback_editor: Rc::clone(&self.fallback_editor),
             },

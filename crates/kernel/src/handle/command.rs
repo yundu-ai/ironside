@@ -8,7 +8,7 @@ use ironside_core::agent::{
 use ironside_core::semantic::SemanticKey;
 
 use crate::app::KernelApp;
-use crate::kernel::{AgentKernel, ApprovalResolution, ClockAdvanceReport};
+use crate::pipeline::{AgentKernel, ApprovalResolution, ClockAdvanceReport};
 use crate::store::{CompactionPolicy, CompactionReport, KernelStore, StoreError};
 
 use super::{KernelChangeEvent, KernelSnapshot, ResponseSlot};

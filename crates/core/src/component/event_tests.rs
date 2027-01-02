@@ -3,9 +3,10 @@ use std::path::PathBuf;
 use crate::types::WidgetId;
 
 use super::{
-    DropPayload, DroppedFile, Event, ExternalDropEvent, ExternalDropKind, FocusEvent, ImeEvent,
-    ImeEventKind, Key, KeyboardEvent, Modifiers, PointerButton, PointerEvent, PointerEventKind,
-    PointerType, ScrollDelta, WheelEvent, WindowEvent,
+    DragEvent, DragEventKind, DragPayload, DropPayload, DroppedFile, Event, ExternalDropEvent,
+    ExternalDropKind, FocusEvent, ImeEvent, ImeEventKind, Key, KeyboardEvent, Modifiers,
+    PointerButton, PointerEvent, PointerEventKind, PointerType, ScrollDelta, WheelEvent,
+    WindowEvent,
 };
 
 #[test]
@@ -24,6 +25,7 @@ fn pointer_event_carries_full_lifecycle_fields_and_down_helper() {
     let double_tap = PointerEvent {
         widget_id: id,
         position: (1.0, 2.0),
+        local_position: Some((0.5, 1.0)),
         button: PointerButton::Left,
         kind: PointerEventKind::Down,
         pointer_type: PointerType::Touch,
@@ -34,6 +36,8 @@ fn pointer_event_carries_full_lifecycle_fields_and_down_helper() {
             ..Modifiers::default()
         },
     };
+    assert_eq!(double_tap.local_position(), (0.5, 1.0));
+    assert_eq!(down.local_position(), (12.5, 24.0));
     assert_eq!(double_tap.pointer_type, PointerType::Touch);
     assert_eq!(double_tap.pointer_id, 42);
     assert_eq!(double_tap.click_count, 2);
@@ -79,6 +83,13 @@ fn target_widget_id_covers_all_widget_scoped_and_window_events() {
             position: (5.0, 6.0),
         },
     });
+    let drag_evt = Event::Drag(DragEvent {
+        widget_id: id,
+        kind: DragEventKind::Start {
+            payload: DragPayload::text("card-1"),
+            position: (12.0, 34.0),
+        },
+    });
     let window = Event::Window(WindowEvent::Close);
 
     assert_eq!(pointer.target_widget_id(), Some(id));
@@ -87,6 +98,7 @@ fn target_widget_id_covers_all_widget_scoped_and_window_events() {
     assert_eq!(wheel.target_widget_id(), Some(id));
     assert_eq!(ime.target_widget_id(), Some(id));
     assert_eq!(drop_evt.target_widget_id(), Some(id));
+    assert_eq!(drag_evt.target_widget_id(), Some(id));
     assert_eq!(window.target_widget_id(), None);
 }
 
@@ -132,4 +144,8 @@ fn new_key_variants_ime_and_drop_payload_variants_construct_cleanly() {
         payload: DropPayload::Files(vec![browser_file]),
         position: (1.0, 2.0),
     };
+
+    let drag_payload = DragPayload::text("dragged-item");
+    assert_eq!(drag_payload.mime, "text/plain");
+    assert_eq!(drag_payload.data, "dragged-item");
 }

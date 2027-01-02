@@ -7,14 +7,18 @@ license.workspace = true
 repository.workspace = true
 rust-version.workspace = true
 readme = "README.md"
+keywords = ["agent", "semantic-tree", "headless", "sans-io", "ironside"]
+categories = ["gui", "development-tools"]
 
 [features]
 default = []
 async-handle = []
+debug = ["dep:ironside-debug", "ironside-debug/debug"]
 sqlite-store = ["dep:rusqlite"]
 
 [dependencies]
 ironside-core.workspace = true
+ironside-debug = { workspace = true, optional = true }
 json-patch.workspace = true
 rusqlite = { version = "0.37", default-features = false, features = ["bundled"], optional = true }
 serde.workspace = true

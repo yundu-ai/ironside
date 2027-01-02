@@ -31,7 +31,7 @@ const HEADER_X_ACCEL_BUFFERING: &str = "x-accel-buffering";
 const MEDIA_TYPE_EVENT_STREAM: &str = "text/event-stream; charset=utf-8";
 const SSE_OUTBOUND_CHANNEL_CAPACITY: usize = 64;
 
-struct SseSpanGuard {
+pub(super) struct SseSpanGuard {
     hook: Arc<dyn HttpObservabilityHook>,
     token: Mutex<Option<HttpRequestSpanToken>>,
     started_at: Instant,
@@ -39,7 +39,7 @@ struct SseSpanGuard {
 }
 
 impl SseSpanGuard {
-    fn new(
+    pub(super) fn new(
         hook: Arc<dyn HttpObservabilityHook>,
         token: Option<HttpRequestSpanToken>,
         started_at: Instant,
@@ -53,7 +53,7 @@ impl SseSpanGuard {
         })
     }
 
-    fn notify(&self, event: SseLifecycleEvent) {
+    pub(super) fn notify(&self, event: SseLifecycleEvent) {
         if let Ok(guard) = self.token.lock()
             && let Some(tok) = guard.as_ref()
         {
@@ -61,7 +61,7 @@ impl SseSpanGuard {
         }
     }
 
-    fn finish(&self) {
+    pub(super) fn finish(&self) {
         let tok = self.token.lock().ok().and_then(|mut guard| guard.take());
         if let Some(tok) = tok {
             self.hook
@@ -92,9 +92,9 @@ impl Drop for SseSpanGuard {
 }
 
 /// Stream wrapper ensuring SSE span completion runs synchronously when the HTTP body drops.
-struct GuardedSseStream {
-    inner: ReceiverStream<Result<Event, Infallible>>,
-    guard: Arc<SseSpanGuard>,
+pub(super) struct GuardedSseStream {
+    pub(super) inner: ReceiverStream<Result<Event, Infallible>>,
+    pub(super) guard: Arc<SseSpanGuard>,
 }
 
 impl Stream for GuardedSseStream {
@@ -472,7 +472,7 @@ fn parse_last_revision_query(raw_query: Option<&str>) -> Result<Option<Revision>
     Ok(last_rev)
 }
 
-async fn wait_for_shutdown(rx: &mut tokio::sync::watch::Receiver<bool>) {
+pub(super) async fn wait_for_shutdown(rx: &mut tokio::sync::watch::Receiver<bool>) {
     if *rx.borrow() {
         return;
     }

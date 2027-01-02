@@ -86,6 +86,14 @@ impl SemanticKey {
     }
 }
 
+impl std::str::FromStr for SemanticKey {
+    type Err = SemanticKeyError;
+
+    fn from_str(value: &str) -> Result<Self, Self::Err> {
+        Self::new(value)
+    }
+}
+
 impl TryFrom<&str> for SemanticKey {
     type Error = SemanticKeyError;
 

@@ -1,0 +1,8 @@
+{
+  "module": {
+    "name": "ironside",
+    "type": "har",
+    "description": "Pure-native Ironside ArkUI NodeContent/Surface host HAR",
+    "deviceTypes": ["phone", "tablet"]
+  }
+}

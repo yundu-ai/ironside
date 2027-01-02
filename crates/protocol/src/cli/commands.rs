@@ -67,6 +67,38 @@ fn parse_semantic_key<O: Write, E: Write>(
     })
 }
 
+pub(super) fn run_doctor<O: Write, E: Write>(
+    io: &mut CliWriter<'_, O, E>,
+    kernel: &KernelHandle,
+) -> CliRunResult {
+    let snap = kernel.snapshot().wait();
+    let schemas = crate::schema::export_core_schemas();
+    let data = json!({
+        "status": "ok",
+        "cli_version": env!("CARGO_PKG_VERSION"),
+        "schema_draft": crate::schema::SCHEMA_DRAFT_2020_12,
+        "core_schema_count": schemas.len(),
+        "no_color": super::output::no_color_enabled(),
+        "kernel": {
+            "app_id": snap.metadata.id,
+            "app_name": snap.metadata.name,
+            "app_version": snap.metadata.version,
+            "revision": snap.revision,
+            "node_count": snap.semantic_tree.len(),
+        }
+    });
+    let human = format!(
+        "Doctor OK: {} ({}) @ {} | {} nodes | {} core schemas ({})\n",
+        snap.metadata.name,
+        snap.metadata.id,
+        snap.revision,
+        snap.semantic_tree.len(),
+        schemas.len(),
+        crate::schema::SCHEMA_DRAFT_2020_12
+    );
+    CliRunResult::ok(io.succeed("doctor", data, &human))
+}
+
 pub(super) fn run_observe<O: Write, E: Write>(
     io: &mut CliWriter<'_, O, E>,
     kernel: &KernelHandle,

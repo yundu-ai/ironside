@@ -4,7 +4,7 @@
 
 [Ironside](https://github.com/yundu-ai/ironside) 框架的 Sans-I/O 无头确定性 `Agent Kernel`。
 
-`ironside-kernel` 位于 Ironside 工作区架构的**第 3 层**，仅依赖 `ironside-core`、`json-patch`、`serde` 与 `serde_json`，零图形、零窗口、零终端、零网络、零特定异步运行时依赖。任意 `KernelApp` 均可在无头 CLI/MCP 服务、自动化测试、终端宿主以及桌面/移动端 GPU 渲染面中以完全一致的行为运行。
+`ironside-kernel` 位于 Ironside 工作区架构的**第 3 层**，默认仅依赖 `ironside-core`、`json-patch`、`serde` 与 `serde_json`（按需启用可选 feature 时才引入 `ironside-debug` 或内置 `rusqlite`），零图形、零窗口、零终端、零网络、零特定异步运行时依赖。任意 `KernelApp` 均可在无头 CLI/MCP 服务、自动化测试、终端宿主以及桌面/移动端 GPU 渲染面中以完全一致的行为运行。
 
 ## 核心能力
 
@@ -17,10 +17,11 @@
 
 ## Feature Flags
 
-| Feature        | 默认值 | 说明                                                                                               |
-| -------------- | ------ | -------------------------------------------------------------------------------------------------- |
-| `async-handle` | 关闭   | 启用 `KernelHandle`、`KernelFuture`、`KernelSnapshot`、`KernelChangeEvent` 与 `KernelSubscription` |
-| `sqlite-store` | 关闭   | 启用基于内置 `rusqlite` 的 `SqliteKernelStore`（SQLite WAL 磁盘后端）、`SqliteStoreConfig` 与 `PRAGMA user_version` 事务迁移 |
+| Feature        | 默认值 | 可选依赖               | 说明                                                                                                                           |
+| -------------- | ------ | ---------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| `async-handle` | 关闭   | —                      | 启用 `KernelHandle`、`KernelFuture`、`KernelSnapshot`、`KernelChangeEvent` 与 `KernelSubscription`                             |
+| `debug`        | 关闭   | `ironside-debug`       | 为内核动作分发、修订提交与审批流转发射零残留调试探针事件                                                                       |
+| `sqlite-store` | 关闭   | `rusqlite`（bundled）  | 启用基于内置 `rusqlite` 的 `SqliteKernelStore`（SQLite WAL 磁盘后端）、`SqliteStoreConfig` 与 `PRAGMA user_version` 事务迁移   |
 
 ## 公开 API 概览
 

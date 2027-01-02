@@ -42,20 +42,20 @@ describe("i18next JSON namespaces", () => {
     expect(collectShape(resources["zh-CN"].home)).toEqual(collectShape(resources.en.home))
     expect(collectShape(resources["zh-CN"].docs)).toEqual(collectShape(resources.en.docs))
 
-    expect(resources.en.home.crates.items).toHaveLength(12)
-    expect(resources.en.home.crates.items.map((item) => item.name)).not.toContain("ironside-xtask")
-    expect(resources["zh-CN"].home.crates.items.map((item) => item.name)).not.toContain("ironside-xtask")
-    expect(resources.en.home.crates.items.filter((item) => item.published)).toHaveLength(10)
-    expect(resources["zh-CN"].home.crates.items.filter((item) => item.published)).toHaveLength(10)
+    expect(resources.en.home.crates.items).toHaveLength(22)
+    expect(resources["zh-CN"].home.crates.items).toHaveLength(22)
+    expect(resources.en.home.crates.items.filter((item) => item.published)).toHaveLength(19)
+    expect(resources["zh-CN"].home.crates.items.filter((item) => item.published)).toHaveLength(19)
   })
 
-  it("stays aligned on v0.4.0 across English and Simplified Chinese bundles", () => {
+  it("stays aligned on v0.8.1 across English and Simplified Chinese bundles", () => {
     for (const bundle of [resources.en, resources["zh-CN"]]) {
       const serialized = JSON.stringify(bundle)
-      expect(serialized).toContain("v0.4.0")
-      expect(serialized).not.toContain("v0.3.")
-      expect(serialized).not.toContain("9 crates")
-      expect(serialized).not.toContain("ADR-012")
+      expect(serialized).toContain("v0.8.1")
+      expect(serialized).not.toContain("v0.4.")
+      expect(serialized).not.toMatch(/slang/i)
+      expect(serialized).not.toMatch(/ray tracing/i)
+      expect(serialized).not.toContain("光追")
     }
   })
 

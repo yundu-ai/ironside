@@ -103,10 +103,12 @@ impl UiTaskQueue {
             Err(_) => return 0,
         };
         let count = drained.len();
-        for task in drained {
-            task(runtime);
-        }
         if count > 0 {
+            ironside_reactivity::batch(|| {
+                for task in drained {
+                    task(runtime);
+                }
+            });
             runtime.update();
         }
         count

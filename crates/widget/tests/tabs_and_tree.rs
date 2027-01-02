@@ -13,7 +13,7 @@ fn tabs_switch_with_keyboard_and_project_tab_semantics() {
             TabItem::new("network", "Network", |_| WidgetNode::text("Network body")),
             TabItem::new("proxy", "Proxy", |_| WidgetNode::text("Proxy body")),
         ],
-        active.clone(),
+        active,
     )
     .semantic_key(SemanticKey::new("settings/tabs").unwrap());
 
@@ -81,7 +81,7 @@ fn tree_view_supports_expand_collapse_tri_state_check_and_keyboard_navigation() 
 
     let mut rt = Runtime::new();
     let tree_root = rt.mount(
-        TreeView::new(roots.clone(), state.clone(), 24.0, 120.0)
+        TreeView::new(roots.clone(), state, 24.0, 120.0)
             .width(300.0)
             .semantic_key(SemanticKey::new("grabber/tree").unwrap()),
     );

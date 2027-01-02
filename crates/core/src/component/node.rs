@@ -6,9 +6,9 @@ use crate::scene::ImageId;
 use crate::semantic::{SemanticKey, VectorGraphicData};
 use crate::style::Style;
 
-use super::component::Component;
 use super::overlay::OverlaySpec;
 use super::semantics::WidgetSemantics;
+use super::traits::Component;
 
 /// Declarative node returned by `Component::build`.
 ///
@@ -185,6 +185,43 @@ impl WidgetNode {
             }
         }
         self
+    }
+
+    /// Merges `patch` on top of any existing inline [`Style`] attached to this node (used by fluent
+    /// chainable modifiers such as `.surface().p(16.0).gap(12.0)` so earlier fields are preserved).
+    pub fn merge_style(mut self, patch: Style) -> Self {
+        match &mut self {
+            Self::Empty => {}
+            Self::Text { style: slot, .. }
+            | Self::RichText { style: slot, .. }
+            | Self::Container { style: slot, .. }
+            | Self::Placeholder { style: slot, .. }
+            | Self::Image { style: slot, .. }
+            | Self::VectorGraphic { style: slot, .. }
+            | Self::Component { style: slot, .. }
+            | Self::Overlay { style: slot, .. } => {
+                *slot = Some(match slot.take() {
+                    Some(existing) => existing.merge(&patch),
+                    None => patch,
+                });
+            }
+        }
+        self
+    }
+
+    /// Returns a reference to the inline [`Style`] attached to this node, if any.
+    pub fn style_ref(&self) -> Option<&Style> {
+        match self {
+            Self::Empty => None,
+            Self::Text { style, .. }
+            | Self::RichText { style, .. }
+            | Self::Container { style, .. }
+            | Self::Placeholder { style, .. }
+            | Self::Image { style, .. }
+            | Self::VectorGraphic { style, .. }
+            | Self::Component { style, .. }
+            | Self::Overlay { style, .. } => style.as_ref(),
+        }
     }
 
     /// Attaches semantic metadata for `SemanticTree` projection (no-op for `WidgetNode::Empty`).

@@ -28,7 +28,7 @@ export const Route = createRootRoute({
       {
         name: "description",
         content:
-          "Agent-First Rust cross-platform framework (v0.4.0) with headless Agent Kernel, Semantic Tree, MCP/CLI protocol adapters, wgpu surfaces, Native View Islands and crossterm terminal rendering.",
+          "Agent-First Rust cross-platform framework (v0.6.0) with headless Agent Kernel, Semantic Tree, MCP 2026-07-28 / CLI protocol adapters, wgpu surfaces, Native View Islands and crossterm terminal rendering.",
       },
       { name: "site-kind", content: "software" },
       { name: "page-type", content: "software" },
@@ -38,7 +38,7 @@ export const Route = createRootRoute({
       {
         property: "og:description",
         content:
-          "Agent-First Rust cross-platform framework (v0.4.0) with headless Agent Kernel, Semantic Tree, MCP/CLI protocol adapters, wgpu surfaces, Native View Islands and crossterm terminal rendering.",
+          "Agent-First Rust cross-platform framework (v0.6.0) with headless Agent Kernel, Semantic Tree, MCP 2026-07-28 / CLI protocol adapters, wgpu surfaces, Native View Islands and crossterm terminal rendering.",
       },
       { property: "og:image", content: "/share.jpg" },
       { name: "twitter:card", content: "summary_large_image" },

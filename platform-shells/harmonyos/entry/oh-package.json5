@@ -1,0 +1,8 @@
+{
+  "name": "entry",
+  "version": "0.6.0",
+  "description": "Runnable HarmonyOS HAP demo hosting the pure-native Ironside ArkUI node/surface shell",
+  "dependencies": {
+    "@ironside/shell": "file:../vendor/ironside.har"
+  }
+}

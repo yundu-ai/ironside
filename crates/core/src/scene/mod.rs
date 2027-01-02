@@ -1,38 +1,12 @@
 //! Backend-agnostic visual scene description.
 
-#[allow(clippy::module_inception)]
-mod scene;
-
-pub use crate::style::Color;
-pub use scene::{Clip, DrawCall, ImageId, PathOp, RenderScene, TransformOp};
-
+mod draw_call;
+mod meta;
 #[cfg(test)]
-mod tests {
-    use std::any::TypeId;
+mod tests;
+mod types;
 
-    use crate::geometry::Rect;
-
-    use super::*;
-
-    #[test]
-    fn test_render_scene() {
-        let mut scene = RenderScene::new();
-        scene.add_draw_call(DrawCall::Rectangle {
-            rect: Rect::new(0.0, 0.0, 100.0, 100.0),
-            color: Color::rgb(255, 0, 0),
-            corner_radius: 4.0,
-            border: None,
-        });
-        assert_eq!(scene.draw_calls.len(), 1);
-    }
-
-    #[test]
-    fn test_color() {
-        assert_eq!(TypeId::of::<Color>(), TypeId::of::<crate::style::Color>());
-        let c = Color::rgb(255, 128, 0);
-        assert_eq!(c.r, 255);
-        assert_eq!(c.g, 128);
-        assert_eq!(c.b, 0);
-        assert_eq!(c.a, 255);
-    }
-}
+pub use crate::style::{Color, RadialGradient};
+pub use draw_call::{Clip, DrawCall, ImageId, PathOp, TransformOp};
+pub use meta::{DrawMeta, NO_DRAW_META, SceneCursor, SceneTextStyle};
+pub use types::RenderScene;

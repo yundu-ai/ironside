@@ -1,0 +1,17 @@
+[package]
+name = "ironside-render-pdf"
+description = "Optional Layer-4 pure-Rust searchable vector PDF 1.4 renderer and native OS print seam consuming paginated RenderScene frames for Ironside (ADR-0039)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+readme = "README.md"
+keywords = ["pdf", "vector", "printing", "rendering", "ironside"]
+categories = ["rendering", "graphics"]
+
+[dependencies]
+ironside-core.workspace = true
+
+[lints]
+workspace = true

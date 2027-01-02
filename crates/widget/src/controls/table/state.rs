@@ -1,9 +1,46 @@
 //! Pure state model for virtualized [`super::DataTable`]: sorting, column visibility & resizing,
 //! single/range/multi selection, keyboard row navigation, and row context menu (issue 24).
 
+use std::cmp::Ordering;
 use std::collections::BTreeSet;
+use std::fmt;
+use std::rc::Rc;
 
 use ironside_core::geometry::Point;
+
+type CellComparator = Rc<dyn Fn(&str, &str) -> Ordering>;
+
+/// Comparison strategy used when sorting a [`TableColumn`].
+#[derive(Clone, Default)]
+pub enum ColumnSortMode {
+    /// Standard UTF-8 lexicographical order.
+    #[default]
+    Lexical,
+    /// Parses trimmed values as `f64` (falling back to lexical order for non-numeric strings).
+    Numeric,
+    /// Caller-supplied comparison function.
+    Custom(CellComparator),
+}
+
+impl fmt::Debug for ColumnSortMode {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Lexical => f.write_str("Lexical"),
+            Self::Numeric => f.write_str("Numeric"),
+            Self::Custom(_) => f.write_str("Custom(<fn>)"),
+        }
+    }
+}
+
+impl PartialEq for ColumnSortMode {
+    fn eq(&self, other: &Self) -> bool {
+        match (self, other) {
+            (Self::Lexical, Self::Lexical) | (Self::Numeric, Self::Numeric) => true,
+            (Self::Custom(a), Self::Custom(b)) => Rc::ptr_eq(a, b),
+            _ => false,
+        }
+    }
+}
 
 /// Sort direction for a [`TableColumn`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -30,6 +67,7 @@ pub struct TableColumn {
     pub min_width: f32,
     pub visible: bool,
     pub sortable: bool,
+    pub sort_mode: ColumnSortMode,
 }
 
 impl TableColumn {
@@ -41,6 +79,7 @@ impl TableColumn {
             min_width: 40.0,
             visible: true,
             sortable: true,
+            sort_mode: ColumnSortMode::Lexical,
         }
     }
 
@@ -52,6 +91,18 @@ impl TableColumn {
 
     pub fn sortable(mut self, sortable: bool) -> Self {
         self.sortable = sortable;
+        self
+    }
+
+    /// Configures numeric (`f64`) comparison for this column so `"2" < "10"`.
+    pub fn numeric(mut self) -> Self {
+        self.sort_mode = ColumnSortMode::Numeric;
+        self
+    }
+
+    /// Configures a custom cell comparator for sorting this column.
+    pub fn sort_by(mut self, cmp: impl Fn(&str, &str) -> Ordering + 'static) -> Self {
+        self.sort_mode = ColumnSortMode::Custom(Rc::new(cmp));
         self
     }
 }
@@ -98,6 +149,8 @@ pub struct TableState {
     pub focused_row: Option<usize>,
     pub columns_popover_open: bool,
     pub context_menu: Option<(String, Point<f32>)>,
+    /// Active column resize drag `(col_id, start_global_x, initial_width)`.
+    pub resizing_column: Option<(String, f32, f32)>,
 }
 
 impl TableState {
@@ -110,6 +163,7 @@ impl TableState {
             focused_row: None,
             columns_popover_open: false,
             context_menu: None,
+            resizing_column: None,
         }
     }
 
@@ -168,10 +222,20 @@ impl TableState {
         let Some(col_idx) = self.columns.iter().position(|c| &c.id == col_id) else {
             return indices;
         };
+        let sort_mode = &self.columns[col_idx].sort_mode;
         indices.sort_by(|&a, &b| {
             let va = rows[a].cells.get(col_idx).map(String::as_str).unwrap_or("");
             let vb = rows[b].cells.get(col_idx).map(String::as_str).unwrap_or("");
-            let ord = va.cmp(vb);
+            let ord = match sort_mode {
+                ColumnSortMode::Lexical => va.cmp(vb),
+                ColumnSortMode::Numeric => {
+                    match (va.trim().parse::<f64>(), vb.trim().parse::<f64>()) {
+                        (Ok(na), Ok(nb)) => na.total_cmp(&nb),
+                        _ => va.cmp(vb),
+                    }
+                }
+                ColumnSortMode::Custom(cmp) => cmp(va, vb),
+            };
             match dir {
                 SortDirection::Ascending => ord,
                 SortDirection::Descending => ord.reverse(),

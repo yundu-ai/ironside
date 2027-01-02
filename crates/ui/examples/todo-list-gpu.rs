@@ -7,12 +7,7 @@ use ironside_ui::{WindowConfig, WinitHost};
 
 fn main() -> Result<(), ironside_ui::Error> {
     WinitHost::run(
-        WindowConfig {
-            title: "Ironside Todo List (GPU)".to_string(),
-            width: 720,
-            height: 520,
-            resizable: true,
-        },
+        WindowConfig::new("Ironside Todo List (GPU)", 720, 520),
         TodoApp::with_sample_items().with_metrics(TodoMetrics::desktop()),
     )
 }

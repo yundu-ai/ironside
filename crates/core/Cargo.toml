@@ -7,17 +7,26 @@ license.workspace = true
 repository.workspace = true
 rust-version.workspace = true
 readme = "README.md"
+keywords = ["gui", "ui", "semantic-tree", "accessibility", "ironside"]
+categories = ["gui", "accessibility"]
 
 [features]
 default = []
 schema = ["dep:schemars"]
+icu4x = ["dep:fixed_decimal", "dep:icu_decimal", "dep:icu_locale_core"]
 
 [dependencies]
+fixed_decimal = { version = "0.7", features = ["ryu"], optional = true }
+icu_decimal = { version = "2.1", optional = true }
+icu_locale_core = { version = "2.1", optional = true }
 schemars = { workspace = true, optional = true }
 serde.workspace = true
 serde_json.workspace = true
+unicode-bidi = "0.3.18"
+unicode-segmentation = "1.14"
 
 [dev-dependencies]
+flate2 = "1.1"
 proptest.workspace = true
 
 [lints]

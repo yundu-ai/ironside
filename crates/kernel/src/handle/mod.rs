@@ -21,7 +21,7 @@ use ironside_core::agent::{
 use ironside_core::semantic::{SemanticKey, SemanticTree};
 
 use crate::app::{KernelApp, KernelAppMetadata};
-use crate::kernel::{AgentKernel, ApprovalResolution, ClockAdvanceReport};
+use crate::pipeline::{AgentKernel, ApprovalResolution, ClockAdvanceReport};
 use crate::store::{CompactionPolicy, CompactionReport, KernelStore, StoreError};
 
 #[cfg(not(target_arch = "wasm32"))]

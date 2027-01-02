@@ -26,8 +26,8 @@
     "closeMenu": "关闭"
   },
   "footer": {
-    "eyebrow": "IRONSIDE · v0.4.0",
-    "headlineLine1": "用纯 Rust 构建原生应用",
+    "eyebrow": "IRONSIDE · v0.8.1",
+    "headlineLine1": "用纯 Rust 构建 Agent-First 原生应用",
     "versionMeta": "Apache 2.0 协议 · Rust 1.85 · Edition 2024",
     "readDocs": "阅读文档",
     "tagline": "面向人类与 AI Agent 的 Rust 跨平台框架，内置无头 Agent Kernel、wgpu、Native View Island 与终端后端。",

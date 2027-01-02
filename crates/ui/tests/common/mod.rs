@@ -1,5 +1,3 @@
-#![allow(dead_code)]
-
 use ironside_core::agent::{ActionDescriptor, ActionError, ActionRequest, ActionRisk, Actor};
 use ironside_core::geometry::Size;
 use ironside_core::semantic::{

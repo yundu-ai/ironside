@@ -2,7 +2,7 @@
 
 > 这一类坑的共同点：**结论的质量取决于观测工具的边界**。覆盖率没测就结项、基准断言被编译器裁掉、导出文件缺了半边的消息——它们都不报错，只生产"看起来有证据"的结论。
 
-`topic` verification-archaeology · `pitfalls` 7 · `batch` 2026-12-15
+`topic` verification-archaeology · `pitfalls` 11 · `batch` 2027-01-01
 
 ---
 
@@ -106,3 +106,54 @@
 - **方案与取舍**：长连接推送测试必须保持客户端写端打开并断言在下一条请求前收到服务端通知；带可选 feature 的 crate 必须把 `cargo test -p <crate> --no-default-features` 纳入独立门禁；手写字段 diff 使用完整结构体解构保证新增字段必报编译错；测试报告把"有界随机测试"与"形式化证明"分开写。
 - **验证到哪一步**：截至 2026-12-15 上述四项盲区均未补齐（且 `todo-agent` 仅跑过 `--json observe`，真实 TTY、Winit 窗口唤醒与 Unix Domain Socket IPC 均未实机运行）。
 - 📎 excerpt: [evidence.gz](./evidence.gz) → VER-07
+
+---
+
+<a id="ver-08"></a>
+
+### VER-08 · 离线单元测试与 `UiTestHarness` 全绿，真机首开弹窗仍暴露三项 UI 交互硬故障（浮层穿透冻结、无光标、焦点重建丢失）
+
+`batch` 2026-12-20 · `severity` 高 · `status` 部分修复 · `source` `claude-code/d31ab7ed`（export:7810-7814,12191-12212,12895-12912,12963-12971,13961-13998；Original line 1250, 1835, 1840, 1995, 2019, 2269）· `magent/01a289ff-eead`（export:9278-9283）
+
+- **怎么出现**：Ironside `v0.5.0` 的 45 张 `adm-adoption` 工单与 ADM 试点壳 11 项 `UiTestHarness` 测试全部通过后，用户首次拉起真实窗口 `adm-desktop-ironside` 点击「新建下载」对话框，立刻连撞三个硬故障：① 点击弹窗输入框后"整个软件内部的画面全部都动不了了"；② 修好穿透后用户反馈"能输入，但是没有光标 focus"；③ 补画 2px 蓝色光标后被用户截图打回："你这个光标能看吗？这是对的吗？能不能按照 w3c 规范来啊？"
+- **怎么定位**：① 离线测试直接向 `Runtime` 或目标控件喂事件，绕过了 `DesktopHost` 的坐标命中链路；而 `crates/ui/src/desktop_host/mod.rs` 对指针点击、滚轮和拖放全走普通 `hit_test`，未走 `hit_test_with_overlays`，导致点击弹窗输入框穿透到底层任务表把焦点抢走、弹窗关不掉形同卡死。② `TextInput` 从未绘制光标，且聚焦状态保存在控件内部局部 `Signal` 中，父界面一收到 daemon 进度推送重建就把蓝色焦点边框冲回灰色。③ 首版 2px 蓝色光标单独占一行把 `placeholder` 挤到下一行且不闪烁，不符合 HTML / CSS UI 4 规范。
+- **方案与取舍**：在 `DesktopHost` 将点击、滚轮与拖放统一改为 `hit_test_with_overlays` 并补回归测试；把聚焦状态收敛到 `Runtime` 通过 `BuildContext::is_focused()` 注入；在引擎新增 `runtime/caret.rs` 统一驱动 `currentColor` 1px 行内 500ms 闪烁光标，并在撤掉修复后做红灯反向验证确认回归测试真能拦下。
+- **怎么修与验证到哪一步**：三项故障均已在提交 `3b9dae0` 修复并回归通过；但仍有四处未闭合缺口：`TextInput` 尚未绘制选区高亮、窗口失焦时不会停闪、单行超长文本不会横向滚动跟随光标，且 `01a289ff-eead` 审查指出 `WinitHost` 的多窗口 `WindowId` 路由与回调仍缺直接单元测试。教训：**离线控件单测绝不能替代真实宿主端到端点击与人工目视验收**。
+- **2026-12-25 ~ 12-31 真机与动态流复发**：`agy/70db2f75` 离线单测全绿后连续 3 轮盲推物理 iPhone 17 Pro 翻车，直到切到本地 iPhone 18 Pro 模拟器抓取 `IRONSIDE_DIAG` 日志才一击定位 `CADisplayLink tick=0`；`agy/a39bde59` 只看停稳静态图掩盖了滑动中 `.native()` 滞后与快速切 Tab 串台；`agy/00200aa8` 中 `mise/tools/performance/mac.py` 后台连跑 90–135 轮反复拉起前置 Metal 窗口抢焦点闪屏 3–8 分钟。
+- 📎 excerpt: [evidence.gz](./evidence.gz) → VER-08
+
+---
+
+<a id="ver-09"></a>
+
+### VER-09 · Test Theater 与假绿诊断：`--lib` 漏测、`<1ms` 假并发单测掩盖中继丢会话、`Doctor` 空壳标绿与正则误判
+
+`batch` 2027-01-01 · `severity` 高 · `status` 部分修复 · `source` `magent/01a2bb1b-4858`（export:27650-27670）· `magent/01a2c5bc-9e12`（export:36145-36196）· `magent/01a2c482-bf98`（export:15540-15552）· `magent/01a2a912-296f`（export:20512-20519）· `magent/01a2a7d2-b878`（export:18255-18325,44465-44545）
+
+- **怎么出现**：五类“测试/诊断全绿但实际失效”在本周期集中暴露：① 仅跑 `--lib` 与宿主机 Clippy 漏掉集成测试 `//!` 错位 `E0753`、`clippy::useless_vec` 与跨目标死代码；② `PreviewRelayHandle::pump_once()` 在子进程编译期丢弃早到会话且重启不重放，原单测 `live_loop.rs` 因假子线程 `<1ms` 秒连且不测重启而长期假绿（对抗性审查 `refuted: true`）；③ `mobile_os_capabilities_e2e.rs` 用纯 Rust 替身跑三遍掩盖 `IronsidePage.ets` 漏注册；④ `is doctor` 在无 Android NDK / 无 `espflash` 时仍输出 `ready: true`，`FEATURE_MATRIX.md` 曾把含 `compile_error!` 的 ESP32 入口标为 `Verified`；⑤ 默认 `xcode-select` 指向 CommandLineTools 被误判为无完整 Xcode（实已安装 Xcode 27.3），跳过 iOS Simulator E2E，且早期仅靠正则核对 C-FFI 原型漏检参数个数漂移与 iOS 字体 `.take(12)` 非确定性截断。
+- **怎么修**：补齐 `attach_generation` + `active_sessions` 重放与真实 180ms 延迟重启测试（Round 2 对抗复核 `Not Refuted`）；区分 `doctor` `buildable` 与 `ready`；接入 `governance_guard` 源码核验矩阵状态；`check-mobile-env.sh` 升级为编译器级检查，字体扫描改全量排序去重。
+- 📎 excerpt: [evidence.gz](./evidence.gz) → VER-09
+
+---
+
+<a id="ver-10"></a>
+
+### VER-10 · 并发测试共享进程级全局状态（Live Preview / DevTools / `48×12` 终端裁剪）引发高频偶发假绿与假红
+
+`batch` 2027-01-01 · `severity` 高 · `status` 已修 · `source` `codex/01a2cd05-37b9`（export:1740-1808,2148-2182）· `magent/01a2baaf-970f`（export:6948-6965,7680-7730）· `magent/01a2c50d-8369`（export:16090-16110）
+
+- **怎么出现**：① Ubuntu 复跑 CI 时，`pipeline_wiring_and_preview_e2e` 单跑 10/10 全过，同文件并发 10 次失败 3 次（转发循环把旧帧+计数更新当作停止条件提前退出，另有非阻塞 socket 未处理 `EAGAIN` `os error 35`）；② `devtools` `e2e/part_3.rs` 因两个用例共享进程级 `has_active_inspector()` 计数，并发 25 次失败 21 次；③ `visual_goldens` `48×12` 终端画布过小裁剪掉突变区域，导致负向突变哈希仍等于基线（假绿）；④ `perf_budgets` Debug/Release 混用 25ms 阈值与 `hot_reload_e2e.rs` 硬编码 `"badge=26:icon=32"` 导致失败。
+- **怎么修**：修改转发等待条件直达目标更新帧、`part_3.rs` 加局部 `ATTACH_LOCK` 串行隔离并轮询 EOF 归零（Ubuntu 压测 30/30 与 50/50 全通）、终端黄金画布扩至 `56×28`、`perf_budgets` 按 Debug/Release 分档并在 `xtask budget` 强制 Release 验收。
+- 📎 excerpt: [evidence.gz](./evidence.gz) → VER-10
+
+---
+
+<a id="ver-11"></a>
+
+### VER-11 · 多源文档复制引发全仓系统性口径漂移，须收口为 SSOT 索引与机器防漂移门禁
+
+`batch` 2027-01-01 · `severity` 高 · `status` 已修 · `source` `magent/01a2cd4e-2a8b`（export:17686-17745）· `codex/01a2c255-5b9a`（export:697-739）· `magent/01a2cfe8-29f0`（export:5675-5717,6790-6825）
+
+- **怎么出现**：高速多端演进后，同一类事实被复制到 6–7 处文档导致严重漂移：新用户按 README 首条命令 `cargo run -p ironside --example counter --locked` 直接报错包不存在、`CONTEXT.md` 与 `GLOSSARY.md` 停留在旧版 11/17/21 crate 与矛盾的平台验证状态、`AGENTS.md` 引用不存在的 `triage-labels.md`、`docs/RELEASE.md` 仍写旧 `CARGO_REGISTRY_TOKEN`（实际已切 OIDC）、`.scratch/` 堆积 29 个历史目录、`apps/web` 中英文平台数与示例命令脱节。
+- **怎么修**：4 路并行审计清零全部漂移，归档 29 个 `.scratch/` 目录至 `.scratch/_archive/`，新建 `docs/COMMANDS.md` 收口命令真源，在 `CONTEXT.md` 固化 SSOT 索引，并落地 `scripts/check-docs-ssot.py`（零死链、版本同步、命令覆盖与 Skill 红线）接入 `cargo gate:docs`。
+- 📎 excerpt: [evidence.gz](./evidence.gz) → VER-11

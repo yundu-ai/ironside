@@ -7,8 +7,15 @@ license.workspace = true
 repository.workspace = true
 rust-version.workspace = true
 readme = "README.md"
+keywords = ["reactive", "signals", "state", "gui", "ironside"]
+categories = ["gui", "data-structures"]
+
+[features]
+default = []
+debug = ["dep:ironside-debug", "ironside-debug/debug"]
 
 [dependencies]
+ironside-debug = { workspace = true, optional = true }
 
 [dev-dependencies]
 proptest.workspace = true

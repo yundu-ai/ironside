@@ -1,0 +1,21 @@
+{
+  "name": "@ironside/shell",
+  "version": "0.6.0",
+  "description": "Reusable HarmonyOS HAR hosting Ironside pure-native ArkUI NodeContent/ContentSlot and OHNativeWindow Surface embedders with generated N-API bindings",
+  "main": "Index.ets",
+  "types": "Index.ets",
+  "author": "Ironside Contributors",
+  "license": "Apache-2.0",
+  "homepage": "https://github.com/yundu-ai/ironside",
+  "repository": "https://github.com/yundu-ai/ironside",
+  "keywords": [
+    "harmonyos",
+    "arkui",
+    "ironside",
+    "native",
+    "napi"
+  ],
+  "dependencies": {
+    "libironside_napi.so": "file:./src/main/cpp/types/libironside_napi"
+  }
+}

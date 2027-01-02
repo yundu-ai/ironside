@@ -4,7 +4,7 @@ use spdx::Expression;
 use crate::api::PluginVersion;
 use crate::error::ManifestValidationError;
 
-use super::PluginManifest;
+use super::{ActivationEvent, LazyPluginManifest, PluginManifest};
 
 /// Host plugin API contract version; must stay aligned with `wit/ironside-plugin.wit` (`0.1.0`).
 pub const HOST_PLUGIN_API_VERSION: &str = "0.1.0";
@@ -183,6 +183,53 @@ pub fn validate_manifest(
         license,
         dependencies,
     })
+}
+
+/// Validates declarative plugin activation events (`OnExtensionPoint`, `OnAction`, `OnCommand`).
+pub fn validate_activation_events(
+    events: &[ActivationEvent],
+) -> Result<(), ManifestValidationError> {
+    for event in events {
+        match event {
+            ActivationEvent::OnStartup => {}
+            ActivationEvent::OnExtensionPoint(id) => {
+                if !is_valid_identifier(id) {
+                    return Err(ManifestValidationError::InvalidActivationEvent {
+                        event: event.to_string(),
+                        reason: "extension point target must be a valid lowercase identifier"
+                            .into(),
+                    });
+                }
+            }
+            ActivationEvent::OnAction(name) => {
+                if !is_valid_identifier(name) {
+                    return Err(ManifestValidationError::InvalidActivationEvent {
+                        event: event.to_string(),
+                        reason: "action target must be a valid lowercase identifier".into(),
+                    });
+                }
+            }
+            ActivationEvent::OnCommand(name) => {
+                if !is_valid_identifier(name) {
+                    return Err(ManifestValidationError::InvalidActivationEvent {
+                        event: event.to_string(),
+                        reason: "command target must be a valid lowercase identifier".into(),
+                    });
+                }
+            }
+        }
+    }
+    Ok(())
+}
+
+/// Validates both core manifest metadata and declarative `activation_events`.
+pub fn validate_lazy_manifest(
+    manifest: &LazyPluginManifest,
+    ctx: &HostManifestContext,
+) -> Result<ValidatedManifest, ManifestValidationError> {
+    let validated = validate_manifest(&manifest.manifest, ctx)?;
+    validate_activation_events(&manifest.activation_events)?;
+    Ok(validated)
 }
 
 fn validate_plugin_id(id: &str) -> Result<(), ManifestValidationError> {

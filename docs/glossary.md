@@ -31,27 +31,31 @@
 | **Layout Tree**   | Nodes and constraints derived from the Widget Tree for Taffy layout computation.                                                            |
 | **Layout Engine** | Calculates **Computed Geometry** (position + size) from constraints and layout rules.                                                       |
 | **RenderScene**   | A renderer-agnostic description of visual content: geometry, clipping, transforms, colors, images, and text draw calls.                     |
-| **SceneBuilder**  | Translates a Widget Tree and Computed Geometry into a unified **RenderScene** consumed by GPU, Memory, and Terminal renderers.              |
-| **Renderer**      | A backend that converts **RenderScene** or native nodes into output: GPU, Native, Memory, or Terminal.                                      |
+| **SceneBuilder**  | Translates a Widget Tree and Computed Geometry into a unified **RenderScene** consumed across all 5 rendering backends (GPU, Software, Terminal, Embedded, and PDF). |
+| **Renderer**      | A backend that converts **RenderScene** (or native view nodes) into output: GPU, Software, Terminal, Embedded, PDF, or Native View Island. |
 | **Platform Host** | Provides host OS capabilities: window, surface, event loop, input devices, DPI, Native View Island, and mobile `AppController` integration. |
 
-## Architecture Layers (11-Crate Workspace)
+## Architecture Layers (22-Crate Workspace)
 
-| Layer                                         | Crate(s)                                                                                                        | Responsibilities                                                                                                                                                                                     |
-| --------------------------------------------- | --------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **1. Reactivity**                             | `ironside-reactivity` (`crates/reactivity`)                                                                     | Zero-dependency signal-based state management (`Signal`, `Observer`, `Subscription`)                                                                                                                 |
-| **2. Core**                                   | `ironside-core` (`crates/core`)                                                                                 | Pure types, geometry, style, component, widget, scene, render trait, text, a11y projection, unified `semantic` model, and `agent` protocols (optional `schema` feature)                              |
-| **3. Dual Core Runtime**                      | `ironside-kernel` (`crates/kernel`), `ironside-engine` (`crates/engine`)                                        | Sans-I/O headless **Agent Kernel** (`ironside-kernel`) plus reactive UI runtime, Taffy layout, Hit Test, SceneBuilder, semantic default surface mapping, and memory renderer (`ironside-engine`)     |
-| **4. Platform, Backends, Plugins & Protocol** | `ironside-platform`, `ironside-render-gpu`, `ironside-render-terminal`, `ironside-plugins`, `ironside-protocol` | Host OS / Native View Island, GPU backend, Terminal backend, plugin host runtime, and external standards protocol adapters (JSON Schema Draft 2020-12, MCP, headless CLI); zero lateral dependencies |
-| **5. UI & Tools**                             | `ironside-ui` (`crates/ui`), `ironside-xtask` (`crates/xtask`)                                                  | Application-facing facade (`DesktopHost`, `AppController`, `TodoKernelApp`, examples) and workspace release CLI                                                                                      |
+| Layer                                         | Crate(s)                                                                                                                                                                                                 | Responsibilities                                                                                                                                                                                                    |
+| --------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **1. Reactivity & Debug Primitives**          | `ironside-reactivity`, `ironside-debug`                                                                                                                                                                  | Zero-dependency reactive graph (`Signal`, `ReadSignal`, `WriteSignal`, `Memo`, `Effect`, `Scope`, `batch`) and zero-residue debug event/sink primitives                                                             |
+| **2. Core Protocol**                          | `ironside-core`                                                                                                                                                                                          | Pure types, geometry, style, `system_ui`, `hardware`, component, widget, `RenderScene`, `Renderer` trait, text/rich_text, i18n, a11y, unified `semantic` model, `os_capabilities`, and `agent` protocols            |
+| **3. Dual Core Runtime**                      | `ironside-kernel`, `ironside-engine`                                                                                                                                                                     | Sans-I/O headless **Agent Kernel** (`ironside-kernel`) plus reactive UI runtime, Taffy layout, `Position::Sticky`, Hit Test, `SceneBuilder`, `dirty_diff`, and `memory_renderer` (`ironside-engine`)                |
+| **4. Platform, Backends, Widgets & Protocol** | `ironside-platform`, `ironside-render-{gpu,software,pdf,embedded,terminal}`, `ironside-widget`, `ironside-widget-macros`, `ironside-plugins`, `ironside-protocol`, `ironside-updater` (`crates/extras/`) | Host OS & Native View Island, 5 independent render backends, standard controls & `semantic_surface` projection (`ironside-widget`) + `rsx!`/`ui!` macros, plugins, MCP/Schema protocol adapter, and HTTPS updater   |
+| **5. Public Entry, Showcase & Tooling**       | `ironside`, `ironside-ui`, `ironside-devtools`, `ironside-testing`, `ironside-cli` (`is`), `ironside-xtask`                                                                                              | Publishable single-crate public entry (`ironside`), workspace showcase facade (`ironside-ui`), Inspector/Web DevTools, headless `TestHarness`/goldens/benchmarks, unified `is` CLI & MCP server, and release CLI    |
 
-## Rendering Backends
+## Rendering Backends (5 Backends)
 
-| Backend               | Description                             | Default                 |
-| --------------------- | --------------------------------------- | ----------------------- |
-| **GPU Renderer**      | `wgpu` + `cosmic-text` custom drawing   | Desktop/Mobile default  |
-| **Native Renderer**   | Real OS controls (`Native View Island`) | Selective, by component |
-| **Terminal Renderer** | `crossterm` + `CellBuffer` TUI output   | Terminal/TUI default    |
+| Backend               | Crate                      | Description                                                                   | Default / Use Case                |
+| --------------------- | -------------------------- | ----------------------------------------------------------------------------- | --------------------------------- |
+| **GPU Renderer**      | `ironside-render-gpu`      | `wgpu` (WGSL) + `cosmic-text` custom drawing, render thread & `PipelineCache` | Desktop / Mobile default          |
+| **Software Renderer** | `ironside-render-software` | Pure-Rust CPU `tiny-skia` + `cosmic-text` with dirty-rect partial redraws     | Automatic GPU fallback / headless |
+| **Terminal Renderer** | `ironside-render-terminal` | `crossterm` + `CellBuffer` TUI output                                         | Terminal / TUI default            |
+| **Embedded Renderer** | `ironside-render-embedded` | `#![no_std]` pixel codecs, COBS+CRC-32 `BinaryV1` & tile rasterizer           | Embedded MCU (ESP32)              |
+| **PDF Renderer**      | `ironside-render-pdf`      | Optional pure-Rust paginated searchable vector PDF 1.4 & native print bridge  | Document export / printing        |
+
+> Selective OS controls are mounted via **Native View Island** / `.native()` bindings alongside GPU rendering.
 
 ## Plugin System
 
@@ -65,16 +69,21 @@
 
 ## Platforms
 
-| Platform             | Status       | Renderer Support                |
-| -------------------- | ------------ | ------------------------------- |
-| Headless / CLI / MCP | Experimental | Agent Kernel + Protocol Adapter |
-| Windows              | Experimental | GPU, Native (Win32)             |
-| macOS                | Experimental | GPU, Native (AppKit)            |
-| Linux                | Experimental | GPU, Native (Wayland/X11)       |
-| Android              | Experimental | GPU, Native (Android Views)     |
-| iOS                  | Experimental | GPU, Native (UIKit)             |
-| HarmonyOS            | Experimental | GPU, ArkUI (minimal)            |
-| Terminal             | Experimental | Terminal Cell                   |
+> Canonical status and maintenance tiers live in [FEATURE_MATRIX.md](../FEATURE_MATRIX.md).
+
+| Platform                                 | Status      | Tier         | Renderer Support                                |
+| ---------------------------------------- | ----------- | ------------ | ----------------------------------------------- |
+| Headless / CLI / MCP                     | Verified    | Tier 1       | Agent Kernel + Protocol Adapter                 |
+| Windows                                  | Verified    | Tier 1       | GPU, CPU Software, Native (Win32)               |
+| macOS                                    | Verified    | Tier 1       | GPU, CPU Software, Native (AppKit)              |
+| Linux                                    | Verified    | Tier 1       | GPU, CPU Software, Native (Wayland/X11)         |
+| Terminal                                 | Verified    | Tier 1       | Terminal Cell (`crossterm` + `CellBuffer`)      |
+| Headless WebAssembly (`wasm32-wasip2`)   | Verified    | Tier 1       | Headless Kernel tests / Wasmtime plugin sandbox |
+| iOS                                      | Partial     | Tier 1       | GPU (Metal), Native (UIKit)                     |
+| Android                                  | Scaffold    | Tier 2       | GPU, Native (Android Views)                     |
+| HarmonyOS                                | Verified    | Tier 2       | GPU, ArkUI (`NodeContent` / `OHNativeWindow`)   |
+| Embedded MCU (ESP32-S3 / ESP32-C3)       | Partial     | Tier 3       | `#![no_std]` Embedded Renderer                  |
+| Web Browser / DOM Production             | Unsupported | Out of Scope | Out of scope (`wasm-debug-host` dev debug only) |
 
 ## Key Principles
 
@@ -82,6 +91,6 @@
 - **Rust First**: Core logic in Rust; platform glue minimal
 - **No Web Runtime**: Official core and renderers carry zero HTML, CSS, DOM, or WebView dependencies
 - **Renderer Independent**: Semantic model and component model decoupled from rendering backends
-- **Standards-Compliant Boundaries**: External contracts follow JSON Schema Draft 2020-12, JSON-RPC 2.0 / MCP, WAI-ARIA / WHATWG semantics, RFC 6902, and POSIX / clig.dev CLI conventions
-- **GPU First & Terminal First-class**: Custom GPU drawing by default with an independent Terminal Cell backend
-- **Modular**: 11-crate 5-layer unidirectional workspace with strict ≤ 500-line production files
+- **Standards-Compliant Boundaries**: External contracts follow JSON Schema Draft 2020-12, JSON-RPC 2.0 / MCP `2026-07-28`, WAI-ARIA / WHATWG semantics, RFC 6902, and POSIX / clig.dev CLI conventions
+- **GPU First & Multi-Backend**: Custom GPU drawing by default with independent Software, Terminal, Embedded, and PDF backends
+- **Modular**: 22-crate 5-layer unidirectional workspace with strict ≤ 500-line production files

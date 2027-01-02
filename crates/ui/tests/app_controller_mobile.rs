@@ -291,3 +291,120 @@ fn ios_cffi_kernel_handle_wakeup_approvals_background_and_exact_release() {
 
     assert_eq!(cb_state.releases.load(Ordering::SeqCst), 1);
 }
+
+#[test]
+fn ime_dto_truncates_long_text_with_window_start_and_composing_utf16_range() {
+    use ironside_core::component::{BuildContext, Component, WidgetNode};
+    use ironside_core::style::Style;
+    use ironside_core::text::TextEditor;
+    use ironside_reactivity::Signal;
+    use ironside_widget::{TextInput, TextInputMode};
+
+    struct LongInputPage {
+        editor: Signal<TextEditor>,
+    }
+
+    impl Component for LongInputPage {
+        fn build(&self, _ctx: &mut BuildContext) -> WidgetNode {
+            WidgetNode::container(vec![WidgetNode::component(
+                TextInput::new(self.editor.clone())
+                    .mode(TextInputMode::MultiLine)
+                    .width(360.0)
+                    .height(240.0),
+            )])
+            .with_style(Style::empty().size(400.0, 300.0))
+        }
+    }
+
+    let mut initial = TextEditor::new();
+    // 320 ASCII + 1 surrogate-pair emoji (2 UTF-16 units) + 2 CJK chars before caret,
+    // plus 40 ASCII chars after caret (total > 360 chars).
+    let before = format!("{}😀你好", "a".repeat(320));
+    let after = "z".repeat(40);
+    initial.text = format!("{before}{after}");
+    initial.cursor_position = before.len();
+    let editor = Signal::new(initial);
+
+    let mut ctrl = AppController::new();
+    ctrl.start(LongInputPage { editor });
+    ctrl.attach_headless_surface(800, 600, 2.0)
+        .expect("attach headless");
+    assert!(ctrl.focus_next().is_some());
+
+    // Window of 256 chars before / 16 chars after truncates prefix cleanly.
+    let dto = ctrl.ime_text_context_dto(256, 16).expect("truncated DTO");
+    assert_eq!(dto.text_before.chars().count(), 256);
+    assert_eq!(dto.text_after.chars().count(), 16);
+    let full_before_utf16 = before.encode_utf16().count(); // 320 + 2 + 2 = 324
+    assert_eq!(dto.cursor_utf16_offset, full_before_utf16);
+    assert_eq!(
+        dto.window_start_utf16,
+        full_before_utf16 - dto.text_before.encode_utf16().count()
+    );
+    assert!(dto.window_start_utf16 > 0);
+    let window_text = format!("{}{}", dto.text_before, dto.text_after);
+    let window_utf16_len = window_text.encode_utf16().count();
+    let local_cursor = dto
+        .cursor_utf16_offset
+        .saturating_sub(dto.window_start_utf16);
+    assert_eq!(local_cursor, dto.text_before.encode_utf16().count());
+    assert!(local_cursor <= window_utf16_len);
+    assert_eq!(dto.composing_utf16_start, None);
+    assert_eq!(dto.composing_utf16_end, None);
+
+    // Active IME preedit with surrogate-pair emoji + CJK ("😀你好" = 4 UTF-16 code units).
+    assert!(ctrl.on_ime_preedit("😀你好", Some((10, 10))));
+    let comp_dto = ctrl.ime_text_context_dto(256, 256).expect("composing DTO");
+    let preedit_utf16_len = "😀你好".encode_utf16().count(); // 2 + 1 + 1 = 4
+    assert_eq!(comp_dto.composing_text.as_deref(), Some("😀你好"));
+    assert_eq!(comp_dto.composing_utf16_start, Some(full_before_utf16));
+    assert_eq!(
+        comp_dto.composing_utf16_end,
+        Some(full_before_utf16 + preedit_utf16_len)
+    );
+    assert_eq!(
+        comp_dto.cursor_utf16_offset,
+        full_before_utf16 + preedit_utf16_len
+    );
+    let comp_window = format!("{}{}", comp_dto.text_before, comp_dto.text_after);
+    let comp_window_utf16: Vec<u16> = comp_window.encode_utf16().collect();
+    let local_comp_start = comp_dto
+        .composing_utf16_start
+        .unwrap()
+        .saturating_sub(comp_dto.window_start_utf16);
+    let local_comp_end = comp_dto
+        .composing_utf16_end
+        .unwrap()
+        .saturating_sub(comp_dto.window_start_utf16);
+    assert!(local_comp_end <= comp_window_utf16.len());
+    assert_eq!(
+        String::from_utf16(&comp_window_utf16[local_comp_start..local_comp_end]).unwrap(),
+        "😀你好"
+    );
+
+    // Verify JSON wire field names expected by iOS/Android/HarmonyOS shells.
+    let json_val = serde_json::to_value(&comp_dto).expect("serialize DTO");
+    assert_eq!(
+        json_val["window_start_utf16"].as_u64(),
+        Some(comp_dto.window_start_utf16 as u64)
+    );
+    assert_eq!(
+        json_val["composing_utf16_start"].as_u64(),
+        Some(full_before_utf16 as u64)
+    );
+    assert_eq!(
+        json_val["composing_utf16_end"].as_u64(),
+        Some((full_before_utf16 + preedit_utf16_len) as u64)
+    );
+
+    // Zero-width query still reports exact full-document offsets and composing range.
+    let zero_dto = ctrl.ime_text_context_dto(0, 0).expect("zero-window DTO");
+    assert!(zero_dto.text_before.is_empty());
+    assert!(zero_dto.text_after.is_empty());
+    assert_eq!(zero_dto.window_start_utf16, zero_dto.cursor_utf16_offset);
+    assert_eq!(zero_dto.composing_utf16_start, Some(full_before_utf16));
+    assert_eq!(
+        zero_dto.composing_utf16_end,
+        Some(full_before_utf16 + preedit_utf16_len)
+    );
+}

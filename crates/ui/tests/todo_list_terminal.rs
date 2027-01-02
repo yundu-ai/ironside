@@ -69,7 +69,11 @@ fn terminal_todo_list_end_to_end_add_toggle_filter_delete_and_resize() {
     assert!(initial_plain.contains("(暂无匹配待办)"));
 
     type_str(&mut app, "Write tests");
-    assert!(app.renderer().to_plain_text().contains("> Write tests_"));
+    assert!(app.renderer().to_plain_text().contains("❯ Write tests"));
+    assert!(
+        app.cursor().is_some(),
+        "focused TodoInput must expose hardware terminal cursor"
+    );
     app.handle_input(key(Key::Enter));
 
     let after_first = app.renderer().to_plain_text();
@@ -78,7 +82,8 @@ fn terminal_todo_list_end_to_end_add_toggle_filter_delete_and_resize() {
 
     type_str(&mut app, "买牛奶糖");
     app.handle_input(key(Key::Backspace));
-    assert!(app.renderer().to_plain_text().contains("> 买牛奶_"));
+    assert!(app.renderer().to_plain_text().contains("❯ 买牛奶"));
+    assert!(app.renderer().to_plain_text().contains('╭'));
 
     let (add_col, add_row) =
         find_text_cell(app.renderer().buffer(), "[+ 添加]").expect("Add button visible");

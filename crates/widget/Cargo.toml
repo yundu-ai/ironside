@@ -7,9 +7,28 @@ license.workspace = true
 repository.workspace = true
 rust-version.workspace = true
 readme = "README.md"
+keywords = ["widgets", "ui", "gui", "components", "ironside"]
+categories = ["gui", "accessibility"]
+
+[features]
+default = ["extras"]
+extras = [
+    "extra-charts",
+    "extra-editor",
+    "extra-dock",
+    "extra-markdown",
+    "extra-templates",
+]
+extra-charts = []
+extra-editor = []
+extra-dock = []
+extra-markdown = []
+extra-templates = []
+debug = ["dep:ironside-debug", "ironside-debug/debug", "ironside-engine/debug"]
 
 [dependencies]
 ironside-core.workspace = true
+ironside-debug = { workspace = true, optional = true }
 ironside-engine.workspace = true
 ironside-kernel = { workspace = true, features = ["async-handle"] }
 ironside-reactivity.workspace = true

@@ -4,24 +4,30 @@
 
 Standards-based external protocol adapters for the [Ironside](https://github.com/yundu-ai/ironside) framework: JSON Schema Draft 2020-12 contract validation, JSON-RPC 2.0, Model Context Protocol (MCP), and headless CLI.
 
-`ironside-protocol` sits at **Layer 4** of the Ironside workspace architecture and depends only on `ironside-core` and `ironside-kernel` (with feature-gated `schemars`, `jsonschema`, and `clap`). It serves as the single boundary translating external machine and CLI protocols into `AgentKernel` observations and typed `Action` calls.
+`ironside-protocol` sits at **Layer 4** of the Ironside workspace architecture and depends only on `ironside-core` and `ironside-kernel` (with feature-gated `schemars`, `jsonschema`, `clap`, `axum`/`tokio`/`tower`, and `opentelemetry`/`opentelemetry-otlp`). It serves as the single boundary translating external machine and CLI protocols into `AgentKernel` observations and typed `Action` calls.
 
 ## Modules
 
-| Module    | Feature  | Responsibilities                                                                                                                                                                                                               |
-| --------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `schema`  | `schema` | Exports all 15 core JSON Schema Draft 2020-12 contracts (`CoreSchemaName`, `export_core_schema`, `export_core_schemas`) and runs offline meta-schema, instance, action-output, and custom-node validation                      |
-| `jsonrpc` | `mcp`    | JSON-RPC 2.0 request/response/notification models, line-delimited framing, standard error codes (`-32700..-32603`), and deterministic Ironside error codes (`-32001..-32006`)                                                  |
-| `mcp`     | `mcp`    | Model Context Protocol server adapter locked to `MCP_PROTOCOL_VERSION` (`2025-03-26`): `McpServerAdapter`, `serve_stdio`, `serve_stream`, and Unix domain socket `serve_unix_socket`                                           |
-| `cli`     | `cli`    | POSIX / clig.dev headless CLI (`CliArgs`, `CliCommand`, `execute_cli`, `CliJsonEnvelope`, `cli_envelope_schema`) supporting `observe`, `actions`, `invoke`, `approvals`, and `log export/replay` with deterministic exit codes |
+| Module      | Feature  | Responsibilities                                                                                                                                                                                                                         |
+| ----------- | -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `schema`    | `schema` | Exports all 22 core JSON Schema Draft 2020-12 contracts (`CoreSchemaName`, `export_core_schema`, `export_core_schemas`) and runs offline meta-schema, instance, action-output, and custom-node validation                                |
+| `jsonrpc`   | `mcp`    | JSON-RPC 2.0 request/response/notification models, line-delimited framing, standard error codes (`-32700..-32603`), and deterministic Ironside error codes (`-32001..-32006`)                                                            |
+| `mcp`       | `mcp`    | Stateless Model Context Protocol server adapter locked to `MCP_PROTOCOL_VERSION` (`2026-07-28`, backward-compatible with `2025-03-26`): `McpServerAdapter`, `server/discover`, `serve_stdio`, `serve_stream`, `serve_unix_socket`, and Streamable HTTP `/mcp` |
+| `cli`       | `cli`    | POSIX / clig.dev headless CLI (`CliArgs`, `CliCommand`, `execute_cli`, `CliJsonEnvelope`, `cli_envelope_schema`) supporting `doctor`, `observe`, `actions`, `invoke`, `approvals`, and `log export/replay` with deterministic exit codes |
+| `http`      | `http`   | Optional HTTP / OpenAPI 3.1.0 / RFC 9457 / WHATWG SSE remote protocol adapter (`axum`, `tokio`, `tower`) with bearer/hook auth, tracing, and Streamable HTTP `/mcp` session mounting                                                     |
+| `otel`      | `otel`   | OpenTelemetry semantic conventions (`semconv`), kernel/protocol observers, offline memory test seam, and optional pure-Rust OTLP/HTTP Protobuf export (`otel-otlp`)                                                                        |
+| `telemetry` | Always   | Zero-dependency protocol-layer observability hooks (`ProtocolKind`, `ProtocolTelemetry`, W3C `TraceContext`) shared by MCP, Headless CLI, and HTTP adapters                                                                              |
 
 ## Feature Flags
 
-| Feature  | Default | Description                                                                                   |
-| -------- | ------- | --------------------------------------------------------------------------------------------- |
-| `schema` | On      | Enables `ironside-core/schema`, `schemars`, and offline `jsonschema` Draft 2020-12 validation |
-| `mcp`    | On      | Enables `schema`, `ironside-kernel/async-handle`, `jsonrpc`, and `mcp` modules                |
-| `cli`    | On      | Enables `schema`, `ironside-kernel/async-handle`, `clap`, and the `cli` module                |
+| Feature     | Default | Optional Dependencies                                                     | Description                                                                                                       |
+| ----------- | ------- | ------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| `schema`    | On      | `ironside-core/schema`, `schemars`, `jsonschema`                          | Enables `ironside-core/schema`, `schemars`, and offline `jsonschema` Draft 2020-12 validation                     |
+| `mcp`       | On      | `schema`, `ironside-kernel/async-handle`                                  | Enables `jsonrpc` and `mcp` modules (MCP `2026-07-28`, backward-compatible with `2025-03-26`)                     |
+| `cli`       | On      | `schema`, `ironside-kernel/async-handle`, `clap`                          | Enables the POSIX / clig.dev headless `cli` module                                                                |
+| `http`      | Off     | `schema`, `ironside-kernel/async-handle`, `axum`, `http`, `tokio`, `tower`, `futures-core`, `tokio-stream` | Enables the HTTP / OpenAPI 3.1.0 / RFC 9457 / SSE remote adapter and Streamable HTTP `/mcp` endpoint |
+| `otel`      | Off     | `opentelemetry`, `opentelemetry_sdk`                                      | Enables OpenTelemetry trace/metric observers and in-memory telemetry test seams                                   |
+| `otel-otlp` | Off     | `otel`, `opentelemetry-otlp`, `tokio`                                     | Enables pure-Rust OTLP/HTTP Protobuf trace and metric export                                                      |
 
 ## CLI Exit Codes
 

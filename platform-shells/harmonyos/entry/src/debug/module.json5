@@ -1,0 +1,9 @@
+{
+  "module": {
+    "name": "entry_debug_preview",
+    "requestPermissions": [
+      { "name": "ohos.permission.INTERNET" },
+      { "name": "ohos.permission.CAMERA" }
+    ]
+  }
+}

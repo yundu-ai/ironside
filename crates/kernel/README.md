@@ -4,7 +4,7 @@
 
 Sans-I/O headless deterministic `Agent Kernel` for the [Ironside](https://github.com/yundu-ai/ironside) framework.
 
-`ironside-kernel` sits at **Layer 3** of the Ironside workspace architecture and depends only on `ironside-core`, `json-patch`, `serde`, and `serde_json`. It has zero graphics, windowing, terminal, networking, or async-runtime dependencies, allowing any `KernelApp` to run identically in headless CLI/MCP servers, tests, terminal hosts, and GPU desktop/mobile surfaces.
+`ironside-kernel` sits at **Layer 3** of the Ironside workspace architecture and depends by default only on `ironside-core`, `json-patch`, `serde`, and `serde_json` (optional features add `ironside-debug` or bundled `rusqlite`). It has zero graphics, windowing, terminal, networking, or async-runtime dependencies, allowing any `KernelApp` to run identically in headless CLI/MCP servers, tests, terminal hosts, and GPU desktop/mobile surfaces.
 
 ## Key Capabilities
 
@@ -17,10 +17,11 @@ Sans-I/O headless deterministic `Agent Kernel` for the [Ironside](https://github
 
 ## Feature Flags
 
-| Feature        | Default | Description                                                                                             |
-| -------------- | ------- | ------------------------------------------------------------------------------------------------------- |
-| `async-handle` | Off     | Enables `KernelHandle`, `KernelFuture`, `KernelSnapshot`, `KernelChangeEvent`, and `KernelSubscription` |
-| `sqlite-store` | Off     | Enables `SqliteKernelStore` (SQLite WAL backend via bundled `rusqlite`), `SqliteStoreConfig`, and schema migrations (`CURRENT_SCHEMA_VERSION`) |
+| Feature        | Default | Optional Dependencies | Description                                                                                                                              |
+| -------------- | ------- | --------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| `async-handle` | Off     | —                     | Enables `KernelHandle`, `KernelFuture`, `KernelSnapshot`, `KernelChangeEvent`, and `KernelSubscription`                                  |
+| `debug`        | Off     | `ironside-debug`      | Emits zero-residue debug telemetry events for kernel action dispatch, revision commits, and approval state transitions                   |
+| `sqlite-store` | Off     | `rusqlite` (bundled)  | Enables `SqliteKernelStore` (SQLite WAL backend via bundled `rusqlite`), `SqliteStoreConfig`, and schema migrations (`CURRENT_SCHEMA_VERSION`) |
 
 ## Public API Overview
 

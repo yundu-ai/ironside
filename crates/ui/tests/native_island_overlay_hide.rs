@@ -87,8 +87,8 @@ fn modal_and_intersecting_non_modal_overlays_hide_and_restore_native_islands_pre
 
     let mut app = DesktopApp::new(
         IslandOverlayPage {
-            show_modal: show_modal.clone(),
-            show_popover: show_popover.clone(),
+            show_modal,
+            show_popover,
         },
         Size::new(400.0, 300.0),
         1.0,

@@ -1,12 +1,13 @@
 //! Unified cross-platform [`DesktopNativeViewHost`] facade hiding OS-specific host selection.
 
 use ironside_core::geometry::{Rect, Size};
+use ironside_core::native_control::NativeControlEvent;
 use ironside_core::types::WidgetId;
 use raw_window_handle::{HasDisplayHandle, HasWindowHandle, RawDisplayHandle, RawWindowHandle};
 
 use super::{
-    FallbackNativeViewHost, NativeIslandCapability, NativeIslandError, NativeIslandEvent,
-    NativeIslandUnsupportedReason, NativeViewHost,
+    FallbackNativeViewHost, NativeControlState, NativeCustomViewState, NativeIslandCapability,
+    NativeIslandError, NativeIslandEvent, NativeIslandUnsupportedReason, NativeViewHost,
 };
 
 /// Cross-platform desktop native view island host wrapping macOS, Windows, Linux, and fallback paths.
@@ -137,6 +138,15 @@ impl DesktopNativeViewHost {
                 (host, cap)
             }
             Err(NativeIslandError::UnsupportedOnWayland { .. }) => {
+                #[cfg(target_os = "linux")]
+                let host = Self::Linux(Box::new(
+                    super::linux::LinuxNativeViewHost::from_handles_or_fallback(
+                        window_handle,
+                        display_handle,
+                        scale_factor,
+                    ),
+                ));
+                #[cfg(not(target_os = "linux"))]
                 let host = Self::Fallback(FallbackNativeViewHost::new(
                     NativeIslandUnsupportedReason::WaylandNoForeignChildEmbed,
                 ));
@@ -162,6 +172,11 @@ impl DesktopNativeViewHost {
 
     /// Registers an optional event-loop wake callback triggered on asynchronous native edit/focus notifications.
     pub fn set_wake_callback(&mut self, callback: impl Fn() + 'static) {
+        #[cfg(target_os = "macos")]
+        if let Self::MacOs(host) = self {
+            host.set_wake_callback(callback);
+            return;
+        }
         #[cfg(target_os = "windows")]
         if let Self::Win32(host) = self {
             host.set_wake_callback(callback);
@@ -250,6 +265,45 @@ impl NativeViewHost for DesktopNativeViewHost {
         }
     }
 
+    fn create_custom_view(
+        &mut self,
+        state: &NativeCustomViewState,
+    ) -> Result<(), NativeIslandError> {
+        match self {
+            #[cfg(target_os = "macos")]
+            Self::MacOs(host) => host.create_custom_view(state),
+            #[cfg(target_os = "windows")]
+            Self::Win32(host) => host.create_custom_view(state),
+            #[cfg(target_os = "linux")]
+            Self::Linux(host) => host.create_custom_view(state),
+            Self::Fallback(host) => host.create_custom_view(state),
+        }
+    }
+
+    fn update_custom_view(&mut self, id: WidgetId, frame: Rect<f32>, visible: bool) {
+        match self {
+            #[cfg(target_os = "macos")]
+            Self::MacOs(host) => host.update_custom_view(id, frame, visible),
+            #[cfg(target_os = "windows")]
+            Self::Win32(host) => host.update_custom_view(id, frame, visible),
+            #[cfg(target_os = "linux")]
+            Self::Linux(host) => host.update_custom_view(id, frame, visible),
+            Self::Fallback(host) => host.update_custom_view(id, frame, visible),
+        }
+    }
+
+    fn destroy_custom_view(&mut self, id: WidgetId) {
+        match self {
+            #[cfg(target_os = "macos")]
+            Self::MacOs(host) => host.destroy_custom_view(id),
+            #[cfg(target_os = "windows")]
+            Self::Win32(host) => host.destroy_custom_view(id),
+            #[cfg(target_os = "linux")]
+            Self::Linux(host) => host.destroy_custom_view(id),
+            Self::Fallback(host) => host.destroy_custom_view(id),
+        }
+    }
+
     fn update_viewport(&mut self, logical_size: Size<f32>, scale_factor: f32) {
         match self {
             #[cfg(target_os = "macos")]
@@ -271,6 +325,57 @@ impl NativeViewHost for DesktopNativeViewHost {
             #[cfg(target_os = "linux")]
             Self::Linux(host) => host.drain_events(),
             Self::Fallback(host) => host.drain_events(),
+        }
+    }
+
+    fn upsert_native_control(
+        &mut self,
+        state: &NativeControlState,
+    ) -> Result<(), NativeIslandError> {
+        match self {
+            #[cfg(target_os = "macos")]
+            Self::MacOs(host) => host.upsert_native_control(state),
+            #[cfg(target_os = "windows")]
+            Self::Win32(host) => host.upsert_native_control(state),
+            #[cfg(target_os = "linux")]
+            Self::Linux(host) => host.upsert_native_control(state),
+            Self::Fallback(host) => {
+                if host.capability().unsupported_reason
+                    == Some(NativeIslandUnsupportedReason::WaylandNoForeignChildEmbed)
+                {
+                    return Err(NativeIslandError::UnsupportedOnWayland {
+                        detail: format!(
+                            "Wayland does not support foreign native child control `{}`; keep GPU fallback rendering",
+                            state.descriptor.kind.discriminant_name()
+                        ),
+                    });
+                }
+                host.upsert_native_control(state)
+            }
+        }
+    }
+
+    fn destroy_native_control(&mut self, id: WidgetId) {
+        match self {
+            #[cfg(target_os = "macos")]
+            Self::MacOs(host) => host.destroy_native_control(id),
+            #[cfg(target_os = "windows")]
+            Self::Win32(host) => host.destroy_native_control(id),
+            #[cfg(target_os = "linux")]
+            Self::Linux(host) => host.destroy_native_control(id),
+            Self::Fallback(host) => host.destroy_native_control(id),
+        }
+    }
+
+    fn drain_control_events(&mut self) -> Vec<NativeControlEvent> {
+        match self {
+            #[cfg(target_os = "macos")]
+            Self::MacOs(host) => host.drain_control_events(),
+            #[cfg(target_os = "windows")]
+            Self::Win32(host) => host.drain_control_events(),
+            #[cfg(target_os = "linux")]
+            Self::Linux(host) => host.drain_control_events(),
+            Self::Fallback(host) => host.drain_control_events(),
         }
     }
 
@@ -320,12 +425,13 @@ mod tests {
 
         #[cfg(target_os = "linux")]
         {
+            use ironside_core::native_control::{NativeControlDescriptor, NativeControlKind};
             let wl = RawWindowHandle::Wayland(WaylandWindowHandle::new(NonNull::dangling()));
             assert!(matches!(
                 DesktopNativeViewHost::attach_raw(wl, None, Size::new(640.0, 360.0), 1.0),
                 Err(NativeIslandError::UnsupportedOnWayland { .. })
             ));
-            let (_wl_host, wl_cap) = DesktopNativeViewHost::attach_raw_or_fallback(
+            let (mut wl_host, wl_cap) = DesktopNativeViewHost::attach_raw_or_fallback(
                 wl,
                 None,
                 Size::new(640.0, 360.0),
@@ -335,6 +441,19 @@ mod tests {
                 wl_cap.unsupported_reason,
                 Some(NativeIslandUnsupportedReason::WaylandNoForeignChildEmbed)
             );
+            let sw = NativeControlState::new(
+                WidgetId::new(9),
+                Rect::new(0.0, 0.0, 48.0, 28.0),
+                NativeControlDescriptor::new(NativeControlKind::Switch {
+                    checked: true,
+                    label: "wl".into(),
+                    disabled: false,
+                }),
+            );
+            assert!(matches!(
+                wl_host.upsert_native_control(&sw),
+                Err(NativeIslandError::UnsupportedOnWayland { .. })
+            ));
         }
 
         #[cfg(not(target_os = "linux"))]

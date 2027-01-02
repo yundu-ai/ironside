@@ -66,8 +66,8 @@ struct InteractiveCounter {
 
 impl Component for InteractiveCounter {
     fn build(&self, ctx: &mut BuildContext) -> WidgetNode {
-        let clicks = self.clicks.clone();
-        let typed = self.typed.clone();
+        let clicks = self.clicks;
+        let typed = self.typed;
         ctx.set_focusable(true);
         ctx.on_event(move |event| match event {
             Event::Pointer(_) => {
@@ -126,10 +126,7 @@ fn application_run_dispatches_pointer_keyboard_resize_and_stops_on_close() {
         ],
     );
 
-    let app = Application::new().with_component(InteractiveCounter {
-        clicks: clicks.clone(),
-        typed: typed.clone(),
-    });
+    let app = Application::new().with_component(InteractiveCounter { clicks, typed });
     let mut renderer = MemoryRenderer::new(400, 300);
     app.run_with_renderer(&mut host, &mut renderer)
         .expect("application loop completes cleanly");
@@ -160,7 +157,7 @@ fn application_run_executes_platform_host_loop_until_close() {
     );
     Application::new()
         .with_component(InteractiveCounter {
-            clicks: clicks.clone(),
+            clicks,
             typed: signal(String::new()),
         })
         .run(&mut host)
@@ -175,10 +172,7 @@ fn application_run_executes_platform_host_loop_until_close() {
 fn application_handle_platform_event_reports_redraw_and_close_accurately() {
     let clicks = signal(0usize);
     let typed = signal(String::new());
-    let mut app = Application::new().with_component(InteractiveCounter {
-        clicks: clicks.clone(),
-        typed,
-    });
+    let mut app = Application::new().with_component(InteractiveCounter { clicks, typed });
 
     let step_click = app.handle_platform_event(PlatformEvent::Input(InputEvent::Pointer(
         PlatformPointerEvent {

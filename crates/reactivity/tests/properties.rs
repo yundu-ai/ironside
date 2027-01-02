@@ -27,7 +27,7 @@ proptest! {
         ops in prop::collection::vec(sub_op_strategy(), 1..80),
     ) {
         let sig = signal(0i32);
-        let (read, write) = split_signal(sig.clone());
+        let (read, write) = split_signal(sig);
         let log: Rc<RefCell<Vec<(usize, i32)>>> = Rc::new(RefCell::new(Vec::new()));
         let mut live_subs: Vec<(usize, Subscription)> = Vec::new();
         let mut next_id = 0usize;
@@ -38,11 +38,10 @@ proptest! {
                     let id = next_id;
                     next_id += 1;
                     let log_cb = Rc::clone(&log);
-                    let read_cb = read.clone();
                     let sub = if id % 2 == 0 {
-                        sig.subscribe(move || log_cb.borrow_mut().push((id, read_cb.get())))
+                        sig.subscribe(move || log_cb.borrow_mut().push((id, read.get())))
                     } else {
-                        read.subscribe(move || log_cb.borrow_mut().push((id, read_cb.get())))
+                        read.subscribe(move || log_cb.borrow_mut().push((id, read.get())))
                     };
                     live_subs.push((id, sub));
                 }
@@ -89,7 +88,6 @@ proptest! {
         let dynamic_subs: Rc<RefCell<Vec<Subscription>>> = Rc::new(RefCell::new(Vec::new()));
         let depth = Rc::new(Cell::new(0usize));
 
-        let sig_cb = sig.clone();
         let first_hits_cb = Rc::clone(&first_hits);
         let second_sub_cb = Rc::clone(&second_sub);
         let dynamic_subs_cb = Rc::clone(&dynamic_subs);
@@ -98,7 +96,7 @@ proptest! {
 
         let _first = sig.subscribe(move || {
             first_hits_cb.set(first_hits_cb.get() + 1);
-            let cur = sig_cb.get();
+            let cur = sig.get();
             if cancel_second_on_first {
                 if let Some(sub) = second_sub_cb.borrow_mut().take() {
                     sub.unsubscribe();
@@ -106,13 +104,13 @@ proptest! {
             }
             if dynamic_subs_cb.borrow().len() < 4 {
                 let dh = Rc::clone(&dynamic_hits_cb);
-                dynamic_subs_cb.borrow_mut().push(sig_cb.subscribe(move || {
+                dynamic_subs_cb.borrow_mut().push(sig.subscribe(move || {
                     dh.set(dh.get() + 1);
                 }));
             }
             if reentrant_write && depth_cb.get() == 0 {
                 depth_cb.set(1);
-                sig_cb.set(cur.wrapping_add(100));
+                sig.set(cur.wrapping_add(100));
                 depth_cb.set(0);
             }
         });

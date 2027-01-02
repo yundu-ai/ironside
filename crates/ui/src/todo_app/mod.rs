@@ -11,7 +11,8 @@ use ironside_core::component::{BuildContext, Component, WidgetNode};
 use ironside_core::geometry::Insets;
 use ironside_core::semantic::SemanticKey;
 use ironside_core::style::{
-    Border, BorderStyle, Color, FlexAlign, FlexDirection, FlexLayout, LayoutMode, Overflow, Style,
+    Border, BorderStyle, Color, FlexAlign, FlexDirection, FlexLayout, FontWeight, LayoutMode,
+    Overflow, Style, TextModifiers,
 };
 use ironside_widget::semantic_surface::ViewOverrideRegistry;
 
@@ -24,13 +25,19 @@ pub fn todo_view_overrides() -> ViewOverrideRegistry {
         SemanticKey::new("todo/header/title").expect("valid static key"),
         |node, ctx| {
             let m = ctx.metrics();
+            let tokens = ironside_widget::current_theme_tokens();
             WidgetNode::text(format!(
                 "Ironside Agent Todo · {}",
                 node.label.as_deref().unwrap_or("Todo")
             ))
             .with_style(Style {
-                color: Some(FG_TITLE),
-                font_size: Some(m.title_font_size),
+                color: Some(tokens.text_title),
+                font_size: Some(if m.row_height >= 40.0 {
+                    18.0
+                } else {
+                    m.title_font_size
+                }),
+                font_weight: Some(FontWeight::Bold),
                 height: Some(m.row_height),
                 ..Style::empty()
             })
@@ -115,11 +122,13 @@ impl Component for TodoApp {
             WidgetNode::text("Ironside Todo List").with_style(Style {
                 color: Some(FG_TITLE),
                 font_size: Some(m.title_font_size),
+                font_weight: Some(FontWeight::Bold),
                 ..Style::empty()
             }),
             WidgetNode::text(format!("待办: {remaining}")).with_style(Style {
                 color: Some(FG_COUNT),
                 font_size: Some(m.font_size),
+                font_weight: Some(FontWeight::Bold),
                 ..Style::empty()
             }),
         ])
@@ -232,16 +241,21 @@ impl Component for TodoApp {
             border: Some(Border {
                 width: 1.0,
                 color: BORDER_NORMAL,
-                style: BorderStyle::Solid,
+                style: if m.is_terminal() {
+                    BorderStyle::Rounded
+                } else {
+                    BorderStyle::Solid
+                },
             }),
             ..Style::empty()
         });
 
         let footer =
-            WidgetNode::text("操作: 输入+Enter添加 | 点击勾选/[删]删除 | Tab切焦点 | Esc退出")
+            WidgetNode::text("操作: 输入+Enter添加 | Space/点击勾选 | Tab切焦点 | Esc清草稿/退出")
                 .with_style(Style {
                     color: Some(FG_MUTED),
                     font_size: Some(m.font_size),
+                    text_modifiers: Some(TextModifiers::DIM),
                     height: Some(m.row_height),
                     ..Style::empty()
                 });

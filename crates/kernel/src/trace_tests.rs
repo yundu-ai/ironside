@@ -325,3 +325,53 @@ fn invalid_traceparent_degrades_safely_without_blocking_action_or_polluting_log(
         ))
         .unwrap();
 }
+
+#[cfg(all(feature = "debug", debug_assertions))]
+#[test]
+fn debug_span_propagates_w3c_trace_id_and_restores_previous_context() {
+    use ironside_debug::{DebugEventKind, DebugLayer, DebugValue, LayerMask};
+
+    ironside_debug::set_layer_mask(LayerMask::ALL);
+    ironside_debug::set_trace_id(Some("outer-trace".into()));
+    let _ = ironside_debug::drain_events();
+
+    let mut kernel = AgentKernel::mount_with_config(MiniApp { value: 0 }, mini_config()).unwrap();
+    let req = ActionRequest::new(Actor::human("alice"), "mini.add", json!({ "delta": 2 }))
+        .with_trace(TraceContext::from_traceparent(PARENT_TP));
+    kernel.dispatch(req).expect("dispatch succeeds");
+
+    // Previous trace_id is restored after dispatch finishes.
+    assert_eq!(
+        ironside_debug::current_trace_id().as_deref(),
+        Some("outer-trace")
+    );
+    ironside_debug::set_trace_id(None);
+
+    let events = ironside_debug::drain_events();
+    let span = events
+        .iter()
+        .find(|e| e.layer == DebugLayer::Kernel && e.kind == DebugEventKind::KernelAction)
+        .expect("missing kernel.action.dispatch span");
+    assert_eq!(span.target, "kernel.action.dispatch");
+    assert!(span.span_id.is_some());
+    assert!(span.duration_us.is_some());
+    assert_eq!(
+        span.trace_id.as_deref(),
+        Some("4bf92f3577b34da6a3ce929d0e0e4736")
+    );
+    assert!(
+        span.fields
+            .iter()
+            .any(|(k, v)| k == "action.name" && *v == DebugValue::Text("mini.add".into()))
+    );
+    assert!(
+        span.fields
+            .iter()
+            .any(|(k, v)| k == "actor.id" && *v == DebugValue::Text("alice".into()))
+    );
+    assert!(
+        span.fields
+            .iter()
+            .any(|(k, v)| k == "kernel.revision" && *v == DebugValue::Int(0))
+    );
+}

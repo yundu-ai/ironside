@@ -8,9 +8,9 @@ fn main() -> Result<(), ironside_ui::Error> {
 
     use ironside_platform::native_island::macos::MacOsNativeViewHost;
     use ironside_ui::{
-        Border, BorderStyle, BuildContext, Color, Component, DesktopApp, Event, EventPropagation,
-        FlexLayout, GpuRenderer, Insets, LayoutMode, NativeIslandManager, NativeTextInputState,
-        PointerButton, Signal, Size, Style, WidgetKind, WidgetNode, signal,
+        BuildContext, Color, Component, DesktopApp, Event, EventPropagation, GpuRenderer,
+        NativeIslandManager, NativeTextInputState, PointerButton, Signal, Size, WidgetKind,
+        WidgetNode, rsx, signal,
     };
     use winit::application::ApplicationHandler;
     use winit::dpi::LogicalSize;
@@ -25,44 +25,22 @@ fn main() -> Result<(), ironside_ui::Error> {
 
     impl Component for MacHybridApp {
         fn build(&self, _ctx: &mut BuildContext) -> WidgetNode {
-            WidgetNode::container(vec![
-                WidgetNode::text("Ironside POC-4: macOS GPU + 原生 NSTextField 混排").with_style(
-                    Style {
-                        color: Some(Color::rgb(96, 210, 255)),
-                        font_size: Some(18.0),
-                        ..Style::empty()
-                    },
-                ),
-                WidgetNode::text(format!("GPU 实时同步预览: {}", self.text.get())).with_style(
-                    Style {
-                        color: Some(Color::white()),
-                        font_size: Some(16.0),
-                        ..Style::empty()
-                    },
-                ),
-                WidgetNode::placeholder("native-input").with_style(Style {
-                    height: Some(36.0),
-                    border: Some(Border {
-                        width: 1.0,
-                        color: Color::rgb(96, 210, 255),
-                        style: BorderStyle::Solid,
-                    }),
-                    ..Style::empty()
-                }),
-                WidgetNode::component(ClearBtn {
-                    text: self.text.clone(),
-                }),
-            ])
-            .with_style(Style {
-                layout: Some(LayoutMode::Flex(FlexLayout {
-                    cross_align: ironside_ui::FlexAlign::Stretch,
-                    gap: 12.0,
-                    ..FlexLayout::column()
-                })),
-                padding: Some(Insets::all(20.0)),
-                background_color: Some(Color::rgb(18, 22, 30)),
-                ..Style::empty()
-            })
+            rsx! {
+                <Col items-stretch gap={12} p={20} bg={Color::rgb(18, 22, 30)}>
+                    <Text color={Color::rgb(96, 210, 255)} font-size={18}>
+                        "Ironside POC-4: macOS GPU + 原生 NSTextField 混排"
+                    </Text>
+                    <Text color={Color::white()} font-size={16}>
+                        "GPU 实时同步预览: " {self.text.get()}
+                    </Text>
+                    <Placeholder
+                        label="native-input"
+                        h={36}
+                        border={(1, Color::rgb(96, 210, 255))}
+                    />
+                    <ClearBtn text={self.text} />
+                </Col>
+            }
         }
     }
 
@@ -73,7 +51,7 @@ fn main() -> Result<(), ironside_ui::Error> {
     impl Component for ClearBtn {
         fn build(&self, ctx: &mut BuildContext) -> WidgetNode {
             ctx.set_focusable(true);
-            let text = self.text.clone();
+            let text = self.text;
             ctx.on_event(move |ev| {
                 if matches!(ev, Event::Pointer(_)) {
                     text.set(String::new());
@@ -82,14 +60,17 @@ fn main() -> Result<(), ironside_ui::Error> {
                     EventPropagation::Continue
                 }
             });
-            WidgetNode::text("[点击清空原生输入框]").with_style(Style {
-                height: Some(32.0),
-                padding: Some(Insets::all(6.0)),
-                background_color: Some(Color::rgb(190, 60, 60)),
-                color: Some(Color::white()),
-                corner_radius: Some(6.0),
-                ..Style::empty()
-            })
+            rsx! {
+                <Text
+                    h={32}
+                    p={6}
+                    bg={Color::rgb(190, 60, 60)}
+                    color={Color::white()}
+                    rounded={6}
+                >
+                    "[点击清空原生输入框]"
+                </Text>
+            }
         }
     }
 
@@ -153,13 +134,7 @@ fn main() -> Result<(), ironside_ui::Error> {
 
             let gpu = GpuRenderer::new_with_surface(Arc::clone(&window), logical, scale)
                 .expect("gpu surface");
-            let app = DesktopApp::new(
-                MacHybridApp {
-                    text: self.text.clone(),
-                },
-                logical,
-                scale,
-            );
+            let app = DesktopApp::new(MacHybridApp { text: self.text }, logical, scale);
 
             if let Ok(handle) = window.window_handle() {
                 if let RawWindowHandle::AppKit(appkit) = handle.as_raw() {

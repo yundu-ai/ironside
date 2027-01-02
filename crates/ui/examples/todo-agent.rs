@@ -230,12 +230,7 @@ fn main() -> ExitCode {
             SemanticRenderMetrics::desktop(),
             todo_view_overrides(),
         );
-        let config = WindowConfig {
-            title: "Ironside Agent Todo (GPU)".to_string(),
-            width: 820,
-            height: 560,
-            resizable: true,
-        };
+        let config = WindowConfig::new("Ironside Agent Todo (GPU)", 820, 560);
         let exit = match WinitHost::run_with_kernel_sync(config, surface, sync) {
             Ok(()) => ExitCode::SUCCESS,
             Err(err) => {

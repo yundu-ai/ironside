@@ -116,6 +116,10 @@ pub fn to_accesskit_node(node: &AccessibleNode, scale_factor: f32) -> accesskit:
         ak.set_description(desc.clone());
     }
 
+    if let Some(key) = &node.semantic_key {
+        ak.set_author_id(key.as_str().to_string());
+    }
+
     if !node.child_ids.is_empty() {
         let children: Vec<accesskit::NodeId> = node
             .child_ids

@@ -74,7 +74,7 @@ fn visible_range_handles_boundaries_and_overscan() {
 fn virtual_list_mounts_only_visible_rows_for_ten_thousand_items() {
     let source = Rc::new(TenThousandRows::new(10_000));
     let scroll_y = Signal::new(0.0_f32);
-    let list = VirtualList::new(Rc::clone(&source), 30.0, 300.0, scroll_y.clone())
+    let list = VirtualList::new(Rc::clone(&source), 30.0, 300.0, scroll_y)
         .width(400.0)
         .overscan(2);
 

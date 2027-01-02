@@ -7,13 +7,24 @@ license.workspace = true
 repository.workspace = true
 rust-version.workspace = true
 readme = "README.md"
+keywords = ["gui", "layout", "taffy", "scene-graph", "ironside"]
+categories = ["gui", "rendering"]
 
 [features]
 default = []
+bitmap = ["dep:image"]
+debug = [
+  "dep:ironside-debug",
+  "ironside-debug/debug",
+  "ironside-reactivity/debug",
+  "ironside-kernel/debug",
+]
 svg = ["dep:roxmltree", "dep:svgtypes"]
 
 [dependencies]
+image = { version = "0.25.9", optional = true, default-features = false, features = ["png", "jpeg"] }
 ironside-core.workspace = true
+ironside-debug = { workspace = true, optional = true }
 ironside-kernel = { workspace = true, features = ["async-handle"] }
 ironside-reactivity.workspace = true
 roxmltree = { version = "0.20", optional = true }

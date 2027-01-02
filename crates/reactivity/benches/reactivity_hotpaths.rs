@@ -32,6 +32,7 @@ fn main() {
             sub.unsubscribe();
         }
         black_box(sig);
+        sig.dispose();
     });
     println!("subscribe_and_fifo_unsubscribe_2000      | median={us:>10.3} us");
 }

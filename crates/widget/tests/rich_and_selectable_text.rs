@@ -43,30 +43,35 @@ fn rich_text_paragraph_measures_and_emits_styled_spans_in_order() {
     layout.compute(Constraints::tight(Size::new(400.0, 40.0)), &measurer);
 
     let scene = SceneBuilder::build_for_runtime(&rt, &layout).unwrap();
-    let text_calls: Vec<(&str, f32, Color)> = scene
+    let rich_spans: Vec<(&str, Option<Color>, bool, bool)> = scene
         .draw_calls
         .iter()
-        .filter_map(|dc| match dc {
-            DrawCall::Text {
-                text,
-                position,
-                color,
-                ..
-            } => Some((text.as_str(), position.x, *color)),
+        .find_map(|dc| match dc {
+            DrawCall::RichText { spans, .. } => Some(
+                spans
+                    .iter()
+                    .map(|s| {
+                        (
+                            s.text.as_str(),
+                            s.style.color,
+                            s.style.bold,
+                            s.style.monospace,
+                        )
+                    })
+                    .collect(),
+            ),
             _ => None,
         })
-        .collect();
+        .expect("expected native DrawCall::RichText");
 
-    assert_eq!(text_calls.len(), 4);
-    assert_eq!(text_calls[0].0, "Status: ");
-    assert_eq!(text_calls[1].0, "OK");
-    assert_eq!(text_calls[1].2, Color::rgb(34, 197, 94));
-    assert_eq!(text_calls[3].0, "SHA256=deadbeef");
-    assert_eq!(text_calls[3].2, Color::rgb(148, 163, 184));
-    // Each subsequent span advances monotonically to the right.
-    assert!(text_calls[0].1 < text_calls[1].1);
-    assert!(text_calls[1].1 < text_calls[2].1);
-    assert!(text_calls[2].1 < text_calls[3].1);
+    assert_eq!(rich_spans.len(), 4);
+    assert_eq!(rich_spans[0].0, "Status: ");
+    assert_eq!(rich_spans[1].0, "OK");
+    assert_eq!(rich_spans[1].1, Some(Color::rgb(34, 197, 94)));
+    assert!(rich_spans[1].2);
+    assert_eq!(rich_spans[3].0, "SHA256=deadbeef");
+    assert_eq!(rich_spans[3].1, Some(Color::rgb(148, 163, 184)));
+    assert!(rich_spans[3].3);
 }
 
 #[test]
@@ -74,7 +79,7 @@ fn selectable_text_supports_pointer_drag_select_all_and_copy_to_clipboard() {
     let clipboard = Arc::new(MemoryClipboard::new());
     let selection = Signal::new(TextSelectionState::default());
     let widget = SelectableText::new("Hello Ironside")
-        .selection_signal(selection.clone())
+        .selection_signal(selection)
         .clipboard(clipboard.clone())
         .keymap(Keymap::for_platform(false))
         .char_width(10.0);

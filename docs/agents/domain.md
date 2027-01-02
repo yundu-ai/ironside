@@ -4,9 +4,9 @@ How the engineering skills should consume this repo's domain documentation when 
 
 ## Before exploring, read these
 
-- **`GLOSSARY.md`** at the repo root, or
+- **`GLOSSARY.md`** at the repo root (canonical single source of truth; `docs/glossary.md` is an English quick reference only), or
 - **`GLOSSARY-MAP.md`** at the repo root if it exists: it points at one `GLOSSARY.md` per context. Read each one relevant to the topic.
-- **`docs/adr/`**: read ADRs that touch the area you're about to work in. In multi-context repos, also check `src/<context>/docs/adr/` for context-scoped decisions.
+- **Archived ADRs (`001`–`0054`)**: Historical ADRs were archived into Git history at commit `3856a9a` (no live `docs/adr/` directory in the working tree). Inspect them on demand via `git show 3856a9a^:docs/adr/README.md` or `git show 3856a9a^:docs/adr/<file>.md`.
 
 If any of these files don't exist, **proceed silently**. Don't flag their absence; don't suggest creating them upfront. The `/domain-modeling` skill (reached via `/grill-with-docs` and `/improve-codebase-architecture`) creates them lazily when terms or decisions actually get resolved.
 

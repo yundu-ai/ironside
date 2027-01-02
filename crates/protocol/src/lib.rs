@@ -1,6 +1,8 @@
 //! External protocol adapters and contract validation (`ironside-protocol`).
 //!
 //! Isolates `schema`, `mcp`, and `cli` dependencies behind Cargo features per ADR-0014.
+//!
+//! **Stability Tier:** Tier 1 (1.0 stabilization priority — strict SemVer & >=1-minor deprecation window; see `docs/STABILITY.md`).
 
 #[cfg(feature = "cli")]
 pub mod cli;

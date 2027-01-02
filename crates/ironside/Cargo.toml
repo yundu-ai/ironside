@@ -1,0 +1,45 @@
+[package]
+name = "ironside"
+description = "Lightweight single-crate public entry point for Ironside — pure-native Rust-first & Agent-first cross-platform UI framework"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+readme = "README.md"
+keywords = ["gui", "ui", "cross-platform", "agent", "ironside"]
+categories = ["gui", "rendering", "accessibility"]
+
+[features]
+default = ["desktop", "bitmap"]
+desktop = [
+  "dep:winit",
+  "dep:ironside-platform",
+  "ironside-platform/winit-host",
+  "ironside-platform/a11y-accesskit",
+  "ironside-platform/desktop-clipboard",
+  "dep:ironside-render-gpu",
+]
+bitmap = ["ironside-engine/bitmap"]
+software = ["dep:ironside-render-software"]
+terminal = ["dep:ironside-render-terminal"]
+protocol = ["dep:ironside-protocol"]
+
+[dependencies]
+ironside-reactivity.workspace = true
+ironside-core.workspace = true
+ironside-kernel = { workspace = true, features = ["async-handle"] }
+ironside-engine.workspace = true
+ironside-widget.workspace = true
+ironside-widget-macros.workspace = true
+serde_json.workspace = true
+
+ironside-platform = { workspace = true, default-features = false, optional = true }
+ironside-render-gpu = { workspace = true, optional = true }
+ironside-render-software = { workspace = true, optional = true }
+ironside-render-terminal = { workspace = true, optional = true }
+ironside-protocol = { workspace = true, optional = true }
+winit = { workspace = true, optional = true }
+
+[lints]
+workspace = true

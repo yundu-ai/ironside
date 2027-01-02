@@ -83,3 +83,67 @@ fn desktop_app_on_demand_redraw_hidpi_click_and_headless_gpu_todo_loop() {
         .expect("resized GPU render");
     assert_eq!((frame_resized.width, frame_resized.height), (1000, 700));
 }
+
+#[test]
+fn single_line_text_input_placeholder_never_wraps_to_second_line_on_gpu() {
+    use ironside_core::text::TextEditor;
+    use ironside_ui::{BuildContext, Component, Signal, WidgetNode, signal};
+    use ironside_widget::TextInput;
+
+    struct SearchBarHost {
+        editor: Signal<TextEditor>,
+    }
+    impl Component for SearchBarHost {
+        fn build(&self, _ctx: &mut BuildContext) -> WidgetNode {
+            WidgetNode::component(
+                TextInput::new(self.editor)
+                    .width(145.0)
+                    .placeholder("搜索文件名、链接、分类… (Ctrl/⌘+F)"),
+            )
+        }
+    }
+
+    let logical = Size::new(200.0, 60.0);
+    let mut app = DesktopApp::new(
+        SearchBarHost {
+            editor: signal(TextEditor::new()),
+        },
+        logical,
+        1.0,
+    );
+    app.focus_next();
+    let scene = app.take_scene_if_needed().expect("focused scene");
+    let mut gpu = GpuRenderer::new_headless().expect("headless GPU");
+    let frame = gpu
+        .render_to_rgba(&scene, logical, 1.0)
+        .expect("GPU render");
+
+    let px = |x: u32, y: u32| -> [u8; 4] {
+        let i = ((y * frame.width + x) * 4) as usize;
+        [
+            frame.pixels[i],
+            frame.pixels[i + 1],
+            frame.pixels[i + 2],
+            frame.pixels[i + 3],
+        ]
+    };
+    let bg = px(138, 30);
+
+    let first_line_ink = (20..135)
+        .flat_map(|x| (10..22).map(move |y| px(x, y)))
+        .filter(|&c| c != bg)
+        .count();
+    assert!(
+        first_line_ink > 0,
+        "first line of placeholder must render visible glyphs"
+    );
+
+    let second_line_ink = (20..135)
+        .flat_map(|x| (29..34).map(move |y| px(x, y)))
+        .filter(|&c| c != bg)
+        .count();
+    assert_eq!(
+        second_line_ink, 0,
+        "single-line TextInput placeholder must never wrap glyphs onto a second clipped line"
+    );
+}

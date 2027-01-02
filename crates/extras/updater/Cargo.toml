@@ -1,0 +1,24 @@
+[package]
+name = "ironside-updater"
+description = "Optional cryptographically verified HTTPS + Ed25519 desktop auto-updater for Ironside"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+readme = "README.md"
+keywords = ["updater", "auto-update", "ed25519", "desktop", "ironside"]
+categories = ["os", "cryptography"]
+
+[features]
+default = []
+https = ["dep:rustls", "dep:rustls-pki-types", "dep:webpki-roots"]
+updater-https = ["https"]
+
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"], optional = true }
+rustls-pki-types = { version = "1", optional = true }
+webpki-roots = { version = "1", optional = true }
+
+[lints]
+workspace = true

@@ -1,5 +1,9 @@
-//! Linux (X11 / Wayland) native view island host and cross-platform state machine (ADR-0011).
+//! Linux (X11 / Wayland) native view island host and cross-platform state machine
+//! (ADR-0011 / ADR-0041).
 
+mod backend;
+pub mod controls;
+mod events;
 pub mod fake;
 mod input;
 pub mod model;
@@ -17,7 +21,7 @@ use super::NativeIslandError;
 pub use fake::{FakeX11Backend, FakeX11Op, FakeX11State, FakeX11Window};
 pub use model::{
     WaylandFallbackHost, X11Backend, X11HostCore, X11KeyInput, X11RawEvent, apply_key_input,
-    logical_to_x11_rect, map_keysym_to_input,
+    encode_x11_char2b_pairs, logical_to_x11_rect, map_keysym_to_input,
 };
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -60,12 +64,13 @@ pub fn extract_x11_parent_window(handle: RawWindowHandle) -> Result<u32, NativeI
 #[cfg(target_os = "linux")]
 mod real_host {
     use ironside_core::geometry::{Rect, Size};
+    use ironside_core::native_control::NativeControlEvent;
     use ironside_core::types::WidgetId;
     use raw_window_handle::{RawDisplayHandle, RawWindowHandle};
 
     use super::super::super::{
-        FallbackNativeViewHost, NativeIslandCapability, NativeIslandError, NativeIslandEvent,
-        NativeIslandUnsupportedReason, NativeViewHost,
+        FallbackNativeViewHost, NativeControlState, NativeCustomViewState, NativeIslandCapability,
+        NativeIslandError, NativeIslandEvent, NativeIslandUnsupportedReason, NativeViewHost,
     };
     use super::model::{WaylandFallbackHost, X11HostCore};
     use super::x11_ffi::RealX11Backend;
@@ -135,6 +140,36 @@ mod real_host {
                 LinuxHostInner::WaylandFallback(_) | LinuxHostInner::Fallback(_) => 0,
             }
         }
+
+        pub fn custom_view_count(&self) -> usize {
+            match &self.inner {
+                LinuxHostInner::X11(core) => core.custom_view_count(),
+                LinuxHostInner::WaylandFallback(_) | LinuxHostInner::Fallback(_) => 0,
+            }
+        }
+
+        pub fn control_count(&self) -> usize {
+            match &self.inner {
+                LinuxHostInner::X11(core) => core.control_count(),
+                LinuxHostInner::WaylandFallback(_) | LinuxHostInner::Fallback(_) => 0,
+            }
+        }
+
+        /// Returns the X11 child container Window XID for a live custom native view island.
+        pub fn custom_view_xid(&self, id: WidgetId) -> Option<u32> {
+            match &self.inner {
+                LinuxHostInner::X11(core) => core.custom_view_window(id),
+                LinuxHostInner::WaylandFallback(_) | LinuxHostInner::Fallback(_) => None,
+            }
+        }
+
+        /// Returns the X11 child Window XID for a live unified `.native()` control.
+        pub fn control_xid(&self, id: WidgetId) -> Option<u32> {
+            match &self.inner {
+                LinuxHostInner::X11(core) => core.control_window(id),
+                LinuxHostInner::WaylandFallback(_) | LinuxHostInner::Fallback(_) => None,
+            }
+        }
     }
 
     impl NativeViewHost for LinuxNativeViewHost {
@@ -194,6 +229,33 @@ mod real_host {
             }
         }
 
+        fn create_custom_view(
+            &mut self,
+            state: &NativeCustomViewState,
+        ) -> Result<(), NativeIslandError> {
+            match &mut self.inner {
+                LinuxHostInner::X11(core) => core.create_custom_view(state),
+                LinuxHostInner::WaylandFallback(fb) => fb.create_custom_view(state),
+                LinuxHostInner::Fallback(fb) => fb.create_custom_view(state),
+            }
+        }
+
+        fn update_custom_view(&mut self, id: WidgetId, frame: Rect<f32>, visible: bool) {
+            match &mut self.inner {
+                LinuxHostInner::X11(core) => core.update_custom_view(id, frame, visible),
+                LinuxHostInner::WaylandFallback(fb) => fb.update_custom_view(id, frame, visible),
+                LinuxHostInner::Fallback(fb) => fb.update_custom_view(id, frame, visible),
+            }
+        }
+
+        fn destroy_custom_view(&mut self, id: WidgetId) {
+            match &mut self.inner {
+                LinuxHostInner::X11(core) => core.destroy_custom_view(id),
+                LinuxHostInner::WaylandFallback(fb) => fb.destroy_custom_view(id),
+                LinuxHostInner::Fallback(fb) => fb.destroy_custom_view(id),
+            }
+        }
+
         fn update_viewport(&mut self, logical_size: Size<f32>, scale_factor: f32) {
             match &mut self.inner {
                 LinuxHostInner::X11(core) => core.update_viewport(logical_size, scale_factor),
@@ -209,6 +271,33 @@ mod real_host {
                 LinuxHostInner::X11(core) => core.drain_events(),
                 LinuxHostInner::WaylandFallback(fb) => fb.drain_events(),
                 LinuxHostInner::Fallback(fb) => fb.drain_events(),
+            }
+        }
+
+        fn upsert_native_control(
+            &mut self,
+            state: &NativeControlState,
+        ) -> Result<(), NativeIslandError> {
+            match &mut self.inner {
+                LinuxHostInner::X11(core) => core.upsert_native_control(state),
+                LinuxHostInner::WaylandFallback(fb) => fb.upsert_native_control(state),
+                LinuxHostInner::Fallback(fb) => fb.upsert_native_control(state),
+            }
+        }
+
+        fn destroy_native_control(&mut self, id: WidgetId) {
+            match &mut self.inner {
+                LinuxHostInner::X11(core) => core.destroy_native_control(id),
+                LinuxHostInner::WaylandFallback(fb) => fb.destroy_native_control(id),
+                LinuxHostInner::Fallback(fb) => fb.destroy_native_control(id),
+            }
+        }
+
+        fn drain_control_events(&mut self) -> Vec<NativeControlEvent> {
+            match &mut self.inner {
+                LinuxHostInner::X11(core) => core.drain_control_events(),
+                LinuxHostInner::WaylandFallback(fb) => fb.drain_control_events(),
+                LinuxHostInner::Fallback(fb) => fb.drain_control_events(),
             }
         }
 

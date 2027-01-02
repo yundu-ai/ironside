@@ -14,6 +14,7 @@ use ironside_core::geometry::Size;
 use ironside_core::scene::DrawCall;
 use ironside_reactivity::Signal;
 use ironside_ui::desktop_host::DesktopApp;
+use ironside_ui::rsx;
 
 struct TelemetryView {
     tick: Signal<u64>,
@@ -22,9 +23,11 @@ struct TelemetryView {
 impl Component for TelemetryView {
     fn build(&self, _ctx: &mut BuildContext) -> WidgetNode {
         let count = self.tick.get();
-        WidgetNode::container(vec![WidgetNode::text(format!(
-            "Background samples received: {count}"
-        ))])
+        rsx! {
+            <Container>
+                <Text>"Background samples received: " {count}</Text>
+            </Container>
+        }
     }
 }
 
@@ -32,9 +35,7 @@ fn main() {
     let tick_signal = Signal::new(0_u64);
     let shared_counter = Arc::new(AtomicU64::new(0));
     let mut app = DesktopApp::new(
-        TelemetryView {
-            tick: tick_signal.clone(),
-        },
+        TelemetryView { tick: tick_signal },
         Size::new(360.0, 120.0),
         1.0,
     );

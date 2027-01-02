@@ -1,0 +1,20 @@
+[package]
+name = "ironside-debug"
+description = "Zero-dependency Layer 1 debug event model, bounded ring buffer, and zero-residue instrumentation macros for Ironside"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+readme = "README.md"
+keywords = ["debug", "tracing", "telemetry", "ring-buffer", "ironside"]
+categories = ["development-tools::debugging", "gui"]
+
+[features]
+default = []
+debug = []
+
+[dependencies]
+
+[lints]
+workspace = true

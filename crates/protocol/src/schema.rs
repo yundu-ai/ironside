@@ -14,11 +14,14 @@ use ironside_core::agent::{
     CapabilityPolicy, CatchUpResponse, DispatchOutcome, PluginManifest, RevisionPatch,
     SemanticSubtree, SemanticSummary,
 };
+use ironside_core::hardware::{
+    DisplayTarget, HardwareBridgeStatus, HardwareDeviceDescriptor, HardwareInputEvent,
+};
 use ironside_core::semantic::{CustomNodeData, SemanticNode, SemanticTree};
 use schemars::schema_for;
 use serde_json::Value;
 
-const SCHEMA_DRAFT_2020_12: &str = "https://json-schema.org/draft/2020-12/schema";
+pub const SCHEMA_DRAFT_2020_12: &str = "https://json-schema.org/draft/2020-12/schema";
 const MAX_CACHED_VALIDATORS: usize = 256;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
@@ -41,10 +44,14 @@ pub enum CoreSchemaName {
     A11ySnapshotDto,
     A11yTreeUpdateDto,
     A11yActionRequestDto,
+    DisplayTarget,
+    HardwareInputEvent,
+    HardwareDeviceDescriptor,
+    HardwareBridgeStatus,
 }
 
 impl CoreSchemaName {
-    const ALL: [Self; 18] = [
+    const ALL: [Self; 22] = [
         Self::SemanticTree,
         Self::SemanticNode,
         Self::SemanticSummary,
@@ -63,6 +70,10 @@ impl CoreSchemaName {
         Self::A11ySnapshotDto,
         Self::A11yTreeUpdateDto,
         Self::A11yActionRequestDto,
+        Self::DisplayTarget,
+        Self::HardwareInputEvent,
+        Self::HardwareDeviceDescriptor,
+        Self::HardwareBridgeStatus,
     ];
 }
 
@@ -105,6 +116,10 @@ pub fn export_core_schema(name: CoreSchemaName) -> Value {
         CoreSchemaName::A11ySnapshotDto => schema_for!(A11ySnapshotDto),
         CoreSchemaName::A11yTreeUpdateDto => schema_for!(A11yTreeUpdateDto),
         CoreSchemaName::A11yActionRequestDto => schema_for!(A11yActionRequestDto),
+        CoreSchemaName::DisplayTarget => schema_for!(DisplayTarget),
+        CoreSchemaName::HardwareInputEvent => schema_for!(HardwareInputEvent),
+        CoreSchemaName::HardwareDeviceDescriptor => schema_for!(HardwareDeviceDescriptor),
+        CoreSchemaName::HardwareBridgeStatus => schema_for!(HardwareBridgeStatus),
     };
     serde_json::to_value(schema).expect("schemars Schema serializes to JSON Value")
 }

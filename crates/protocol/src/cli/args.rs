@@ -73,6 +73,8 @@ impl CliArgs {
 
 #[derive(Debug, Clone, Subcommand)]
 pub enum CliCommand {
+    /// Check kernel readiness, protocol versions, and JSON Schema Draft 2020-12 validator health.
+    Doctor,
     /// Observe the current Semantic Tree (summary by default; use --key for a subtree or --full for the full snapshot).
     Observe {
         /// Stable SemanticKey of the subtree root node.

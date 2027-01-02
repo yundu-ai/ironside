@@ -12,6 +12,8 @@ pub const DEFAULT_MAX_BODY_BYTES: usize = 1024 * 1024;
 pub const DEFAULT_SSE_BROADCAST_CAPACITY: usize = 256;
 pub const DEFAULT_SSE_KEEP_ALIVE_INTERVAL: Duration = Duration::from_secs(15);
 pub const DEFAULT_SSE_RETRY_MS: u64 = 3_000;
+pub const DEFAULT_MCP_MAX_SESSIONS: usize = 256;
+pub const DEFAULT_MCP_SESSION_IDLE_TTL: Duration = Duration::from_secs(30 * 60);
 
 /// Startup, bind-safety, or runtime errors raised by the HTTP/SSE gateway server.
 #[derive(Debug)]
@@ -50,6 +52,8 @@ pub struct HttpGatewayConfig {
     pub sse_broadcast_capacity: usize,
     pub sse_keep_alive_interval: Duration,
     pub sse_retry_ms: u64,
+    pub mcp_max_sessions: usize,
+    pub mcp_session_idle_ttl: Duration,
 }
 
 impl Default for HttpGatewayConfig {
@@ -63,6 +67,8 @@ impl Default for HttpGatewayConfig {
             sse_broadcast_capacity: DEFAULT_SSE_BROADCAST_CAPACITY,
             sse_keep_alive_interval: DEFAULT_SSE_KEEP_ALIVE_INTERVAL,
             sse_retry_ms: DEFAULT_SSE_RETRY_MS,
+            mcp_max_sessions: DEFAULT_MCP_MAX_SESSIONS,
+            mcp_session_idle_ttl: DEFAULT_MCP_SESSION_IDLE_TTL,
         }
     }
 }
@@ -76,6 +82,8 @@ impl fmt::Debug for HttpGatewayConfig {
             .field("sse_broadcast_capacity", &self.sse_broadcast_capacity)
             .field("sse_keep_alive_interval", &self.sse_keep_alive_interval)
             .field("sse_retry_ms", &self.sse_retry_ms)
+            .field("mcp_max_sessions", &self.mcp_max_sessions)
+            .field("mcp_session_idle_ttl", &self.mcp_session_idle_ttl)
             .finish()
     }
 }
@@ -140,6 +148,16 @@ impl HttpGatewayConfig {
 
     pub fn with_sse_retry_ms(mut self, retry_ms: u64) -> Self {
         self.sse_retry_ms = retry_ms;
+        self
+    }
+
+    pub fn with_mcp_max_sessions(mut self, max_sessions: usize) -> Self {
+        self.mcp_max_sessions = max_sessions.max(1);
+        self
+    }
+
+    pub fn with_mcp_session_idle_ttl(mut self, ttl: Duration) -> Self {
+        self.mcp_session_idle_ttl = ttl.max(Duration::from_millis(1));
         self
     }
 

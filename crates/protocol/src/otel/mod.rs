@@ -6,9 +6,9 @@ pub mod http_bridge;
 pub mod kernel;
 #[cfg(feature = "otel-otlp")]
 pub mod otlp;
-pub mod protocol;
 pub mod semconv;
 pub mod testing;
+pub mod wire;
 
 use std::fmt;
 use std::sync::Arc;
@@ -29,12 +29,12 @@ pub use http_bridge::{
 pub use kernel::OtelKernelTraceObserver;
 #[cfg(feature = "otel-otlp")]
 pub use otlp::{DEFAULT_OTLP_HTTP_ENDPOINT, OtlpExporterConfig};
-pub use protocol::OtelProtocolTelemetry;
 pub use testing::{
     InMemoryMetricExporter, InMemorySpanExporter, InMemoryTelemetryHarness, RecordedHistogramPoint,
     RecordedMetric, RecordedMetricData, RecordedResourceMetrics, RecordedSumPoint,
     assert_no_secret_leak, span_attr,
 };
+pub use wire::OtelProtocolTelemetry;
 
 use semconv::{
     ATTR_APP_ID, ATTR_APP_VERSION, ATTR_SERVICE_NAME, ATTR_SERVICE_VERSION,

@@ -57,6 +57,30 @@ pub fn cli_envelope_schema() -> Value {
         .expect("CliJsonEnvelope schema serializes to JSON")
 }
 
+/// Returns true when ANSI colors must be disabled per `NO_COLOR` / `CLICOLOR=0` (clig.dev).
+pub fn no_color_enabled() -> bool {
+    std::env::var_os("NO_COLOR").is_some_and(|v| !v.is_empty())
+        || std::env::var("CLICOLOR").ok().as_deref() == Some("0")
+}
+
+fn suggestion_for_error(code: &str) -> Option<&'static str> {
+    match code {
+        "invalid_request" | "invalid_params" | "schema_validation_failed" | "usage_error" => {
+            Some("Run `actions --json` to inspect authorized action names and parameter schemas.")
+        }
+        "permission_denied" => {
+            Some("Check the active `--actor-kind` / `--actor-id` and CapabilityPolicy rules.")
+        }
+        "conflict" => {
+            Some("Run `observe --json` to fetch the latest Revision before retrying `invoke`.")
+        }
+        "approval_error" => {
+            Some("Run `approvals list --json` to inspect currently pending Approval IDs.")
+        }
+        _ => None,
+    }
+}
+
 pub(super) struct CliWriter<'a, O: Write, E: Write> {
     pub as_json: bool,
     pub stdout: &'a mut O,
@@ -112,6 +136,9 @@ impl<O: Write, E: Write> CliWriter<'_, O, E> {
         details: Option<Value>,
     ) -> CliExitCode {
         let _ = writeln!(self.stderr, "[error:{code}] {message}");
+        if let Some(hint) = suggestion_for_error(code) {
+            let _ = writeln!(self.stderr, "hint: {hint}");
+        }
         if self.as_json {
             emit_json_error(self.stdout, command, exit_code, code, message, details);
         }

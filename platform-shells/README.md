@@ -10,9 +10,11 @@
 | 后台重绘回调 | `set_redraw_callback` | `ironside_app_set_redraw_callback` | `DispatchQueue.main.async` + `Unmanaged` | `Handler(MainLooper).post` + `GlobalRef` | `napi_call_threadsafe_function(nonblocking)` |
 | 表面挂载/缩放 | `attach_*` / `resize` | `ironside_app_attach_headless` / `resize` | `viewDidLayoutSubviews` | `surfaceCreated` / `surfaceChanged` | `XComponent` Surface 回调 |
 | 单指触摸 | `on_touch` | `ironside_app_on_touch` | `touchesBegan/Moved/Ended/Cancelled` | `onTouchEvent` (`map_android_motion_action`) | `.onTouch` (`map_harmony_touch_type`) |
-| 软键盘/IME 输入 | `handle_text_input` / `handle_backspace` / `handle_submit` | `ironside_app_text_input` / `backspace` / `submit` | `UIKeyInput` (`insertText` / `deleteBackward`) | `commitImeText` / `dispatchBackspace` / `dispatchSubmit` | `commitImeText` / `dispatchBackspace` / `dispatchSubmit` |
-| 内核同步与渲染 | `sync_from_kernel_if_dirty` / `render_frame` | `ironside_app_sync_kernel` / `render_frame` | `handleKernelRedrawOnMainThread` | `nativeSyncAndRender` | `syncAndRender` |
-| 审批查询与裁决 | `pending_approvals` / `decide_approval` | `ironside_app_pending_approvals_json` + `ironside_string_free` / `decide_approval` | `readPendingApprovalsJson` / `decideApproval` | `queryPendingApprovalsJson` / `submitApprovalDecision` | `queryPendingApprovalsJson` / `submitApprovalDecision` |
+| 软键盘/IME 输入 | `on_ime_preedit` / `on_text_input` / `handle_backspace` / `handle_submit` | `ironside_app_on_ime_preedit` / `text_input` / `backspace` / `submit` | `UITextInput`（`setMarkedText` / `unmarkText` / `insertText` / `deleteBackward`） | `IronsideSurfaceView` + `BaseInputConnection`（`setComposingText` / `commitText` / `finishComposingText`） | `@kit.IMEKit`（`setPreviewText` / `insertText` / `deleteLeft`）+ `TextInput` 桥接 |
+| 原生屏幕阅读器 / A11y | `export_a11y_snapshot` / `dispatch_a11y_action` | `ironside_app_export_a11y_snapshot_json` / `dispatch_a11y_action_json` | `IronsideAccessibility.swift`（`UIAccessibilityElement` + VoiceOver） | `IronsideAccessibilityProvider.kt`（`AccessibilityNodeProvider` + TalkBack） | `exportA11ySnapshotJson` / `dispatchA11yActionJson`（ArkUI A11y 同步） |
+| 触觉反馈（Haptics） | `set_haptic_callback` / `trigger_haptic` | `ironside_app_set_haptic_callback` / `trigger_haptic` | `UIImpactFeedbackGenerator` / `UISelectionFeedbackGenerator` / `UINotificationFeedbackGenerator` | `performHapticFeedback`（`HapticFeedbackConstants`） | `registerHapticCallback` / `triggerHaptic`（N-API TSFN） |
+| 内核同步与渲染 | `sync_from_kernel_if_dirty` / `render_frame` | `ironside_app_sync_kernel` / `render_frame` | `scheduleRender` / `renderFrameAndSync` | `nativeSyncAndRender` | `syncAndRender` |
+| 审批查询与裁决 | `pending_approvals` / `decide_approval` | `ironside_app_pending_approvals_json` + `ironside_string_free` / `decide_approval` | `IronsideControlPlane.pendingApprovals`（`pendingApprovalsJson`）/ `decideApproval` | `queryPendingApprovalsJson` / `submitApprovalDecision` | `queryPendingApprovalsJson` / `submitApprovalDecision` |
 | 切后台安全回收 | `on_background` / `detach_surface` | `ironside_app_on_background` / `detach_surface` | `didEnterBackgroundNotification` | `surfaceDestroyed` | `onPageHide` |
 | 切前台强同步恢复 | `resume_*` (`sync_now`) | `ironside_app_resume_headless` | `willEnterForegroundNotification` | `surfaceCreated` | `onPageShow` |
 | 析构静默释放 | `Drop` | `ironside_app_destroy` | `deinit`（先注销回调再销毁） | `onDestroy`（先清回调再销毁） | `aboutToDisappear` |
@@ -37,15 +39,16 @@ bash platform-shells/scripts/check-mobile-env.sh --skip-cargo
 ### 层 A — 无 SDK 离线自动化校验（本机 / CI 100% 可复现）
 
 - `IronsideBridge.h` 声明符号与 `crates/ui/src/mobile_bridge/*.rs` `#[unsafe(no_mangle)]` 导出符号 100% 集合一致；
-- `crates/engine/src/semantic_surface/*.rs`、`crates/ui/src/app_controller/*.rs`、`crates/ui/src/mobile_bridge/*.rs` 全部生产源文件严格 ≤ 500 行；
+- `crates/widget/src/semantic_surface/**/*.rs`、`crates/ui/src/app_controller/*.rs`、`crates/ui/src/mobile_bridge/*.rs` 全部生产源文件严格 ≤ 500 行；
 - 3× 手机分辨率（`1170×2532`, `scale_factor = 3.0`）无头 GPU 画布 + 内存双工 MCP/CLI Agent 全闭环端到端测试（`app_controller_kernel_e2e`）与 C-FFI 回归测试（`app_controller_mobile`）全绿。
 
-### 层 B — 本机条件交叉编译检测（缺 SDK 时诚实输出 `SKIP`）
+### 层 B — 本机条件交叉编译检测与真机静态/动态库产物（缺 SDK 时诚实输出 `SKIP`）
 
+- **直接产出 `staticlib` + `cdylib`**：`crates/ui/Cargo.toml` 已声明 `crate-type = ["rlib", "staticlib", "cdylib"]`，执行 `cargo build -p ironside-ui --release` 即可直接生成 `libironside_ui.a` 与 `libironside_ui.so` / `libironside_ui.dylib` 供 Xcode（iOS）、Android NDK（JNI `CMakeLists.txt`）与 HarmonyOS NDK（N-API `CMakeLists.txt`）链接。
+- **可选 `desktop-winit` Feature 隔离**：`crates/ui` 已将直接依赖 `winit` 隔离至可选 `desktop-winit` feature（默认开启）；移动端 / OHOS 无桌面宿主的 `AppController` 与 `mobile_bridge` 路径可通过 `cargo build -p ironside-ui --no-default-features --features bitmap,mobile-bridge --release` 编译，避免 `crates/ui` 内直接耦合 `winit`（`ironside-platform` 亦已通过可选 `winit-host` feature 完成零 `winit` 隔离）。
 - **iOS**：探测 `xcodebuild` 与 `aarch64-apple-ios-sim` Rust target；
 - **Android**：探测 `ANDROID_NDK_HOME`、`cargo-ndk` 与 `aarch64-linux-android` Rust target；
 - **HarmonyOS**：探测 `OHOS_NDK_HOME` 与 `aarch64-unknown-linux-ohos` Rust target。
-- **当前依赖拓扑现状如实披露**：`crates/ui/Cargo.toml` 在阶段 3B 维持默认 `rlib` 且直接依赖 `winit`；原生裸指针 `SurfaceTargetUnsafe`（`CAMetalLayer` / `ANativeWindow` / `OHNativeWindow`）导出、`staticlib`/`cdylib` 产物配置以及 OHOS 下 `winit` 的可选 `desktop` feature 隔离留待后续独立真机打包阶段完成。
 
 ### 层 C — 三端真机 / 模拟器手工验收清单（需真实 SDK 与设备）
 

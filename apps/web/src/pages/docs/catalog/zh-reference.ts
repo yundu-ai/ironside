@@ -29,32 +29,32 @@ export const DOC_PAGES_ZH_REFERENCE: DocPage[] = [
         ],
         bullets: [
           "覆盖文本框输入与中文 IME 提交、DataTable 多选断言以及模态对话框打开/Esc 关闭流程。",
-          "可运行示例位于 crates/widget/tests/ui_test_seam_examples.rs 与 docs/testing-ui-seam.md。",
+          "可运行示例位于 crates/widget/tests/ui_test_seam_examples.rs。",
         ],
       },
       {
         id: "shader-system",
-        heading: "着色器体系架构（WGSL、Slang 与 SPIR-V）",
+        heading: "GPU 渲染管线架构（WGSL 与 wgpu）",
         paragraphs: [
-          "Ironside 将着色器编写与执行划分为源码层、中间层与运行层三层结构：以 WGSL 为主力语言，可选 Slang 编写跨平台高级着色器，通过 Naga / SPIR-V 反射驱动独立的图形、计算与光追管线。",
+          "Ironside 的 GPU 后端（`ironside-render-gpu`）直接构建在 `wgpu` 与纯 WGSL 着色器之上，提供线性/sRGB 色彩空间、4x MSAA、圆角 SDF 裁剪、纯 Rust GPU 矢量三角化（`tessellate` + `tiny-skia` 软件兜底）、持久化顶点/实例缓冲池、ROI Dual-Kawase 背景模糊与 64px 分桶图层池。",
         ],
         table: {
-          headers: ["层级", "格式 / 组件", "职责"],
+          headers: ["阶段", "实现组件", "职责"],
           rows: [
             [
-              "源码层",
-              "WGSL (.wgsl，主力)、GLSL (.vert/.frag/.geom/.tesc/.tese/.comp)、HLSL (.hlsl)、Slang (.slang，可选)",
-              "着色器编写格式与共享头文件（.inc、.glslinc、.shader、.material）",
+              "着色器",
+              "纯 WGSL（`shader.wgsl`），由 wgpu / Naga 编译",
+              "圆角矩形、渐变、圆角 SDF 裁剪、纹理与字形图集采样及 ROI 背景模糊",
             ],
             [
-              "中间层",
-              "SPIR-V (.spv)、DXIL (.dxil)",
-              "通过 Naga 或 Slang 编译器生成的可移植 Vulkan / DX12 二进制中间表示",
+              "文本与图集",
+              "cosmic-text + 512 项 LRU 塑形缓存 + Skyline LRU 字形图集",
+              "亚像素对齐文本排版、字体回退链与有界显存字形图集管理",
             ],
             [
-              "运行层",
-              "Shader Modules、Naga / SPIR-V 反射、Pipeline Layout、图形/计算/光追管线与缓存",
-              "独立管线管理以及编译产物与 Pipeline Cache 复用",
+              "图形后端",
+              "Metal（macOS/iOS）、Vulkan（Linux/Android/Windows）、DX12（Windows）",
+              "零 Web 运行时的原生跨平台硬件加速渲染",
             ],
           ],
         },
@@ -68,10 +68,17 @@ export const DOC_PAGES_ZH_REFERENCE: DocPage[] = [
         table: {
           headers: ["平台", "宿主工具集", "当前状态"],
           rows: [
-            ["macOS", "AppKit (objc2-app-kit)", "实验阶段 · 可直接运行示例"],
-            ["Windows", "Win32 HWND", "实验阶段 · 交叉编译门禁验证"],
-            ["Linux", "Wayland / X11", "实验阶段 · 交叉编译门禁验证"],
-            ["Android / iOS / HarmonyOS", "Android Views / UIKit / ArkUI", "实验阶段 · 原生薄壳模板"],
+            ["macOS", "AppKit (objc2-app-kit) 委托回调与自定义原生岛", "已验证 · Metal CI 与像素黄金基线"],
+            ["Windows", "Win32 HWND 与自定义原生岛", "已验证 · DX12 CI 与交叉编译门禁"],
+            ["Linux", "Wayland / X11 自定义原生岛 + D-Bus", "已验证 · Vulkan / lavapipe CI"],
+            ["HarmonyOS", "ArkUI XComponent（N-API + C-API）", "已验证（Verified）· 真机验收与宿主流水线就绪"],
+            ["iOS", "UIKit（58 符号 C-FFI，Metal 120Hz）", "部分验证（Partial）· 模拟器 CI 与 XCFramework 流水线"],
+            ["Android", "Android Views（58 符号 C-FFI + JNI）", "脚手架（Scaffold）· ABI 对齐与 Gradle 构建脚本就绪"],
+            [
+              "Web 浏览器端 / DOM",
+              "不支持生产交付（wasm-debug-host 仅限开发调试）",
+              "不支持 · Native Atom AOT 边界",
+            ],
           ],
         },
       },
@@ -105,9 +112,10 @@ export const DOC_PAGES_ZH_REFERENCE: DocPage[] = [
           "ironside-plugins 通过显式清单、具名扩展点以及与 ironside-kernel 共用的默认拒绝 Capability 策略模型，将第三方扩展隔离在受控宿主边界之内。",
         ],
         bullets: [
-          "api.rs：宿主服务 trait 与扩展贡献注册协议",
-          "manifest.rs：复用 ironside-core::agent 权限契约的结构化插件清单解析",
-          "runtime.rs：执行统一默认拒绝 Capability 鉴权的宿主生命周期管理",
+          "api/：宿主服务 trait 与扩展贡献注册协议",
+          "manifest/：复用 ironside-core::agent 权限契约的结构化插件清单解析",
+          "runtime/：执行统一默认拒绝 Capability 鉴权的宿主生命周期管理",
+          "wasm/：可选 Wasmtime 沙箱宿主，隔离不可信插件执行",
         ],
       },
       {
@@ -183,6 +191,10 @@ export const DOC_PAGES_ZH_REFERENCE: DocPage[] = [
             ["RenderScene", "与渲染后端无关的视觉指令集合，包含几何图元、裁剪、变换、颜色与文本流。"],
             ["SceneBuilder", "将带样式的 Widget 树与 Taffy 计算几何翻译为 RenderScene。"],
             ["Native View Island", "按 Taffy 计算坐标嵌入 GPU 渲染表面的系统原生控件槽位。"],
+            [
+              "Native Atom",
+              "七大原生平台（六大原生 OS 平台 + 嵌入式 MCU）上的最细粒度原生渲染与交互原语（GPU/嵌入式绘制图元 + 操作系统原生控件原子）；未来若提供类 Web DOM 声明式编译前端，仅允许编译期 AOT 降低为 Native Atom 原生程序，运行期零 WebView 与零浏览器 DOM（ADR-026）。",
+            ],
             ["CellBuffer", "由 ironside-render-terminal 维护并执行最小差分刷新的二维字符网格。"],
           ],
         },
@@ -195,14 +207,14 @@ export const DOC_PAGES_ZH_REFERENCE: DocPage[] = [
     order: 8,
     tag: "08 // 架构决策",
     title: "架构决策记录（ADR）",
-    summary: "仓库 docs/adr/ 目录下 ADR-001 至 ADR-018 完整架构决策索引。",
+    summary: "核心架构决策索引（ADR-001 至 ADR-031；完整历史 ADR 归档于 Git 提交 3856a9a）。",
     sections: [
       {
         id: "adr-catalog",
-        heading: "ADR-001 至 ADR-018 索引",
-        paragraphs: ["Ironside 的每一项核心架构边界均在 docs/adr/ 中记录了背景、候选方案取舍与决策影响。"],
+        heading: "ADR-001 至 ADR-031 索引",
+        paragraphs: ["Ironside 的每一项核心架构边界均记录了背景、候选方案取舍与决策影响。下表列出的 docs/adr/*.md 均为 Git 提交 3856a9a 的历史归档路径，而非当前工作树文件。"],
         table: {
-          headers: ["编号", "决策主题", "源文件"],
+          headers: ["编号", "决策主题", "Git 归档路径（3856a9a）"],
           rows: [
             [
               "ADR-001",
@@ -239,7 +251,7 @@ export const DOC_PAGES_ZH_REFERENCE: DocPage[] = [
             ],
             [
               "ADR-014",
-              "外部接入权威规范基线与 11 包五层 Workspace 拓扑",
+              "外部接入权威规范基线与五层 Workspace 拓扑",
               "docs/adr/0014-external-contract-standards-and-workspace-topology.md",
             ],
             [
@@ -253,7 +265,72 @@ export const DOC_PAGES_ZH_REFERENCE: DocPage[] = [
               "docs/adr/0016-input-event-model.md",
             ],
             ["ADR-017", "覆盖层栈、绝对定位与锚定定位", "docs/adr/0017-overlay-stack-and-layering.md"],
-            ["ADR-018", "WebAssembly 支持：无头层、浏览器宿主与 WASI 组件", "docs/adr/0018-webassembly-support.md"],
+            [
+              "ADR-018",
+              "WebAssembly 支持：仅无头 WASI 与开发调试（生产浏览器宿主已由 ADR-024 / ADR-026 废止）",
+              "docs/adr/0018-webassembly-support.md",
+            ],
+            ["ADR-019", "Debug Mode、零残留剔除与 Inspector", "docs/adr/0019-debug-mode-and-inspector.md"],
+            [
+              "ADR-020",
+              "Agent Skills、统一 `is` CLI 与 MCP 2026-07-28 协议升级",
+              "docs/adr/0020-skills-cli-and-mcp-2026-07-28.md",
+            ],
+            [
+              "ADR-021",
+              "GPU 渲染缓冲池化、ROI Dual-Kawase 模糊、字形图集与线性 sRGB 色彩管线",
+              "docs/adr/0021-gpu-resource-pooling-and-compositing-pipeline.md",
+            ],
+            [
+              "ADR-022",
+              "响应式图人体工学与运行时托管组件持久局部状态",
+              "docs/adr/0022-reactivity-ergonomics-and-retained-component-state.md",
+            ],
+            [
+              "ADR-023",
+              "跨平台宿主解耦、移动端坐标不变量与实证能力矩阵",
+              "docs/adr/0023-cross-platform-decoupling-and-verified-feature-matrix.md",
+            ],
+            [
+              "ADR-024",
+              "纯原生六端渲染红线与生产级跨平台演进架构",
+              "docs/adr/0024-native-six-platform-boundary-and-production-architecture.md",
+            ],
+            [
+              "ADR-025",
+              "iOS 原生生产宿主、ProMotion 120Hz 与 XCFramework 真机交付流水线",
+              "docs/adr/0025-ios-native-production-host-and-device-pipeline.md",
+            ],
+            [
+              "ADR-026",
+              "生产零 WebView/DOM 禁令、Web WASM 仅限开发调试与 Web DOM AOT 至 Native Atom",
+              "docs/adr/0026-web-dom-aot-to-native-atom-and-zero-webview-production-gate.md",
+            ],
+            [
+              "ADR-027",
+              "六大原生平台去子进程化系统集成、三端 ABI 单源门禁与分发打包标准",
+              "docs/adr/0027-six-native-platforms-os-integration-and-abi-gates.md",
+            ],
+            [
+              "ADR-028",
+              "Android 与 HarmonyOS 原生真机闭环、系统 CJK 字体发现与上机验收门禁",
+              "docs/adr/0028-android-and-harmonyos-native-device-pipelines.md",
+            ],
+            [
+              "ADR-029",
+              "独立渲染提交线程、持久化 GPU 管线缓存、局部脏区与纯 CPU SoftwareRenderer",
+              "docs/adr/0029-decoupled-render-thread-pipeline-cache-and-software-renderer.md",
+            ],
+            [
+              "ADR-030",
+              "声明式单一真源跨语言 ABI 代码生成（xtask bindgen 与 __counted_by）",
+              "docs/adr/0030-declarative-cross-language-abi-codegen.md",
+            ],
+            [
+              "ADR-031",
+              "六大原生平台零拷贝硬件媒体管线与桌面三端安全自动更新闭环",
+              "docs/adr/0031-zero-copy-hardware-media-and-desktop-auto-update.md",
+            ],
           ],
         },
       },
@@ -266,9 +343,16 @@ export const DOC_PAGES_ZH_REFERENCE: DocPage[] = [
       },
       {
         id: "adr-014-summary",
-        heading: "ADR-014：外部规范基线与 11 包五层拓扑",
+        heading: "ADR-014：外部规范基线与五层工作区拓扑",
         paragraphs: [
-          "在五层单向依赖架构中新增第 3 层 ironside-kernel 与第 4 层 ironside-protocol，将工作区正式演进为 11 包，并冻结 7 类外部接入边界权威规范（JSON Schema Draft 2020-12、JSON-RPC 2.0 / MCP、WAI-ARIA / WHATWG 语义分类、RFC 6902 JSON Patch 与 POSIX / clig.dev CLI 规范）。",
+          "确立五层单向依赖工作区拓扑（现已演进为 22 包五层架构、19 个可发布包），并冻结外部接入边界权威规范（JSON Schema Draft 2020-12、JSON-RPC 2.0 / MCP 2026-07-28、WAI-ARIA / WHATWG 语义分类、RFC 6902 JSON Patch 与 POSIX / clig.dev CLI 规范）。",
+        ],
+      },
+      {
+        id: "adr-024-026-summary",
+        heading: "ADR-024、ADR-026 与 ADR-044：纯原生七端、零 WebView 与 Native Atom AOT",
+        paragraphs: [
+          "官方生产 GUI 目标严格限定为 Windows / macOS / Linux / Android / iOS / HarmonyOS / 嵌入式 MCU（ESP32）七大原生平台外加终端与无头协议。明确不支持 Web 浏览器端生产交付，wasm-debug-host 隔离在默认关闭的开发特性下，由 ironside-xtask 强制审计零 Web DOM/WebView 依赖与产物，未来类 Web 声明式语法仅允许编译期 AOT 降低为 Native Atom 原生程序。",
         ],
       },
     ],
@@ -279,35 +363,39 @@ export const DOC_PAGES_ZH_REFERENCE: DocPage[] = [
     order: 9,
     tag: "09 // 质量门禁",
     title: "CI 质量门禁与发布包清单",
-    summary: "在本地复现全量工作区质量门禁，并了解按拓扑顺序发布到 crates.io 的 10 个核心 Crate。",
+    summary: "在本地复现与 GitHub Actions release.yml 完全同源的 22 包统一发版门禁，并了解按五层单向拓扑顺序发布到 crates.io 的 19 个核心 Crate。",
     sections: [
       {
         id: "quality-gates",
-        heading: "提交前必跑质量门禁",
+        heading: "提交前与统一发版门禁",
         paragraphs: [
-          "Linux 与 Windows 平台门控 Native View Island 代码通过三目标 Clippy 与全量测试、示例构建及前端门禁一并校验。",
+          "本地 `cargo release <version> --dry-run` 与线上 GitHub Actions `release.yml` 共用同一份 `cargo xtask verify-release` 单一真源门禁，完整覆盖代码格式、8/8 零残留架构审计、多目标 Clippy（宿主 + Linux/Windows + WASM）、最小切片零 winit/Web DOM 校验、全量与 wasm32-wasip2/可选特性测试、示例运行、ABI bindgen 零漂移校验及 crates.io 打包干跑。",
         ],
         code: {
           filename: "ci-gates.sh",
           lang: "bash",
-          code: `cargo fmt --all -- --check
-cargo clippy --workspace --all-targets --locked -- -D warnings
-cargo clippy --workspace --all-targets --locked --target x86_64-unknown-linux-gnu -- -D warnings
-cargo clippy --workspace --all-targets --locked --target x86_64-pc-windows-msvc -- -D warnings
-cargo test --workspace --locked
-cargo build -p ironside-ui --examples --locked`,
+          code: `# 快速运行 8/8 架构、零残留与源码结构审计
+cargo xtask audit
+
+# 一键运行与 ci.yml / web.yml 对齐的本地 CI 门禁
+cargo gate:crates
+cargo gate:web
+cargo gate:all
+
+# 运行完整统一发版门禁（与 GitHub Actions release.yml 100% 同源）
+cargo run -p ironside-xtask --locked -- verify-release --allow-dirty`,
         },
       },
       {
         id: "published-crates",
         heading: "crates.io 发布包清单",
         paragraphs: [
-          "10 个核心 Crate 按分层拓扑顺序发布至 crates.io：ironside-reactivity、ironside-core、ironside-kernel、ironside-engine、ironside-platform、ironside-render-gpu、ironside-render-terminal、ironside-widget-macros、ironside-widget 与 ironside-protocol；ironside-plugins 与 ironside-ui 通过 publish = false 保持工作区内部使用。",
+          "19 个可发布 Crate 按五层单向拓扑顺序发布至 crates.io：ironside-reactivity、ironside-debug、ironside-core、ironside-kernel、ironside-engine、ironside-platform、ironside-plugins、ironside-updater、ironside-render-embedded、ironside-render-gpu、ironside-render-pdf、ironside-render-software、ironside-render-terminal、ironside-widget-macros、ironside-widget、ironside-protocol、ironside、ironside-devtools 与 ironside-cli；ironside-testing、ironside-ui 与 ironside-xtask 通过 publish = false 保留为工作区内部包。",
         ],
         code: {
           filename: "package-check.sh",
           lang: "bash",
-          code: `# 校验全部可发布 Crate 的 crates.io 打包完整性
+          code: `# 校验全部 19 个可发布 Crate 的 crates.io 打包完整性
 cargo publish --workspace --dry-run --locked`,
         },
       },

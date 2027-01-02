@@ -1,6 +1,14 @@
 [alias]
 xtask = "run --quiet -p ironside-xtask --"
 release = "run --quiet -p ironside-xtask -- release"
+gate = "run --quiet -p ironside-xtask -- gate"
+"gate:crates" = "run --quiet -p ironside-xtask -- gate:crates"
+"gate:web" = "run --quiet -p ironside-xtask -- gate:web"
+"gate:docs" = "run --quiet -p ironside-xtask -- gate:docs"
+"gate:native" = "run --quiet -p ironside-xtask -- gate:native"
+"gate:android" = "run --quiet -p ironside-xtask -- gate:android"
+"gate:ci" = "run --quiet -p ironside-xtask -- gate:ci"
+"gate:all" = "run --quiet -p ironside-xtask -- gate:all"
 
 [target.wasm32-wasip2]
 runner = "wasmtime"

@@ -1,7 +1,10 @@
 use ironside_core::geometry::{Rect, Size};
 use ironside_core::types::WidgetId;
 
-use super::super::{NativeIslandCapability, NativeIslandEvent, NativeViewHost};
+use super::super::{
+    NativeCustomViewState, NativeIslandCapability, NativeIslandEvent, NativeViewHost,
+    NativeViewKind,
+};
 use super::{
     FakeWin32Backend, FakeWin32Op, Win32HostCore, decode_utf16_slice, encode_utf16_null,
     logical_to_win32_rect,
@@ -169,6 +172,109 @@ fn parent_ncdestroy_before_drop_avoids_double_destroy_and_double_reclaim() {
     assert_eq!(s.ref_data_reclaimed, 1);
     assert_eq!(
         s.ops,
+        vec![FakeWin32Op::RemoveSubclass, FakeWin32Op::ReclaimRefData]
+    );
+}
+
+#[test]
+fn win32_custom_view_lifecycle_hidpi_visibility_blur_and_dual_teardown() {
+    let backend = FakeWin32Backend::new();
+    let state = backend.state();
+    {
+        let mut core = Win32HostCore::new(backend.clone(), 1.0).unwrap();
+        assert!(core.capability().custom_views);
+
+        let id = WidgetId::new(40);
+        let spec = NativeCustomViewState::new(
+            id,
+            NativeViewKind::VideoSurface {
+                stream_id: "cam-win".into(),
+            },
+            Rect::new(10.0, 20.0, 160.0, 90.0),
+        );
+        core.create_custom_view(&spec)
+            .expect("win32 custom container creation succeeds");
+        assert_eq!(core.custom_view_count(), 1);
+        let handle = core
+            .custom_view_handle(id)
+            .expect("custom container handle recorded");
+        assert_eq!(state.borrow().custom_views[&handle].rect, (10, 20, 160, 90));
+        assert!(state.borrow().custom_views[&handle].visible);
+
+        // HiDPI scale factor change reflows custom container physical rect.
+        core.update_viewport(Size::new(800.0, 600.0), 1.5);
+        assert_eq!(
+            state.borrow().custom_views[&handle].rect,
+            (15, 30, 240, 135)
+        );
+
+        // Generic update_frame, focus, blur, and set_visible apply to custom views.
+        core.update_frame(id, Rect::new(20.0, 40.0, 200.0, 100.0));
+        assert_eq!(
+            state.borrow().custom_views[&handle].rect,
+            (30, 60, 300, 150)
+        );
+
+        backend.simulate_focus(handle);
+        assert_eq!(core.drain_events(), vec![NativeIslandEvent::Focused { id }]);
+        core.set_visible(id, false);
+        assert!(!state.borrow().custom_views[&handle].visible);
+        assert_eq!(state.borrow().parent_focus_calls, 1);
+
+        core.update_custom_view(id, Rect::new(24.0, 44.0, 210.0, 110.0), true);
+        assert!(state.borrow().custom_views[&handle].visible);
+        assert_eq!(
+            state.borrow().custom_views[&handle].rect,
+            (36, 66, 315, 165)
+        );
+
+        backend.simulate_focus(handle);
+        let _ = core.drain_events();
+        core.blur(id);
+        assert_eq!(state.borrow().parent_focus_calls, 2);
+
+        // Generic destroy() also tears down custom view cleanly.
+        core.destroy(id);
+        assert_eq!(core.custom_view_count(), 0);
+        assert!(state.borrow().custom_views.is_empty());
+
+        // Recreate to verify Drop cleans up custom containers deterministically.
+        core.create_custom_view(&spec)
+            .expect("recreate win32 custom container");
+        let h2 = core.custom_view_handle(id).unwrap();
+        backend.simulate_focus(h2);
+        let _ = core.drain_events();
+        state.borrow_mut().ops.clear();
+    }
+
+    let s = state.borrow();
+    assert!(s.custom_views.is_empty());
+    assert!(!s.subclass_installed);
+    assert_eq!(s.ref_data_reclaimed, 1);
+    assert!(s.ops.contains(&FakeWin32Op::FocusParent));
+    assert!(s.ops.contains(&FakeWin32Op::DestroyEdit(2)));
+
+    // Path B: Parent WM_NCDESTROY before Drop leaves zero double-destroy on custom containers.
+    let backend2 = FakeWin32Backend::new();
+    let state2 = backend2.state();
+    {
+        let mut core2 = Win32HostCore::new(backend2.clone(), 1.0).unwrap();
+        core2
+            .create_custom_view(&NativeCustomViewState::new(
+                WidgetId::new(41),
+                NativeViewKind::Custom {
+                    view_type: "dx-surface".into(),
+                },
+                Rect::new(0.0, 0.0, 100.0, 80.0),
+            ))
+            .unwrap();
+        state2.borrow_mut().ops.clear();
+        backend2.simulate_parent_ncdestroy();
+    }
+    let s2 = state2.borrow();
+    assert!(s2.custom_views.is_empty());
+    assert_eq!(
+        s2.ops,
         vec![FakeWin32Op::RemoveSubclass, FakeWin32Op::ReclaimRefData]
     );
 }

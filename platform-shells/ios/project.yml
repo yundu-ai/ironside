@@ -1,0 +1,55 @@
+name: IronsideDemoApp
+options:
+  bundleIdPrefix: ai.yundu.ironside
+  deploymentTarget:
+    iOS: "16.0"
+  xcodeVersion: "16.0"
+
+packages:
+  IronsideShell:
+    path: .
+
+targets:
+  IronsideDemoApp:
+    type: application
+    platform: iOS
+    deploymentTarget: "16.0"
+    sources:
+      - path: App
+        excludes:
+          - Info.plist
+          - Info-Debug.plist
+    info:
+      path: App/Info.plist
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: ai.yundu.ironside.demo
+        SWIFT_VERSION: "5.9"
+        TARGETED_DEVICE_FAMILY: "1,2"
+        SUPPORTS_MACCATALYST: NO
+        CODE_SIGN_STYLE: Automatic
+        "EXCLUDED_ARCHS[sdk=iphonesimulator*]": x86_64
+      configs:
+        Debug:
+          INFOPLIST_FILE: App/Info-Debug.plist
+          SWIFT_ACTIVE_COMPILATION_CONDITIONS: DEBUG IRONSIDE_PREVIEW_CLIENT
+          GCC_PREPROCESSOR_DEFINITIONS: "$(inherited) DEBUG=1 IRONSIDE_PREVIEW_CLIENT=1"
+        Release:
+          INFOPLIST_FILE: App/Info.plist
+    dependencies:
+      - package: IronsideShell
+      - framework: build/IronsideCore.xcframework
+        embed: false
+      - sdk: Metal.framework
+      - sdk: IOSurface.framework
+      - sdk: QuartzCore.framework
+      - sdk: UIKit.framework
+      - sdk: CoreGraphics.framework
+      - sdk: CoreText.framework
+      - sdk: Foundation.framework
+      - sdk: Security.framework
+      - sdk: LocalAuthentication.framework
+      - sdk: UserNotifications.framework
+      - sdk: AVFoundation.framework
+      - sdk: Photos.framework
+      - sdk: Network.framework

@@ -2,7 +2,7 @@ use std::collections::HashMap;
 
 use crate::types::WidgetId;
 
-use super::widget::Widget;
+use super::model::Widget;
 
 /// Snapshot of all instantiated `Widget`s managed by `Runtime`.
 #[derive(Debug, Clone, PartialEq)]

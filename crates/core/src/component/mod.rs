@@ -1,8 +1,6 @@
 //! Declarative UI component protocol, build context, widget nodes, and input events.
 
 mod clipboard;
-#[allow(clippy::module_inception)]
-mod component;
 mod context;
 mod event;
 #[cfg(test)]
@@ -10,15 +8,16 @@ mod event_tests;
 mod node;
 mod overlay;
 mod semantics;
+mod traits;
 
-pub use clipboard::{Clipboard, ClipboardText};
-pub use component::{Component, VoidComponent};
-pub use context::BuildContext;
+pub use clipboard::{Clipboard, ClipboardImage, ClipboardText};
+pub use context::{BuildContext, BuildContextParts, LocalStateStore};
 pub use event::{
-    DismissEvent, DropPayload, DroppedFile, Event, EventHandler, EventPropagation,
-    ExternalDropEvent, ExternalDropKind, FocusEvent, ImeEvent, ImeEventKind, Key, KeyboardEvent,
-    Modifiers, PointerButton, PointerEvent, PointerEventKind, PointerType, ScrollDelta, WheelEvent,
-    WindowEvent,
+    DismissEvent, DragEvent, DragEventKind, DragPayload, DropEffect, DropPayload, DroppedFile,
+    Event, EventHandler, EventPropagation, ExternalDropEvent, ExternalDropKind, FocusEvent,
+    GestureEvent, GestureKind, ImeEvent, ImeEventKind, Key, KeyboardEvent, Modifiers,
+    PointerButton, PointerEvent, PointerEventKind, PointerType, ScrollDelta, SwipeDirection,
+    WheelEvent, WindowEvent,
 };
 pub use node::WidgetNode;
 pub use overlay::{
@@ -26,3 +25,4 @@ pub use overlay::{
     PlacementSide,
 };
 pub use semantics::WidgetSemantics;
+pub use traits::{Component, VoidComponent};

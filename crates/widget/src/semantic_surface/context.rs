@@ -14,6 +14,7 @@ use ironside_core::agent::{
 };
 use ironside_core::component::WidgetNode;
 use ironside_core::semantic::{MediaCapabilityMatrix, SemanticKey, SemanticNode};
+use ironside_core::text::TextEditor;
 use ironside_kernel::{
     ApprovalResolution, KernelChangeEvent, KernelHandle, KernelSnapshot, KernelSubscription,
 };
@@ -68,6 +69,7 @@ pub struct SemanticViewContext {
     lease_ttl_ticks: u64,
     snapshot: Signal<KernelSnapshot>,
     drafts: Signal<BTreeMap<SemanticKey, String>>,
+    editors: Signal<BTreeMap<SemanticKey, TextEditor>>,
     focused_key: Signal<Option<SemanticKey>>,
     last_notice: Signal<Option<String>>,
     overrides: Rc<ViewOverrideRegistry>,
@@ -93,6 +95,7 @@ impl SemanticViewContext {
             lease_ttl_ticks: 60,
             snapshot: signal(initial),
             drafts: signal(BTreeMap::new()),
+            editors: signal(BTreeMap::new()),
             focused_key: signal(None),
             last_notice: signal(None),
             overrides: Rc::new(overrides),
@@ -319,13 +322,46 @@ impl SemanticViewContext {
             .unwrap_or_else(|| fallback.to_string())
     }
 
+    pub fn editor_for(&self, key: &SemanticKey, fallback: &str) -> TextEditor {
+        self.editors
+            .get()
+            .get(key)
+            .cloned()
+            .unwrap_or_else(|| TextEditor::with_text(self.draft_for(key, fallback)))
+    }
+
+    pub fn edit_draft(
+        &self,
+        key: &SemanticKey,
+        fallback: &str,
+        edit: impl FnOnce(&mut TextEditor),
+    ) -> TextEditor {
+        let mut editors = self.editors.get();
+        let entry = editors
+            .entry(key.clone())
+            .or_insert_with(|| TextEditor::with_text(self.draft_for(key, fallback)));
+        edit(entry);
+        let updated = entry.clone();
+        self.editors.set(editors);
+        let mut drafts = self.drafts.get();
+        drafts.insert(key.clone(), updated.text.clone());
+        self.drafts.set(drafts);
+        updated
+    }
+
     pub fn set_draft(&self, key: &SemanticKey, value: String) {
+        let mut editors = self.editors.get();
+        editors.insert(key.clone(), TextEditor::with_text(value.clone()));
+        self.editors.set(editors);
         let mut map = self.drafts.get();
         map.insert(key.clone(), value);
         self.drafts.set(map);
     }
 
     pub fn clear_draft(&self, key: &SemanticKey) {
+        let mut editors = self.editors.get();
+        editors.remove(key);
+        self.editors.set(editors);
         let mut map = self.drafts.get();
         map.remove(key);
         self.drafts.set(map);

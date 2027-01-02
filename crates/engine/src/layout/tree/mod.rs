@@ -1,53 +1,21 @@
+pub(crate) mod bounds;
 mod compute;
+mod direction;
 
 use std::hash::BuildHasherDefault;
 
 use ironside_core::component::OverlaySpec;
-use ironside_core::geometry::Rect;
-use ironside_core::style::Style;
+use ironside_core::rich_text::{TextSpan, rich_text_plain};
+use ironside_core::style::{LayoutDirection, Style};
 use ironside_core::types::WidgetId;
 
 use crate::{WidgetIdHasher, WidgetMap, WidgetSet};
 
+pub(crate) use bounds::SubtreeBounds;
+use direction::effective_direction;
+
 use super::geometry::ComputedGeometry;
-use super::taffy_map::{is_stack_layout, to_taffy_style};
-
-// Stores exact [min_x, max_x) × [min_y, max_y) endpoints rather than width/height to avoid
-// IEEE-754 rounding drift in half-open hit-test bounds.
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub(crate) struct SubtreeBounds {
-    pub(crate) min_x: f32,
-    pub(crate) min_y: f32,
-    pub(crate) max_x: f32,
-    pub(crate) max_y: f32,
-}
-
-impl SubtreeBounds {
-    #[inline]
-    pub(crate) fn from_rect(rect: Rect<f32>) -> Option<Self> {
-        (rect.width > 0.0 && rect.height > 0.0).then_some(Self {
-            min_x: rect.x,
-            min_y: rect.y,
-            max_x: rect.x + rect.width,
-            max_y: rect.y + rect.height,
-        })
-    }
-
-    #[inline]
-    pub(crate) fn union(self, other: Self) -> Self {
-        Self {
-            min_x: self.min_x.min(other.min_x),
-            min_y: self.min_y.min(other.min_y),
-            max_x: self.max_x.max(other.max_x),
-            max_y: self.max_y.max(other.max_y),
-        }
-    }
-
-    #[inline]
-    pub(crate) fn contains_half_open(self, x: f32, y: f32) -> bool {
-        x >= self.min_x && x < self.max_x && y >= self.min_y && y < self.max_y
-    }
-}
+use super::taffy_map::{is_stack_layout, to_taffy_style, to_taffy_style_with_direction};
 
 #[derive(Debug, Clone, Copy)]
 pub(crate) struct ComputedEntry {
@@ -58,6 +26,7 @@ pub(crate) struct ComputedEntry {
 #[derive(Debug, Clone)]
 pub(super) struct NodeContext {
     pub(super) text: String,
+    pub(super) rich_spans: Option<Vec<TextSpan>>,
     pub(super) style: Option<Style>,
 }
 
@@ -68,6 +37,7 @@ pub(super) struct NodeEntry {
     pub(super) parent: Option<WidgetId>,
     pub(super) children: Vec<WidgetId>,
     pub(super) parent_is_stack: bool,
+    pub(super) inherited_direction: LayoutDirection,
 }
 
 #[derive(Debug, Clone)]
@@ -133,8 +103,32 @@ impl LayoutTree {
     pub fn upsert_leaf(&mut self, id: WidgetId, style: Option<Style>, text: Option<String>) {
         let context = text.map(|content| NodeContext {
             text: content,
+            rich_spans: None,
             style: style.clone(),
         });
+        self.upsert_leaf_with_context(id, style, context);
+    }
+
+    pub fn upsert_rich_text_leaf(
+        &mut self,
+        id: WidgetId,
+        style: Option<Style>,
+        spans: Vec<TextSpan>,
+    ) {
+        let context = Some(NodeContext {
+            text: rich_text_plain(&spans),
+            rich_spans: Some(spans),
+            style: style.clone(),
+        });
+        self.upsert_leaf_with_context(id, style, context);
+    }
+
+    fn upsert_leaf_with_context(
+        &mut self,
+        id: WidgetId,
+        style: Option<Style>,
+        context: Option<NodeContext>,
+    ) {
         if context.is_some() {
             self.text_nodes.insert(id);
         } else {
@@ -144,6 +138,7 @@ impl LayoutTree {
         if let Some(entry) = self.nodes.get_mut(&id) {
             let taffy_node = entry.taffy_node;
             let parent_is_stack = entry.parent_is_stack;
+            let inherited_direction = entry.inherited_direction;
             let style_changed = entry.style != style;
             let detached = if entry.children.is_empty() {
                 None
@@ -160,7 +155,11 @@ impl LayoutTree {
                 self.structure_changed = true;
             }
             if style_changed {
-                let taffy_style = to_taffy_style(style.as_ref(), parent_is_stack);
+                let taffy_style = to_taffy_style_with_direction(
+                    style.as_ref(),
+                    parent_is_stack,
+                    inherited_direction,
+                );
                 let _ = self.taffy.set_style(taffy_node, taffy_style);
                 if self.constrained_root == Some(id) {
                     self.constrained_root = None;
@@ -191,6 +190,7 @@ impl LayoutTree {
                 parent: None,
                 children: Vec::new(),
                 parent_is_stack: false,
+                inherited_direction: LayoutDirection::Ltr,
             },
         );
         self.structure_changed = true;
@@ -249,16 +249,21 @@ impl LayoutTree {
             }
         }
 
-        if let Some((taffy_node, parent_is_stack)) = self
-            .nodes
-            .get(&id)
-            .map(|entry| (entry.taffy_node, entry.parent_is_stack))
-        {
-            let taffy_style = to_taffy_style(style.as_ref(), parent_is_stack);
+        let new_dir = if let Some((taffy_node, parent_is_stack, inherited_direction)) =
+            self.nodes.get(&id).map(|entry| {
+                (
+                    entry.taffy_node,
+                    entry.parent_is_stack,
+                    entry.inherited_direction,
+                )
+            }) {
+            let taffy_style =
+                to_taffy_style_with_direction(style.as_ref(), parent_is_stack, inherited_direction);
             let _ = self.taffy.set_style(taffy_node, taffy_style);
             let _ = self.taffy.set_node_context(taffy_node, None);
             let _ = self.taffy.set_children(taffy_node, &child_taffy_nodes);
 
+            let effective = effective_direction(style.as_ref(), inherited_direction);
             if let Some(entry) = self.nodes.get_mut(&id) {
                 entry.style = style;
                 entry.children.clear();
@@ -267,7 +272,9 @@ impl LayoutTree {
             if self.constrained_root == Some(id) {
                 self.constrained_root = None;
             }
+            effective
         } else {
+            let effective = effective_direction(style.as_ref(), LayoutDirection::Ltr);
             let taffy_style = to_taffy_style(style.as_ref(), false);
             let taffy_node = self
                 .taffy
@@ -282,12 +289,14 @@ impl LayoutTree {
                     parent: None,
                     children: children.to_vec(),
                     parent_is_stack: false,
+                    inherited_direction: LayoutDirection::Ltr,
                 },
             );
-        }
+            effective
+        };
 
         for &child_id in children {
-            self.update_child_parent(child_id, Some(id), new_is_stack);
+            self.update_child_parent(child_id, Some(id), new_is_stack, new_dir);
         }
         self.mark_subtree_dirty(id);
     }
@@ -399,6 +408,7 @@ impl LayoutTree {
                 parent: None,
                 children: Vec::new(),
                 parent_is_stack: false,
+                inherited_direction: LayoutDirection::Ltr,
             },
         );
         self.structure_changed = true;
@@ -420,35 +430,16 @@ impl LayoutTree {
         let _ = self.taffy.set_children(parent_taffy, &remaining);
     }
 
-    fn detach_children(&mut self, children: &[WidgetId]) {
-        for &child_id in children {
-            self.update_child_parent(child_id, None, false);
-        }
-    }
-
-    fn update_child_parent(
-        &mut self,
-        child_id: WidgetId,
-        parent_id: Option<WidgetId>,
-        parent_is_stack: bool,
-    ) {
-        if let Some(entry) = self.nodes.get_mut(&child_id) {
-            entry.parent = parent_id;
-            if entry.parent_is_stack != parent_is_stack {
-                entry.parent_is_stack = parent_is_stack;
-                let taffy_node = entry.taffy_node;
-                let refreshed = to_taffy_style(entry.style.as_ref(), parent_is_stack);
-                let _ = self.taffy.set_style(taffy_node, refreshed);
-            }
-        }
-    }
-
     pub(super) fn restore_constrained_root(&mut self) {
         let Some(prev_root_id) = self.constrained_root.take() else {
             return;
         };
         if let Some(entry) = self.nodes.get(&prev_root_id) {
-            let base_style = to_taffy_style(entry.style.as_ref(), entry.parent_is_stack);
+            let base_style = to_taffy_style_with_direction(
+                entry.style.as_ref(),
+                entry.parent_is_stack,
+                entry.inherited_direction,
+            );
             let _ = self.taffy.set_style(entry.taffy_node, base_style);
         }
     }

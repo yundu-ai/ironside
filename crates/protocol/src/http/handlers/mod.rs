@@ -2,8 +2,15 @@
 
 mod actions;
 mod governance;
+#[cfg(feature = "mcp")]
+mod mcp;
 mod semantic;
 mod sse;
+
+#[cfg(feature = "mcp")]
+pub use mcp::{
+    HEADER_MCP_METHOD, HEADER_MCP_NAME, HEADER_MCP_PROTOCOL_VERSION, HEADER_MCP_SESSION_ID,
+};
 
 use std::time::Instant;
 
@@ -43,7 +50,7 @@ impl RequestContext {
 }
 
 pub(super) fn assemble_router(state: GatewayState) -> Router {
-    Router::new()
+    let router = Router::new()
         .route("/healthz", get(semantic::healthz))
         .route("/openapi.json", get(semantic::openapi_json))
         .route("/v1/semantic/summary", get(semantic::semantic_summary))
@@ -75,7 +82,15 @@ pub(super) fn assemble_router(state: GatewayState) -> Router {
             post(governance::cancel_approval),
         )
         .route("/v1/action-log", get(governance::export_action_log))
-        .route("/v1/events", get(sse::stream_events))
+        .route("/v1/events", get(sse::stream_events));
+    #[cfg(feature = "mcp")]
+    let router = router.route(
+        "/mcp",
+        post(mcp::handle_mcp_post)
+            .get(mcp::handle_mcp_get)
+            .delete(mcp::handle_mcp_delete),
+    );
+    router
         .fallback(not_found_fallback)
         .layer(DefaultBodyLimit::disable())
         .layer(middleware::from_fn_with_state(
@@ -284,6 +299,7 @@ pub(super) fn classify_route_template(path: &str) -> &'static str {
     match path {
         "/healthz" => "/healthz",
         "/openapi.json" => "/openapi.json",
+        "/mcp" => "/mcp",
         "/v1/semantic/summary" => "/v1/semantic/summary",
         "/v1/semantic/tree" => "/v1/semantic/tree",
         "/v1/semantic/nodes" => "/v1/semantic/nodes",

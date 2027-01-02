@@ -5,11 +5,14 @@ use ironside_core::semantic::SemanticKey;
 
 use crate::api::{
     CAPABILITY_EXTENSION_REGISTER, CAPABILITY_ISLAND_DECLARE, CAPABILITY_SEMANTIC_READ,
-    DEFAULT_MAX_HOST_PAYLOAD_BYTES, PluginHostBridge, PluginId, PluginLogEntry, PluginMetadata,
-    PluginVersion, RegistryHandle,
+    DEFAULT_MAX_HOST_PAYLOAD_BYTES, PluginHostBridge, PluginId, PluginLifecycle, PluginLogEntry,
+    PluginMetadata, PluginVersion, RegistryHandle,
 };
 use crate::error::PluginError;
-use crate::manifest::{HostManifestContext, PluginManifest, ValidatedManifest, validate_manifest};
+use crate::manifest::{
+    ActivationEvent, HostManifestContext, LazyPluginManifest, PluginManifest, ValidatedManifest,
+    validate_activation_events, validate_manifest,
+};
 
 use super::PluginBackend;
 
@@ -67,6 +70,9 @@ pub enum PluginState {
     ManifestValidated,
     DependenciesResolved,
     PermissionGranted,
+    /// Manifest and capabilities validated at cold startup, but backend instantiation is deferred
+    /// until a matching [`ActivationEvent`] fires (ADR-0043 §3.3).
+    RegisteredLazy,
     Loaded,
     Initialized,
     Activated,
@@ -78,21 +84,40 @@ pub enum PluginState {
     Rejected(String),
 }
 
+/// Alias emphasizing lifecycle state semantics alongside [`PluginState`].
+pub type PluginLifecycleState = PluginState;
+
+pub(crate) enum DeferredPluginLoader {
+    ManifestOnly,
+    Static(Box<dyn FnOnce() -> Box<dyn PluginLifecycle> + Send>),
+    #[cfg(feature = "wasm-sandbox")]
+    Wasm {
+        component_bytes: Vec<u8>,
+        limits: SandboxLimits,
+    },
+}
+
 pub struct PluginInstance {
     pub id: PluginId,
     pub state: PluginState,
     pub metadata: PluginMetadata,
     pub(crate) manifest: PluginManifest,
+    pub(crate) activation_events: Vec<ActivationEvent>,
     pub(crate) granted_capabilities: Vec<String>,
     pub(crate) declared_islands: BTreeSet<SemanticKey>,
     pub(crate) diagnostic_logs: Vec<PluginLogEntry>,
     pub(crate) max_host_payload_bytes: usize,
     pub(crate) backend: Option<Box<dyn PluginBackend>>,
+    pub(crate) deferred_loader: Option<DeferredPluginLoader>,
 }
 
 impl PluginInstance {
     pub fn plugin_key(&self) -> &str {
         &self.metadata.plugin_key
+    }
+
+    pub fn activation_events(&self) -> &[ActivationEvent] {
+        &self.activation_events
     }
 
     pub fn granted_capabilities(&self) -> &[String] {
@@ -177,6 +202,16 @@ pub(crate) fn validate_manifest_and_capabilities(
         }
     }
     Ok(validated)
+}
+
+pub(crate) fn validate_lazy_manifest_and_capabilities(
+    plugins: &[PluginInstance],
+    policy: &CapabilityPolicy,
+    host_context: &HostManifestContext,
+    manifest: &LazyPluginManifest,
+) -> Result<ValidatedManifest, PluginError> {
+    validate_activation_events(&manifest.activation_events)?;
+    validate_manifest_and_capabilities(plugins, policy, host_context, &manifest.manifest)
 }
 
 pub(crate) fn cleanup_plugin_resources(
